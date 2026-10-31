@@ -1,0 +1,311 @@
+// ============================================================
+// POSITIVUS TOEIC - TypeScript Types
+// ============================================================
+
+export type UserRole = 'admin' | 'teacher' | 'user';
+
+export interface Question {
+  id: number;
+  part: number;
+  partName: string;
+  question: string;
+  options: string[];
+  answer: number; // 0=A, 1=B, 2=C, 3=D
+  explanation: string;
+  transcript?: string | null;
+  passage?: string;
+  passageTitle?: string;
+  imageUrl?: string;
+  audioText?: string;
+  audioUrl?: string;
+  word?: string;
+  targetWord?: string;
+  pos?: string;
+  meaning?: string; // Nghĩa tiếng Việt
+  ipa?: string; // Phiên âm quốc tế IPA (tự động điền)
+  example?: string; // Câu ví dụ minh họa tiếng Anh
+  exampleVi?: string; // Dịch nghĩa câu ví dụ (tiếng Việt)
+  distractors?: string[]; // 3-4 đáp án gây nhiễu từ AI hoặc hệ thống
+}
+
+export type StudyMode =
+  | 'pos'
+  | 'flashcard'
+  | 'dictation'
+  | 'meaning_mc'
+  | 'meaning_mc_en_vi'
+  | 'meaning_mc_vi_en'
+  | 'meaning_mc_bilingual'
+  | 'meaning_essay'
+  | 'meaning_essay_en_vi'
+  | 'meaning_essay_vi_en'
+  | 'meaning_essay_bilingual'
+  | 'standard_mc'
+  | 'standard_mc_practice'
+  | 'test';
+
+export interface TestConfig {
+  mcCount: number;
+  essayCount: number;
+  ansLang: 'en' | 'vi' | 'both';
+  shuffle: boolean;
+}
+
+export const ALL_VOCAB_STUDY_MODES: StudyMode[] = [
+  'flashcard',
+  'dictation',
+  'meaning_mc_en_vi',
+  'meaning_mc_vi_en',
+  'meaning_mc_bilingual',
+  'meaning_essay_en_vi',
+  'meaning_essay_vi_en',
+  'meaning_essay_bilingual',
+  'pos',
+  'test',
+];
+
+export const ALL_REAL_EXAM_STUDY_MODES: StudyMode[] = [
+  'standard_mc',
+  'standard_mc_practice',
+];
+
+export interface CategoryItem {
+  id: string;
+  name: string;
+  icon?: string;
+  description?: string;
+  order?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type ReadingLevel = "A1-A2" | "A1-B2" | "B2-C1";
+
+export interface ReadingArticle {
+  id?: string;
+  title: string;
+  content: string;
+  targetWords: string[];
+  summary?: string;
+  level?: ReadingLevel;
+  generatedBy?: "groq" | "manual";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ToeicTest {
+  id: string;
+  title: string;
+  description?: string;
+  timeLimit?: number;
+  lesson?: string;
+  subtopic?: string;
+  category?: string;
+  categoryType?: string;
+  lessonType?: string;
+  testType?: string;
+  difficulty?: string;
+  questions: Question[];
+  authorId?: string;
+  authorName?: string;
+  folderId?: string;
+  moduleSetId?: string;
+  moduleType?: "vocabulary" | "real_exam";
+  allowedModes?: StudyMode[];
+  readingArticle?: ReadingArticle;
+  readingArticles?: Partial<Record<ReadingLevel, ReadingArticle>>;
+  isPublic?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  syncedAt?: string;
+}
+
+export interface UserAnswers {
+  [questionId: number]: number | string;
+}
+
+export interface FlaggedQuestions {
+  [questionId: number]: boolean;
+}
+
+export interface ExamProgress {
+  questions: Question[];
+  userAnswers: UserAnswers;
+  flaggedQuestions: FlaggedQuestions;
+  currentIndex: number;
+  studyMode?: StudyMode;
+}
+
+export type FilterType = 'all' | 'correct' | 'wrong' | 'unlearned' | 'flagged';
+
+export interface PresetLesson {
+  id: string;
+  name: string;
+  icon: string;
+}
+
+export interface ExamResultHistory {
+  id?: string;
+  testId: string;
+  testTitle: string;
+  score: number;
+  totalQuestions: number;
+  accuracyPct: number;
+  completedAt: string;
+  userAnswers: UserAnswers;
+  studyMode?: StudyMode;
+  timeSpentSeconds?: number;
+  createdAt?: string;
+  userId?: string;
+}
+
+export interface UserLearningStats {
+  completedExamsCount: number;
+  totalQuestionsPracticed: number;
+  totalVocabCount: number;
+  totalQuestionsStudied: number;
+  averageAccuracy: number;
+  totalModulesCount: number;
+  totalFoldersCount: number;
+  recentResults: ExamResultHistory[];
+}
+
+export interface VocabularyItem {
+  id: string;
+  word: string;
+  pos: string; // n, v, adj, adv...
+  meaning: string;
+  ipa?: string; // Phiên âm quốc tế IPA (tự động điền)
+  example?: string;
+  exampleVi?: string; // Dịch câu ví dụ tiếng Việt
+  note?: string;
+  distractors?: string[]; // 3-4 đáp án gây nhiễu được AI sinh sẵn
+  createdAt: string;
+}
+
+export interface McQuestionItem {
+  id: string;
+  question: string;
+  options: string[];
+  answer: number;
+  explanation?: string;
+  createdAt: string;
+}
+
+export interface UserStudyModule {
+  id: string;
+  folderId: string;
+  userId: string;
+  title: string;
+  description?: string;
+  moduleType?: "vocabulary" | "real_exam";
+  allowedModes: StudyMode[];
+  vocabularies: VocabularyItem[];
+  mcQuestions?: McQuestionItem[];
+  readingArticle?: ReadingArticle;
+  readingArticles?: Partial<Record<ReadingLevel, ReadingArticle>>;
+  authorName?: string;
+  isPublic?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserFolder {
+  id: string;
+  userId: string;
+  name: string;
+  description?: string;
+  authorName?: string;
+  color?: string;
+  isPublic?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserBookmarks {
+  savedFolderIds: string[];
+  savedModuleIds: string[];
+  updatedAt?: string;
+}
+
+// ============================================================
+// 💬 CHAT & KẾT BẠN (FRIENDSHIP & MESSAGING)
+// ============================================================
+
+export interface UserProfile {
+  uid: string;
+  displayName: string;
+  username: string;
+  email?: string;
+  realEmail?: string;
+  role?: UserRole;
+  photoURL?: string;
+  avatarUrl?: string;
+  avatarBg?: string;
+  lastActive?: string;
+  createdAt?: string;
+  fullName?: string;
+  nickname?: string;
+  isLocked?: boolean;
+  lockReason?: string;
+  lockedAt?: string;
+  lockedBy?: string;
+}
+
+// ============================================================
+// 🔔 THÔNG BÁO HỆ THỐNG & NGƯỜI DÙNG (NOTIFICATIONS)
+// ============================================================
+
+export type NotificationType = 'system' | 'study' | 'achievement' | 'news';
+
+export interface NotificationItem {
+  id: string;
+  userId?: string; // 'all' hoặc uid của user cụ thể
+  targetUserName?: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  timestamp?: string;
+  createdAt?: string;
+  read?: boolean;
+  actionUrl?: string;
+  actionLabel?: string;
+  senderId?: string;
+  senderName?: string;
+}
+
+export interface FriendRequest {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderUsername: string;
+  receiverId: string;
+  receiverName: string;
+  status: 'pending' | 'accepted' | 'rejected';
+  createdAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface Conversation {
+  id: string;
+  participants: string[];
+  participantProfiles: {
+    [uid: string]: {
+      displayName: string;
+      username: string;
+    };
+  };
+  lastMessage?: string;
+  lastMessageTime?: string;
+  lastSenderId?: string;
+  updatedAt: string;
+}
+

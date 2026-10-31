@@ -1,0 +1,55 @@
+/* ==========================================================================
+   EDTECH / MODERN ACADEMIC DESIGN TOKENS
+   File: app/theme-tokens.css
+   Mục đích: File CSS riêng biệt quản lý tập trung toàn bộ biến màu sắc,
+   kiểu chữ và hình khối để dễ dàng tùy chỉnh hoặc đổi nhận diện sau này.
+   ========================================================================== */
+
+:root {
+  /* --- 1. BẢNG MÀU CHỦ ĐẠO (Brand Colors) --- */
+  --color-primary: #0B2F64;           /* Deep Navy: Navbar, Footer, Heading chính, đường dẫn quan trọng */
+  --color-primary-dark: #071F43;      /* Deep Navy đậm: Hover states, Backgrounds sâu */
+  --color-primary-light: #164282;     /* Deep Navy sáng: Card headers, accents */
+  --color-primary-subtle: rgba(11, 47, 100, 0.06);
+
+  --color-accent: #FFB800;            /* Vibrant Yellow/Amber: Button CTA chính, Badge nổi bật, viền Active menu */
+  --color-accent-hover: #E5A600;      /* Hover state cho nút CTA */
+  --color-accent-subtle: #FFF8E6;     /* Nền vàng nhạt cho badge, highlight */
+
+  /* --- 2. MÀU NỀN & BỀ MẶT (Surface & Backgrounds) --- */
+  --color-bg-white: #FFFFFF;          /* Clean White */
+  --color-bg-slate: #F8FAFC;          /* Xám cực nhạt cho các section xen kẽ */
+  --color-bg-card: #FFFFFF;           /* Nền thẻ nội dung */
+
+  /* --- 3. MÀU VĂN BẢN (Typography Colors) --- */
+  --color-text-main: #1E293B;         /* Dark Slate/Grey cho body text (độ tương phản cao trên nền trắng) */
+  --color-text-muted: #64748B;        /* Slate trung tính cho phụ đề, meta text */
+  --color-text-heading: #0B2F64;      /* Deep Navy cho toàn bộ tiêu đề */
+  --color-text-inverse: #FFFFFF;      /* Chữ trắng trên nền tối */
+
+  /* --- 4. MÀU CHỨC NĂNG & LIÊN HỆ (Functional Colors) --- */
+  --color-func-blue: #0084FF;         /* Light Blue: Chat hỗ trợ, Zalo, Messenger */
+  --color-func-amber: #F59E0B;        /* Soft Amber: Liên hệ, gọi điện hotline */
+  --color-func-green: #10B981;        /* Xanh lá: Xác nhận cam kết, hoàn thành */
+
+  /* --- 5. ĐƯỜNG VIỀN & ĐỔ BÓNG (Borders & Shadows) --- */
+  --border-subtle: 1px solid rgba(11, 47, 100, 0.08);
+  --border-accent: 2px solid #FFB800;
+  --shadow-academic-sm: 0 2px 8px rgba(11, 47, 100, 0.04);
+  --shadow-academic-card: 0 4px 20px rgba(11, 47, 100, 0.08);
+  --shadow-academic-hover: 0 12px 32px rgba(11, 47, 100, 0.14);
+
+  /* --- 6. HÌNH KHỐI (Border Radii) --- */
+  --radius-card: 16px;                /* Bo góc thẻ khóa học (rounded-2xl) */
+  --radius-modal: 20px;               /* Bo góc modal / container lớn */
+  --radius-pill: 9999px;              /* Bo góc viên thuốc cho nút và search bar (rounded-full) */
+
+  /* --- 7. TYPOGRAPHY FONT STACK --- */
+  --font-family-academic: 'Montserrat', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-family-numbers: 'Montserrat', 'Space Grotesk', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* --- 8. LEGACY COMPATIBILITY TOKENS --- */
+  --color-dark: #1E293B;
+  --color-lime: #10B981;
+}
+

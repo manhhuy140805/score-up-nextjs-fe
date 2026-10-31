@@ -1,0 +1,1619 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import Image from "next/image";
+import Link from "next/link";
+import { useAuth } from "@/context/AuthContext";
+import {
+  X,
+  User,
+  Lock,
+  Mail,
+  Eye,
+  EyeOff,
+  AlertTriangle,
+  Loader2,
+  ArrowLeft,
+  CheckCircle2,
+  KeyRound,
+} from "lucide-react";
+
+interface AuthModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  initialMode?: "login" | "register" | "forgot";
+  syncUrl?: boolean;
+  onSuccess?: () => void;
+  variant?: "modal" | "page";
+}
+
+import { BOY_AVATARS, GIRL_AVATARS, AVATAR_BG_COLORS, buildAvatarPhotoURL } from "@/lib/avatars";
+import { ScoryAvatar, ScoryEmotion } from "@/features/mascot";
+
+// Cấu hình lời chào và cảm xúc riêng của Scory cho từng phần
+const SCORY_BANNER_CONFIG: Record<
+  "login" | "register" | "forgot" | "setup-profile",
+  { greeting: string; emotion: ScoryEmotion }
+> = {
+  login: {
+    greeting: "Chào mừng bạn quay lại!",
+    emotion: "waving",
+  },
+  register: {
+    greeting: "Chào mừng bạn mới!",
+    emotion: "happy",
+  },
+  forgot: {
+    greeting: "Đừng lo, Scory hỗ trợ bạn!",
+    emotion: "encouraging",
+  },
+  "setup-profile": {
+    greeting: "Tạo hồ sơ học tập nhé!",
+    emotion: "excited",
+  },
+};
+
+// Thứ tự các mode để xác định hướng trượt chuyển cảnh (trái <-> phải)
+const MODE_ORDER: Record<string, number> = {
+  login: 0,
+  register: 1,
+  forgot: 2,
+  "setup-profile": 3,
+};
+
+const STEP_ORDER: Record<string, number> = {
+  request: 0,
+  verify: 1,
+  reset: 2,
+};
+
+const getStoredPendingForgot = () => {
+  if (typeof window === "undefined") return null;
+  try {
+    const saved = sessionStorage.getItem("scoreup_pending_forgot");
+    if (saved) return JSON.parse(saved);
+  } catch {
+    return null;
+  }
+  return null;
+};
+
+export default function AuthModal({
+  isOpen,
+  onClose,
+  initialMode = "login",
+  syncUrl = false,
+  onSuccess,
+  variant = "modal",
+}: AuthModalProps) {
+  useBodyScrollLock(isOpen && variant === "modal");
+
+  const { login, register, updateUserProfile } = useAuth();
+  const [mode, setMode] = useState<"login" | "register" | "forgot" | "setup-profile">(initialMode);
+  const [prevProps, setPrevProps] = useState({ isOpen, initialMode });
+
+  // Auth fields
+  const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // Forgot password fields (3 bước tách biệt: request -> verify -> reset)
+  const [forgotStep, setForgotStep] = useState<"request" | "verify" | "reset">(() => {
+    const stored = getStoredPendingForgot();
+    if (stored?.step === "verify" || stored?.step === "reset") {
+      return stored.step;
+    }
+    return "request";
+  });
+  const [forgotIdentifier, setForgotIdentifier] = useState(() => getStoredPendingForgot()?.identifier || "");
+  const [forgotUid, setForgotUid] = useState(() => getStoredPendingForgot()?.uid || "");
+  const [forgotOtp, setForgotOtp] = useState("");
+  const [forgotResetToken, setForgotResetToken] = useState(() => getStoredPendingForgot()?.resetToken || "");
+  const [forgotNewPassword, setForgotNewPassword] = useState("");
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState("");
+  const [showForgotNewPassword, setShowForgotNewPassword] = useState(false);
+  const [showForgotConfirmPassword, setShowForgotConfirmPassword] = useState(false);
+  const [forgotCooldown, setForgotCooldown] = useState(() => {
+    const stored = getStoredPendingForgot();
+    if (stored?.cooldownUntil) {
+      return Math.max(0, Math.floor((stored.cooldownUntil - Date.now()) / 1000));
+    }
+    return 0;
+  });
+  const [forgotSuccessMsg, setForgotSuccessMsg] = useState("");
+
+  // Lời chào và biểu cảm tương ứng theo từng phần (mode)
+  const scoryConfig = SCORY_BANNER_CONFIG[mode] || SCORY_BANNER_CONFIG.login;
+
+  // Hướng trượt chuyển cảnh giữa các form và banner (forward: trượt sang trái, backward: trượt sang phải)
+  const [slideDirection, setSlideDirection] = useState<"forward" | "backward">("forward");
+  const slideAnimClass = slideDirection === "forward" ? "animate-authSlideForward" : "animate-authSlideBackward";
+
+  // Trạng thái tương tác di chuyển Scory dọc theo đường line
+  const [scoryPercent, setScoryPercent] = useState<number>(84);
+  const [isMoving, setIsMoving] = useState<boolean>(false);
+  const [clickBeacon, setClickBeacon] = useState<{ xPercent: number; id: number } | null>(null);
+  const lineTrackRef = useRef<HTMLDivElement>(null);
+  const moveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Xử lý khi click vào các vị trí gần đường line để Scory lướt nhẹ nhàng tới
+  const handleLineTrackClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!lineTrackRef.current) return;
+    const rect = lineTrackRef.current.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const rawPercent = (clickX / rect.width) * 100;
+
+    // Giới hạn trong phạm vi an toàn (từ 16% để không chạm chữ bên trái tới 88%)
+    const targetPercent = Math.max(16, Math.min(88, rawPercent));
+
+    // Nếu khoảng cách click quá nhỏ (< 2%), không cần kích hoạt lại
+    if (Math.abs(targetPercent - scoryPercent) < 2) return;
+
+    setIsMoving(true);
+    setScoryPercent(targetPercent);
+    setClickBeacon({ xPercent: targetPercent, id: Date.now() });
+
+    if (moveTimeoutRef.current) clearTimeout(moveTimeoutRef.current);
+    moveTimeoutRef.current = setTimeout(() => {
+      setIsMoving(false);
+      setClickBeacon(null);
+    }, 2200);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (moveTimeoutRef.current) clearTimeout(moveTimeoutRef.current);
+    };
+  }, []);
+
+  // Helper chuyển đổi mode và đồng bộ URL nếu syncUrl = true
+  const switchMode = (newMode: "login" | "register" | "forgot" | "setup-profile") => {
+    const currentOrder = MODE_ORDER[mode] ?? 0;
+    const nextOrder = MODE_ORDER[newMode] ?? 0;
+    setSlideDirection(nextOrder >= currentOrder ? "forward" : "backward");
+    setMode(newMode);
+    setErrorMsg("");
+    setForgotSuccessMsg("");
+    if (newMode === "forgot") {
+      setForgotStep("request");
+    }
+    if (syncUrl && typeof window !== "undefined") {
+      const search = window.location.search;
+      if (newMode === "login" && window.location.pathname !== "/login") {
+        window.history.pushState(null, "", `/login${search}`);
+      } else if (newMode === "register" && window.location.pathname !== "/register") {
+        window.history.pushState(null, "", `/register${search}`);
+      } else if (newMode === "forgot" && window.location.pathname !== "/forgot-password") {
+        window.history.pushState(null, "", `/forgot-password`);
+      }
+    }
+  };
+
+  // Helper chuyển đổi bước khôi phục mật khẩu (request -> verify -> reset)
+  const switchForgotStep = (newStep: "request" | "verify" | "reset") => {
+    const currentOrder = STEP_ORDER[forgotStep] ?? 0;
+    const nextOrder = STEP_ORDER[newStep] ?? 0;
+    setSlideDirection(nextOrder >= currentOrder ? "forward" : "backward");
+    setForgotStep(newStep);
+    setErrorMsg("");
+    if (syncUrl && typeof window !== "undefined") {
+      if (newStep === "verify") {
+        window.history.pushState(null, "", "/forgot-password?step=verify");
+      } else if (newStep === "reset") {
+        window.history.pushState(null, "", "/forgot-password?step=reset");
+      } else {
+        window.history.pushState(null, "", "/forgot-password");
+      }
+    }
+  };
+
+  // Đồng bộ popstate (nút Back/Forward của trình duyệt)
+  useEffect(() => {
+    if (!syncUrl || typeof window === "undefined") return;
+    const handlePopState = () => {
+      const path = window.location.pathname;
+      if (path === "/login") {
+        setSlideDirection("backward");
+        setMode("login");
+      } else if (path === "/register") {
+        setSlideDirection("forward");
+        setMode("register");
+      } else if (path === "/forgot-password") {
+        setSlideDirection("forward");
+        setMode("forgot");
+        const stepParam = new URLSearchParams(window.location.search).get("step");
+        if (stepParam === "verify") {
+          setForgotStep("verify");
+        } else if (stepParam === "reset") {
+          setForgotStep("reset");
+        } else {
+          setForgotStep("request");
+        }
+      } else {
+        onClose();
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [syncUrl, onClose]);
+
+  // Sync mode if initialMode changes or modal opens without triggering useEffect lint warnings
+  if (isOpen !== prevProps.isOpen || initialMode !== prevProps.initialMode) {
+    setPrevProps({ isOpen, initialMode });
+    if (isOpen) {
+      setMode(initialMode);
+      setErrorMsg("");
+      setForgotSuccessMsg("");
+    }
+  }
+
+  // Countdown timer cho nút gửi lại OTP trong forgot password
+  useEffect(() => {
+    if (forgotCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setForgotCooldown((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [forgotCooldown]);
+
+  // Setup Profile fields (sau khi đăng ký thành công)
+  const [nickname, setNickname] = useState("");
+  const [gender] = useState<"boy" | "girl">("boy");
+  const [selectedAvatarIndex] = useState(0);
+  const [selectedBg] = useState(AVATAR_BG_COLORS[1]);
+
+  const currentAvatars = gender === "boy" ? BOY_AVATARS : GIRL_AVATARS;
+
+  // Quên mật khẩu: Gửi OTP tới email người dùng
+  const handleRequestResetOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg("");
+    setForgotSuccessMsg("");
+
+    const cleanInput = forgotIdentifier.trim();
+    if (!cleanInput) {
+      setErrorMsg("Vui lòng nhập Email hoặc Tên đăng nhập của bạn.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/send-reset-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: cleanInput })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setErrorMsg(data.error || "Không tìm thấy tài khoản hoặc không thể gửi mã OTP.");
+        return;
+      }
+
+      setForgotUid(data.uid);
+      setForgotSuccessMsg(
+        data.message ||
+        "Nếu email của bạn đã được đăng ký tài khoản trên hệ thống, bạn sẽ nhận được mã OTP xác nhận. Vui lòng kiểm tra hộp thư (kể cả mục Thư rác/Spam)."
+      );
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("scoreup_pending_forgot", JSON.stringify({
+          uid: data.uid,
+          identifier: cleanInput,
+          step: "verify",
+          cooldownUntil: Date.now() + 60 * 1000
+        }));
+      }
+      switchForgotStep("verify");
+      setForgotCooldown(60);
+    } catch (err: unknown) {
+      console.error("send-reset-otp error:", err);
+      setErrorMsg("Đã xảy ra lỗi khi kết nối máy chủ gửi email.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Quên mật khẩu: Gửi lại mã OTP
+  const handleResendResetOtp = async () => {
+    if (forgotCooldown > 0 || loading) return;
+    setErrorMsg("");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/send-reset-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: forgotIdentifier.trim() })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "Không thể gửi lại mã OTP.");
+      } else {
+        setForgotSuccessMsg(
+          data.message ||
+          "Nếu email của bạn đã được đăng ký tài khoản trên hệ thống, mã OTP mới đã được gửi. Vui lòng kiểm tra hộp thư (kể cả mục Thư rác/Spam)."
+        );
+        setForgotCooldown(60);
+      }
+    } catch {
+      setErrorMsg("Lỗi khi gửi lại mã OTP. Vui lòng thử lại.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Quên mật khẩu: Bước 2 - Xác thực mã OTP trước khi cho phép đổi mật khẩu
+  const handleVerifyResetOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg("");
+    setForgotSuccessMsg("");
+
+    const cleanOtp = forgotOtp.trim();
+    if (!cleanOtp || cleanOtp.length < 6) {
+      setErrorMsg("Vui lòng nhập đủ 6 chữ số mã OTP.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/verify-reset-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uid: forgotUid,
+          otp: cleanOtp
+        })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setErrorMsg(data.error || "Mã OTP không chính xác hoặc đã hết hạn.");
+        return;
+      }
+
+      setForgotResetToken(data.resetToken || "");
+      setErrorMsg("");
+      setForgotSuccessMsg(data.message || "Xác thực mã OTP thành công! Vui lòng đặt mật khẩu mới.");
+
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("scoreup_pending_forgot", JSON.stringify({
+          uid: forgotUid,
+          identifier: forgotIdentifier,
+          step: "reset",
+          resetToken: data.resetToken
+        }));
+      }
+
+      switchForgotStep("reset");
+    } catch (err: unknown) {
+      console.error("verify-reset-otp error:", err);
+      setErrorMsg("Đã xảy ra lỗi khi xác thực mã OTP. Vui lòng thử lại.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Quên mật khẩu: Bước 3 - Đặt lại mật khẩu mới sau khi đã xác thực OTP thành công
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg("");
+
+    if (forgotNewPassword.length < 6) {
+      setErrorMsg("Mật khẩu mới phải có tối thiểu 6 ký tự.");
+      return;
+    }
+    if (forgotNewPassword !== forgotConfirmPassword) {
+      setErrorMsg("Mật khẩu xác nhận không khớp. Vui lòng kiểm tra lại.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uid: forgotUid,
+          resetToken: forgotResetToken,
+          otp: forgotOtp.trim(),
+          newPassword: forgotNewPassword
+        })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setErrorMsg(data.error || "Không thể đặt lại mật khẩu. Vui lòng thử lại.");
+        return;
+      }
+
+      if (typeof window !== "undefined") {
+        sessionStorage.removeItem("scoreup_pending_forgot");
+      }
+
+      setForgotSuccessMsg("Mật khẩu đã được cập nhật thành công! Đang chuyển về Đăng nhập...");
+      // Điền sẵn thông tin đăng nhập nếu người dùng đã nhập
+      if (forgotIdentifier.trim()) {
+        setUsername(forgotIdentifier.trim());
+      }
+      setTimeout(() => {
+        switchMode("login");
+        setForgotStep("request");
+        setForgotOtp("");
+        setForgotResetToken("");
+        setForgotNewPassword("");
+        setForgotConfirmPassword("");
+        setForgotSuccessMsg("");
+        setErrorMsg("");
+      }, 1500);
+    } catch (err: unknown) {
+      console.error("reset-password error:", err);
+      setErrorMsg("Đã xảy ra lỗi khi đặt lại mật khẩu.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  // Xử lý Đăng Nhập hoặc Đăng Ký tài khoản ban đầu
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg("");
+    setLoading(true);
+
+    if (mode === "login") {
+      const cleanIdentifier = username.trim().toLowerCase();
+      if (!cleanIdentifier) {
+        setErrorMsg("Vui lòng nhập Email hoặc Tên đăng nhập của bạn.");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        await login(cleanIdentifier, password);
+        if (onSuccess) {
+          onSuccess();
+        } else {
+          onClose();
+        }
+      } catch (err: unknown) {
+        console.error("Auth error:", err);
+        const authErr = err as { code?: string; message?: string };
+        if (
+          authErr.code === "auth/user-disabled" ||
+          (authErr.message && authErr.message.includes("bị khóa"))
+        ) {
+          setErrorMsg(authErr.message || "Tài khoản của bạn đã bị khóa bởi Quản trị viên.");
+        } else if (
+          authErr.code === "auth/invalid-credential" ||
+          authErr.code === "auth/wrong-password" ||
+          authErr.code === "auth/user-not-found"
+        ) {
+          setErrorMsg("Email (hoặc Tên đăng nhập) hoặc mật khẩu không chính xác.");
+        } else if (authErr.code === "auth/too-many-requests") {
+          setErrorMsg("Bạn đã thử đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút.");
+        } else {
+          setErrorMsg(authErr.message || "Đã xảy ra lỗi khi đăng nhập. Vui lòng kiểm tra lại kết nối.");
+        }
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    // mode === "register"
+    if (!fullName.trim()) {
+      setErrorMsg("Vui lòng nhập họ và tên đầy đủ của bạn.");
+      setLoading(false);
+      return;
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      setErrorMsg("Vui lòng nhập địa chỉ email của bạn.");
+      setLoading(false);
+      return;
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(cleanEmail)) {
+      setErrorMsg("Định dạng email không hợp lệ. Vui lòng kiểm tra lại.");
+      setLoading(false);
+      return;
+    }
+    if (password.length < 6) {
+      setErrorMsg("Mật khẩu phải có độ dài tối thiểu từ 6 ký tự trở lên.");
+      setLoading(false);
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMsg("Mật khẩu xác nhận không khớp. Vui lòng kiểm tra lại.");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      await register(fullName.trim(), cleanEmail, password);
+      // Chuyển sang bước chọn Avatar & đặt Nickname:
+      setNickname(fullName.trim());
+      setErrorMsg("");
+      switchMode("setup-profile");
+    } catch (err: unknown) {
+      console.error("Auth error:", err);
+      const authErr = err as { code?: string; message?: string };
+      if (authErr.code === "auth/email-already-in-use") {
+        setErrorMsg("Email này đã được sử dụng. Vui lòng đăng nhập hoặc dùng email khác.");
+      } else if (authErr.code === "auth/weak-password") {
+        setErrorMsg("Mật khẩu quá yếu. Vui lòng chọn mật khẩu từ 6 ký tự an toàn hơn.");
+      } else {
+        setErrorMsg("Đã xảy ra lỗi khi tạo tài khoản. Vui lòng thử lại.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Xử lý Lưu Avatar & Nickname sau khi đăng ký
+  const handleSaveProfile = async (useDefault = false) => {
+    setErrorMsg("");
+    setLoading(true);
+
+    const finalNickname = useDefault
+      ? (fullName.trim() || username.trim() || "User")
+      : (nickname.trim() || fullName.trim() || username.trim() || "User");
+
+    const chosenAvatar = currentAvatars[selectedAvatarIndex];
+    const fullPhotoURL = buildAvatarPhotoURL(chosenAvatar, selectedBg);
+
+    try {
+      await updateUserProfile(finalNickname, fullPhotoURL, fullName.trim() || undefined);
+      if (onSuccess) {
+        onSuccess();
+      } else {
+        onClose();
+      }
+    } catch (err: unknown) {
+      console.error("Save profile error:", err);
+      setErrorMsg("Không thể cập nhật hồ sơ. Vui lòng thử lại.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  const cardContent = (
+    <div
+      className={
+        variant === "page"
+          ? "w-full min-h-screen lg:h-screen flex flex-col lg:flex-row bg-slate-50 relative selection:bg-[var(--color-accent)] selection:text-[var(--color-primary)]"
+          : "relative w-full max-w-[880px] bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden max-h-[92vh] md:h-[620px] flex flex-col md:flex-row transition-all duration-300"
+      }
+      onClick={(e) => e.stopPropagation()}
+    >
+        {/* ========================================================= */}
+        {/* CỘT TRÁI: DUAL-PANE VISUAL COMPANION & MASCOT SHOWCASE     */}
+        {/* ========================================================= */}
+        {/* ========================================================= */}
+        {/* CỘT TRÁI: DUAL-PANE ARTWORK BANNER (THEO HÌNH MẪU)         */}
+        {/* ========================================================= */}
+        <div
+          className={
+            variant === "page"
+              ? "lg:w-1/2 bg-gradient-to-br from-[#07244C] via-[#0B3570] to-[#124285] p-6 sm:p-8 lg:p-10 xl:p-12 text-white flex flex-col justify-between relative overflow-hidden shrink-0 min-h-[420px] lg:h-full select-none"
+              : "md:w-1/2 bg-gradient-to-br from-[#07244C] via-[#0B3570] to-[#124285] p-6 sm:p-7 text-white flex flex-col justify-between relative overflow-hidden shrink-0 h-full select-none"
+          }
+        >
+          {/* ========================================================= */}
+          {/* HỆ THỐNG ĐỒ HỌA VECTOR NỀN CHUẨN XÁC THEO ẢNH MẪU         */}
+          {/* Tone màu nhận diện Logo: Deep Navy (#07244C, #0B3570, #124285) */}
+          {/* ========================================================= */}
+          <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+            {/* 1. MẢNG UỐN LƯỢN HỮU CƠ NỀN (ORGANIC FLUID BLOBS) */}
+            <svg
+              className="absolute inset-0 w-full h-full"
+              viewBox="0 0 600 700"
+              preserveAspectRatio="none"
+              fill="none"
+            >
+              <path
+                d="M -50 -50 L 340 -50 C 270 110 350 230 290 330 C 230 430 90 410 40 510 C -10 610 60 710 -50 750 Z"
+                fill="url(#leftBlobGradient)"
+              />
+              <path
+                d="M -30 200 C 130 160 210 260 230 360 C 250 460 170 560 70 620 C -20 680 -40 680 -50 680 Z"
+                fill="#061B38"
+                fillOpacity="0.45"
+              />
+              <defs>
+                <linearGradient id="leftBlobGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#082A59" stopOpacity="0.75" />
+                  <stop offset="100%" stopColor="#051936" stopOpacity="0.45" />
+                </linearGradient>
+              </defs>
+            </svg>
+
+            {/* 2. MẢNG CHÉO VÁT GÓC TRÊN BÊN PHẢI (TOP-RIGHT ANGULAR FACET & SHADOW) */}
+            <svg
+              className="absolute top-0 right-0 w-[85%] h-[50%]"
+              viewBox="0 0 500 300"
+              preserveAspectRatio="none"
+              fill="none"
+            >
+              {/* Vát góc chính: Từ cạnh trên chéo xuống cạnh phải */}
+              <polygon
+                points="170,0 500,0 500,185 170,0"
+                fill="url(#topRightFacetGrad)"
+              />
+              {/* Dải bóng đổ chéo thứ cấp cắt qua */}
+              <polygon
+                points="250,0 500,135 500,215 325,0"
+                fill="#04142B"
+                fillOpacity="0.35"
+              />
+              <defs>
+                <linearGradient id="topRightFacetGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#051B38" stopOpacity="0.7" />
+                  <stop offset="100%" stopColor="#092750" stopOpacity="0.3" />
+                </linearGradient>
+              </defs>
+            </svg>
+
+            {/* 3. LƯỚI CHẤM BI (DOT MATRIX) GÓC TRÊN BÊN PHẢI (5 CỘT x 8 HÀNG) */}
+            <div className="absolute top-10 right-7 sm:top-12 sm:right-9 grid grid-cols-5 gap-2.5 sm:gap-3 opacity-65">
+              {Array.from({ length: 40 }).map((_, i) => (
+                <span
+                  key={i}
+                  className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_3px_rgba(255,255,255,0.4)]"
+                />
+              ))}
+            </div>
+
+            {/* 4. ĐƯỜNG VÂN ĐỊA HÌNH (TOPOGRAPHIC CONTOUR LINES) GÓC TRÊN BÊN TRÁI */}
+            <svg
+              className="absolute top-0 left-0 w-[55%] max-w-[340px] h-[48%] max-h-[360px]"
+              viewBox="0 0 340 380"
+              fill="none"
+            >
+              {/* Đường 1 (trong cùng) */}
+              <path
+                d="M 25 0 C 35 30 18 55 30 80 C 42 105 70 115 55 145 C 40 175 18 200 0 220"
+                stroke="rgba(255,255,255,0.75)"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              {/* Đường 2 */}
+              <path
+                d="M 65 0 C 78 40 50 70 68 105 C 85 138 115 145 98 185 C 80 225 35 255 10 295 C 2 310 0 320 0 330"
+                stroke="rgba(255,255,255,0.65)"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              {/* Đường 3 */}
+              <path
+                d="M 115 0 C 128 50 90 85 112 130 C 132 170 160 178 142 230 C 122 275 65 310 30 360 C 12 385 0 400 0 400"
+                stroke="rgba(255,255,255,0.55)"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              {/* Đường 4 */}
+              <path
+                d="M 170 0 C 182 60 135 105 162 160 C 185 205 210 215 188 275 C 162 325 102 365 60 415"
+                stroke="rgba(255,255,255,0.45)"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              {/* Đường 5 (ngoài cùng) */}
+              <path
+                d="M 225 0 C 235 70 180 125 210 190 C 238 245 260 258 230 325 C 200 380 140 425 95 470"
+                stroke="rgba(255,255,255,0.35)"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+
+            {/* 5. ĐƯỜNG VÂN ĐỊA HÌNH (TOPOGRAPHIC CONTOUR LINES) GÓC DƯỚI BÊN PHẢI */}
+            <svg
+              className="absolute bottom-0 right-0 w-[62%] max-w-[380px] h-[52%] max-h-[400px]"
+              viewBox="0 0 380 380"
+              fill="none"
+            >
+              {/* Đỉnh vân 1 (nhỏ trong cùng) */}
+              <path
+                d="M 310 380 C 305 330 315 300 335 280 C 355 260 375 270 380 268"
+                stroke="rgba(255,255,255,0.8)"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              {/* Đỉnh vân 2 */}
+              <path
+                d="M 255 380 C 245 310 265 268 305 240 C 345 215 370 235 380 225"
+                stroke="rgba(255,255,255,0.7)"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              {/* Đỉnh vân 3 */}
+              <path
+                d="M 195 380 C 180 290 210 230 265 200 C 320 170 360 195 380 180"
+                stroke="rgba(255,255,255,0.6)"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              {/* Đỉnh vân 4 */}
+              <path
+                d="M 135 380 C 115 265 155 190 225 155 C 295 120 350 150 380 135"
+                stroke="rgba(255,255,255,0.5)"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              {/* Đỉnh vân 5 */}
+              <path
+                d="M 75 380 C 50 240 100 150 185 110 C 270 70 340 105 380 90"
+                stroke="rgba(255,255,255,0.4)"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              {/* Đỉnh vân 6 (ngoài cùng lan rộng) */}
+              <path
+                d="M 15 380 C -15 210 45 110 145 65 C 245 20 330 60 380 45"
+                stroke="rgba(255,255,255,0.3)"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+
+            {/* 6. HỌA TIẾT HÌNH HỌC TINH TẾ (GEOMETRIC MICRO-ACCENTS) */}
+            {/* Dấu cộng trên (+) */}
+            <span
+              className="absolute top-[8%] left-[32%] text-white/70 text-2xl font-light leading-none select-none drop-shadow-[0_0_6px_rgba(255,255,255,0.3)]"
+            >
+              +
+            </span>
+
+            {/* Vòng tròn rỗng trên (○) */}
+            <div
+              className="absolute top-[17%] right-[34%] w-5 h-5 rounded-full border-2 border-white/60 shadow-[0_0_8px_rgba(255,255,255,0.25)]"
+            />
+
+            {/* Dấu cộng dưới (+) */}
+            <span
+              className="absolute bottom-[28%] left-[48%] text-white/65 text-2xl font-light leading-none select-none drop-shadow-[0_0_6px_rgba(255,255,255,0.3)]"
+            >
+              +
+            </span>
+
+            {/* Vòng tròn rỗng dưới (○) */}
+            <div
+              className="absolute bottom-[14%] left-[13%] w-6 h-6 rounded-full border-2 border-white/60 shadow-[0_0_8px_rgba(255,255,255,0.25)]"
+            />
+          </div>
+
+          {/* Top Brand Banner */}
+          <div className="relative z-10 flex items-center justify-between gap-3 mb-2 sm:mb-4">
+            <Link href="/" className="inline-flex items-center gap-2 group cursor-pointer" title="ScoreUp TOEIC">
+              <Image
+                src="/logo-new.png"
+                alt="ScoreUp TOEIC"
+                width={140}
+                height={40}
+                priority
+                className="h-8 sm:h-9 w-auto object-contain transition-transform group-hover:scale-105"
+              />
+            </Link>
+
+            {variant === "page" ? (
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/90 hover:text-white text-xs font-semibold backdrop-blur-md border border-white/20 transition-all shadow-xs"
+              >
+                <ArrowLeft size={13} />
+                <span>Trang chủ</span>
+              </Link>
+            ) : null}
+          </div>
+
+          {/* Vùng nội dung chữ ở giữa theo bố cục mẫu */}
+          <div className="relative z-10 my-auto py-8 px-2 sm:px-4 max-w-[460px] text-left">
+            <div key={`banner-text-${mode}`} className={slideAnimClass}>
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight mb-4 drop-shadow-md">
+                {mode === "login"
+                  ? "Welcome back!"
+                  : mode === "register"
+                  ? "Join ScoreUp!"
+                  : mode === "forgot"
+                  ? "Reset Password"
+                  : "Profile Setup"}
+              </h2>
+              <p className="text-white/85 text-sm sm:text-base lg:text-lg font-normal leading-relaxed drop-shadow-xs max-w-[380px]">
+                {mode === "login"
+                  ? "You can sign in to access with your existing account."
+                  : mode === "register"
+                  ? "Sign up to start your personalized TOEIC learning journey."
+                  : mode === "forgot"
+                  ? "Follow the instructions to securely restore access to your account."
+                  : "Personalize your learning profile and student companion."}
+              </p>
+            </div>
+          </div>
+
+          {/* Footer thương hiệu chân trang kèm Linh vật Scory đứng trên line */}
+          <div
+            ref={lineTrackRef}
+            onClick={handleLineTrackClick}
+            className="relative z-10 pt-3 border-t border-white/20 flex items-center justify-between text-white/60 text-xs cursor-pointer group/track transition-colors hover:border-white/40 select-none"
+            title="Bấm vào bất kỳ đâu trên line để gọi Scory di chuyển tới!"
+          >
+            {/* Vùng đệm nhận click mở rộng phía trên đường line */}
+            <div className="absolute -top-16 left-0 right-0 h-20 cursor-pointer" />
+
+            {/* Hiệu ứng beacon điểm chạm khi click */}
+            {clickBeacon && (
+              <div
+                className="absolute -top-1 pointer-events-none -translate-x-1/2 flex items-center justify-center z-10 transition-all duration-300"
+                style={{ left: `${clickBeacon.xPercent}%` }}
+              >
+                <span className="w-4 h-4 rounded-full bg-[#FFB800] animate-ping opacity-80" />
+                <span className="absolute w-2 h-2 rounded-full bg-white shadow-[0_0_8px_#FFB800]" />
+              </div>
+            )}
+
+            <span>ScoreUp TOEIC • Luyện thi tiếng Anh trực tuyến</span>
+
+            {/* Linh vật Scory lướt từ từ nhẹ nhàng dọc theo line (giữ nguyên vẹn tỷ lệ, không xoay méo hình) */}
+            <div
+              className="absolute bottom-full z-20 flex flex-col items-center pointer-events-none -translate-x-1/2 transition-[left] duration-[2200ms] ease-[cubic-bezier(0.25,1,0.5,1)]"
+              style={{
+                left: `${scoryPercent}%`,
+              }}
+            >
+              {/* Bong bóng chào: luôn thẳng thớm và hiển thị rõ ràng */}
+              <div
+                key={`scory-greeting-${mode}-${isMoving ? "moving" : "static"}`}
+                className="mb-1.5 px-3 py-1 rounded-2xl bg-white/95 text-[var(--color-primary)] font-bold text-xs shadow-lg border border-white/60 flex items-center gap-1.5 whitespace-nowrap animate-authFade select-none"
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isMoving ? "bg-[#FFB800] animate-ping" : "bg-[#FFB800]"
+                  }`}
+                />
+                <span>{isMoving ? "Scory đang lướt tới đây~ ✨" : scoryConfig.greeting}</span>
+              </div>
+
+              {/* Thân Scory: Giữ nguyên 100% tỷ lệ hình ảnh chuẩn (không rotate, không lật méo) */}
+              <div
+                className={`flex flex-col items-center transition-transform duration-500 ease-out ${
+                  isMoving ? "-translate-y-1.5" : "translate-y-[3px]"
+                }`}
+              >
+                {/* Avatar Scory: chuyển động nhấp nhô nhẹ tự nhiên trong vector mà không biến dạng */}
+                <ScoryAvatar
+                  size="lg"
+                  emotion={isMoving ? "happy" : scoryConfig.emotion}
+                  isFloating={isMoving}
+                  showThrusterGlow={true}
+                  className="filter drop-shadow-[0_10px_20px_rgba(0,0,0,0.4)]"
+                />
+
+                {/* Bệ bóng tiếp xúc / luồng phản lực êm dịu trên line */}
+                <div
+                  className={`rounded-full transition-all duration-500 ${
+                    isMoving
+                      ? "w-18 h-1.5 bg-[#FFB800]/60 blur-[1.5px] shadow-[0_0_12px_#FFB800]"
+                      : "w-16 h-1.5 bg-[#FFB800]/50 blur-[1px] shadow-[0_0_10px_#FFB800] -mt-1"
+                  }`}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ========================================================= */}
+        {/* CỘT PHẢI: FORM ACTION HOẶC SETUP NICKNAME                  */}
+        {/* ========================================================= */}
+        <div
+          className={
+            variant === "page"
+              ? "lg:w-1/2 bg-white p-6 sm:p-10 lg:p-12 xl:p-16 flex flex-col justify-between overflow-y-auto overflow-x-hidden h-full [scrollbar-gutter:stable]"
+              : "md:w-1/2 p-6 sm:p-7 flex flex-col justify-between overflow-y-auto overflow-x-hidden h-full [scrollbar-gutter:stable]"
+          }
+        >
+          {mode === "setup-profile" ? (
+            /* --- BƯỚC 2: THIẾT LẬP NICKNAME & HOÀN TẤT HỒ SƠ --- */
+            <div key="setup-profile-step" className={variant === "page" ? `max-w-[480px] w-full mx-auto my-auto py-4 flex flex-col justify-between ${slideAnimClass}` : `flex flex-col justify-between h-full ${slideAnimClass}`}>
+              <div>
+                {/* Header bước Setup */}
+                <div className="flex items-center justify-between gap-3 mb-4">
+                  <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1.5">
+                    <CheckCircle2 size={14} className="text-emerald-500" />
+                    Đăng ký thành công!
+                  </span>
+
+                  {variant === "page" ? (
+                    <Link
+                      href="/"
+                      className="text-xs font-semibold text-slate-400 hover:text-slate-600 transition-colors"
+                    >
+                      Bỏ qua và về trang chủ
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                      aria-label="Đóng"
+                    >
+                      <X size={18} />
+                    </button>
+                  )}
+                </div>
+
+                <div className="mb-4">
+                  <h3 className="text-xl font-bold text-[var(--color-primary)] tracking-tight">
+                    Tạo hồ sơ học viên
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Đặt tên hiển thị và kiểm tra ảnh đại diện trước khi bắt đầu học.
+                  </p>
+                </div>
+
+                {/* Ô nhập Nickname */}
+                <div className="space-y-1.5 mb-4">
+                  <label className="text-xs font-semibold text-slate-700">
+                    Tên hiển thị:
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ví dụ: Minh Tuấn..."
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)] transition-all bg-slate-50/50 focus:bg-white"
+                  />
+                  <p className="text-[11px] text-slate-400">
+                    Tên này sẽ hiển thị trên thanh điều hướng và bảng xếp hạng.
+                  </p>
+                </div>
+
+                {/* Thẻ xem trước hồ sơ (Student Card Preview) */}
+                <div className="mb-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center gap-3">
+                  <div
+                    className="w-12 h-12 rounded-full border border-slate-200 shadow-xs flex items-end justify-center overflow-hidden shrink-0"
+                    style={{ backgroundColor: selectedBg }}
+                  >
+                    <Image
+                      src={currentAvatars[selectedAvatarIndex]}
+                      alt="Student Card Avatar"
+                      width={48}
+                      height={48}
+                      className="w-full h-full object-contain object-bottom"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="font-bold text-sm text-[var(--color-primary)] truncate">
+                        {nickname.trim() || fullName.trim() || username.trim() || "Tên học viên"}
+                      </p>
+                      <span className="px-1.5 py-0.5 rounded-md bg-slate-200/80 text-slate-700 text-[10px] font-semibold shrink-0">
+                        Học viên
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 truncate mt-0.5">
+                      {fullName ? `${fullName} • ` : ""}@{username || "username"}
+                    </p>
+                  </div>
+                </div>
+
+                {errorMsg && (
+                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2 mb-3 animate-fadeIn">
+                    <AlertTriangle size={15} className="shrink-0 text-rose-500" />
+                    <span>{errorMsg}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Nút hoàn tất hồ sơ */}
+              <div className="space-y-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => handleSaveProfile(false)}
+                  disabled={loading}
+                  className="w-full h-11 py-2 px-4 rounded-xl font-bold text-sm bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-dark)] shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      <span>Đang lưu hồ sơ...</span>
+                    </>
+                  ) : (
+                    <span>Hoàn tất và bắt đầu học</span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSaveProfile(true)}
+                  disabled={loading}
+                  className="w-full py-1 text-xs text-slate-400 hover:text-slate-600 font-medium text-center cursor-pointer"
+                >
+                  Để sau (sử dụng họ tên mặc định)
+                </button>
+              </div>
+            </div>
+          ) : mode === "forgot" ? (
+            /* --- KHÔI PHỤC MẬT KHẨU --- */
+            <div key={`auth-forgot-${forgotStep}`} className={variant === "page" ? `max-w-[440px] w-full mx-auto my-auto py-4 flex flex-col ${slideAnimClass}` : `flex flex-col h-full ${slideAnimClass}`}>
+              {/* Top Bar: Nút Trang chủ trên Mobile (page) hoặc nút Đóng (modal) */}
+              {variant === "page" ? (
+                <div className="lg:hidden mb-4 shrink-0">
+                  <Link
+                    href="/"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[var(--color-primary)] transition-colors"
+                  >
+                    <ArrowLeft size={15} />
+                    <span>Trang chủ</span>
+                  </Link>
+                </div>
+              ) : (
+                <div className="flex justify-end mb-4 shrink-0">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                    aria-label="Đóng"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              )}
+
+              <div className={variant === "page" ? "w-full" : "flex-1 flex flex-col justify-start pt-1 sm:pt-2"}>
+                {/* Form Title (Fixed height & top anchored to prevent layout shift) */}
+                <div className="mb-3.5 shrink-0">
+                  <h3 className="text-2xl font-extrabold text-[var(--color-primary)] tracking-tight">
+                    {forgotStep === "request"
+                      ? "Quên Mật Khẩu"
+                      : forgotStep === "verify"
+                      ? "Xác Thực Mã OTP"
+                      : "Đặt Lại Mật Khẩu Mới"}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1 min-h-[34px] leading-relaxed">
+                    {forgotStep === "request"
+                      ? "Nhập Email hoặc Tên đăng nhập để nhận mã OTP khôi phục mật khẩu."
+                      : forgotStep === "verify"
+                      ? "Nhập mã xác thực 6 chữ số đã được gửi tới email của bạn để tiếp tục."
+                      : "Thiết lập mật khẩu mới an toàn (tối thiểu 6 ký tự) cho tài khoản của bạn."}
+                  </p>
+                </div>
+
+                {forgotStep === "request" ? (
+                  /* Bước 1: Yêu cầu OTP */
+                  <form onSubmit={handleRequestResetOtp} className={`space-y-4 ${slideAnimClass}`}>
+                    <div className="space-y-1.5">
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                        <Mail size={13} className="text-slate-400" />
+                        <span>Email hoặc Tên đăng nhập:</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Nhập email hoặc tên đăng nhập của bạn..."
+                        value={forgotIdentifier}
+                        onChange={(e) => setForgotIdentifier(e.target.value)}
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/10 transition-all bg-slate-50/50 focus:bg-white"
+                      />
+                    </div>
+
+                    {errorMsg && (
+                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2 animate-fadeIn">
+                        <AlertTriangle size={15} className="shrink-0 text-rose-500" />
+                        <span>{errorMsg}</span>
+                      </div>
+                    )}
+
+                    <div className="pt-2">
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full h-11 py-2.5 rounded-xl font-bold text-sm bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-dark)] shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        {loading ? (
+                          <>
+                            <Loader2 size={16} className="animate-spin" />
+                            <span>Đang gửi mã...</span>
+                          </>
+                        ) : (
+                          <span>Gửi mã xác thực</span>
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="pt-3 text-center">
+                      <p className="text-sm text-slate-600">
+                        Bạn nhớ mật khẩu rồi?{" "}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            switchMode("login");
+                            setErrorMsg("");
+                            setForgotSuccessMsg("");
+                          }}
+                          className="font-bold text-[var(--color-primary)] hover:text-[var(--color-primary-dark)] hover:underline ml-1 cursor-pointer transition-colors"
+                        >
+                          Quay lại Đăng nhập
+                        </button>
+                      </p>
+                    </div>
+                  </form>
+                ) : forgotStep === "verify" ? (
+                  /* Bước 2: Chỉ nhập mã xác thực OTP */
+                  <form onSubmit={handleVerifyResetOtp} className={`space-y-4 ${slideAnimClass}`}>
+                    {/* Success Message Banner */}
+                    <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/60 text-slate-600 text-xs flex items-start gap-2.5 animate-fadeIn leading-relaxed shrink-0">
+                      <CheckCircle2 size={15} className="shrink-0 text-emerald-500 mt-0.5" />
+                      <span>
+                        {forgotSuccessMsg ||
+                          "Mã OTP 6 chữ số đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư (kể cả mục Thư rác/Spam)."}
+                      </span>
+                    </div>
+
+                    {/* Mã OTP */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                        <span className="flex items-center gap-1.5">
+                          <KeyRound size={13} className="text-slate-400" />
+                          <span>Mã xác thực OTP (6 chữ số):</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleResendResetOtp}
+                          disabled={forgotCooldown > 0 || loading}
+                          className="text-[11px] text-[var(--color-primary)] hover:underline font-semibold disabled:text-slate-400 disabled:no-underline cursor-pointer"
+                        >
+                          {forgotCooldown > 0 ? `Gửi lại sau (${forgotCooldown}s)` : "Gửi lại OTP"}
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        maxLength={6}
+                        required
+                        autoFocus
+                        placeholder="123456"
+                        value={forgotOtp}
+                        onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, ""))}
+                        className="w-full px-4 py-3 rounded-xl border border-slate-200 text-center font-mono tracking-widest text-2xl font-extrabold text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/10 transition-all bg-slate-50/50 focus:bg-white"
+                      />
+                    </div>
+
+                    {errorMsg && (
+                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2 animate-fadeIn">
+                        <AlertTriangle size={15} className="shrink-0 text-rose-500" />
+                        <span>{errorMsg}</span>
+                      </div>
+                    )}
+
+                    <div className="pt-2">
+                      <button
+                        type="submit"
+                        disabled={loading || forgotOtp.trim().length < 6}
+                        className="w-full h-11 py-2 rounded-xl font-bold text-sm bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-dark)] shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        {loading ? (
+                          <>
+                            <Loader2 size={16} className="animate-spin" />
+                            <span>Đang xác thực mã OTP...</span>
+                          </>
+                        ) : (
+                          <span>Xác nhận mã OTP</span>
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="pt-3 flex items-center justify-center gap-3 text-sm">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          switchForgotStep("request");
+                        }}
+                        className="group inline-flex items-center gap-2 py-1.5 px-3 rounded-xl font-bold text-slate-600 hover:text-[var(--color-primary)] hover:bg-slate-100 transition-all cursor-pointer"
+                      >
+                        <span className="w-7 h-7 rounded-full bg-slate-100 group-hover:bg-[var(--color-primary)]/10 flex items-center justify-center shrink-0 transition-colors">
+                          <ArrowLeft size={15} className="text-slate-600 group-hover:text-[var(--color-primary)] group-hover:-translate-x-0.5 transition-transform" />
+                        </span>
+                        <span>Đổi tài khoản khác</span>
+                      </button>
+                      <span className="text-slate-300">•</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          switchMode("login");
+                        }}
+                        className="py-1.5 px-3 rounded-xl font-bold text-[var(--color-primary)] hover:text-[var(--color-primary-dark)] hover:bg-[var(--color-primary)]/5 transition-colors cursor-pointer"
+                      >
+                        Về Đăng nhập
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  /* Bước 3: Đặt Lại Mật Khẩu Mới */
+                  <form onSubmit={handleResetPassword} className={`space-y-3 ${slideAnimClass}`}>
+                    {/* Success Message Banner */}
+                    <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/60 text-slate-600 text-xs flex items-start gap-2.5 mb-1 animate-fadeIn leading-relaxed shrink-0">
+                      <CheckCircle2 size={15} className="shrink-0 text-emerald-500 mt-0.5" />
+                      <span>
+                        Mã OTP đã được xác thực thành công! Vui lòng thiết lập mật khẩu mới cho tài khoản.
+                      </span>
+                    </div>
+
+                    {/* Mật khẩu mới */}
+                    <div className="space-y-1">
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                        <Lock size={13} className="text-slate-400" />
+                        <span>Mật khẩu mới (tối thiểu 6 ký tự):</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showForgotNewPassword ? "text" : "password"}
+                          required
+                          autoFocus
+                          placeholder="Nhập mật khẩu mới..."
+                          value={forgotNewPassword}
+                          onChange={(e) => setForgotNewPassword(e.target.value)}
+                          className="w-full px-4 py-2.5 pr-10 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/10 transition-all bg-slate-50/50 focus:bg-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowForgotNewPassword(!showForgotNewPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                          title={showForgotNewPassword ? "Ẩn" : "Hiện"}
+                        >
+                          {showForgotNewPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Xác nhận mật khẩu mới */}
+                    <div className="space-y-1">
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                        <Lock size={13} className="text-slate-400" />
+                        <span>Xác nhận mật khẩu mới:</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showForgotConfirmPassword ? "text" : "password"}
+                          required
+                          placeholder="Nhập lại mật khẩu mới..."
+                          value={forgotConfirmPassword}
+                          onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                          className="w-full px-4 py-2.5 pr-10 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/10 transition-all bg-slate-50/50 focus:bg-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowForgotConfirmPassword(!showForgotConfirmPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                          title={showForgotConfirmPassword ? "Ẩn" : "Hiện"}
+                        >
+                          {showForgotConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {errorMsg && (
+                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2 animate-fadeIn">
+                        <AlertTriangle size={15} className="shrink-0 text-rose-500" />
+                        <span>{errorMsg}</span>
+                      </div>
+                    )}
+
+                    <div className="pt-2">
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full h-11 py-2 rounded-xl font-bold text-sm bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-dark)] shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        {loading ? (
+                          <>
+                            <Loader2 size={16} className="animate-spin" />
+                            <span>Đang lưu mật khẩu...</span>
+                          </>
+                        ) : (
+                          <span>Lưu mật khẩu mới</span>
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="pt-3 flex items-center justify-center gap-3 text-sm">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          switchForgotStep("verify");
+                        }}
+                        className="group inline-flex items-center gap-2 py-1.5 px-3 rounded-xl font-bold text-slate-600 hover:text-[var(--color-primary)] hover:bg-slate-100 transition-all cursor-pointer"
+                      >
+                        <span className="w-7 h-7 rounded-full bg-slate-100 group-hover:bg-[var(--color-primary)]/10 flex items-center justify-center shrink-0 transition-colors">
+                          <ArrowLeft size={15} className="text-slate-600 group-hover:text-[var(--color-primary)] group-hover:-translate-x-0.5 transition-transform" />
+                        </span>
+                        <span>Nhập lại mã OTP</span>
+                      </button>
+                      <span className="text-slate-300">•</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          switchMode("login");
+                        }}
+                        className="py-1.5 px-3 rounded-xl font-bold text-[var(--color-primary)] hover:text-[var(--color-primary-dark)] hover:bg-[var(--color-primary)]/5 transition-colors cursor-pointer"
+                      >
+                        Về Đăng nhập
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>
+          ) : (
+            /* --- BƯỚC 1: FORM ĐĂNG NHẬP / ĐĂNG KÝ BAN ĐẦU --- */
+            <div key={`auth-form-${mode}`} className={variant === "page" ? `max-w-[440px] w-full mx-auto my-auto py-4 flex flex-col ${slideAnimClass}` : `flex flex-col h-full ${slideAnimClass}`}>
+              {/* Top Bar: Nút Trang chủ trên Mobile (page) hoặc nút Đóng (modal) */}
+              {variant === "page" ? (
+                <div className="lg:hidden mb-4 shrink-0">
+                  <Link
+                    href="/"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[var(--color-primary)] transition-colors"
+                  >
+                    <ArrowLeft size={15} />
+                    <span>Trang chủ</span>
+                  </Link>
+                </div>
+              ) : (
+                <div className="flex justify-end mb-4 shrink-0">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                    aria-label="Đóng"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              )}
+
+              {/* Form Body Container: Top-anchored to prevent layout shift across modes */}
+              <div className={variant === "page" ? "w-full" : "flex-1 flex flex-col justify-start pt-1 sm:pt-2"}>
+                {/* Form Title */}
+                <div className="mb-6 shrink-0">
+                  <h3 className={`${variant === "page" ? "text-2xl sm:text-3xl" : "text-2xl"} font-bold text-[var(--color-primary)] tracking-tight`}>
+                    {mode === "login" ? "Đăng nhập" : "Tạo tài khoản"}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed">
+                    {mode === "login"
+                      ? "Nhập thông tin tài khoản của bạn để tiếp tục."
+                      : "Điền thông tin bên dưới để bắt đầu luyện thi TOEIC."}
+                  </p>
+                </div>
+
+                {/* Form Content */}
+                <form
+                  onSubmit={handleAuthSubmit}
+                  className={mode === "login" ? "space-y-4.5 sm:space-y-5" : "space-y-2.5"}
+                >
+                  {/* Trường Họ và tên đầy đủ (chỉ khi Đăng Ký) */}
+                  {mode === "register" && (
+                    <>
+                      <div className="space-y-1">
+                        <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                          <User size={13} className="text-slate-400" />
+                          <span>Họ và tên đầy đủ:</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ví dụ: Nguyễn Văn An"
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white"
+                        />
+                      </div>
+
+                      {/* Trường Địa chỉ Email */}
+                      <div className="space-y-1">
+                        <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                          <Mail size={13} className="text-slate-400" />
+                          <span>Địa chỉ Email:</span>
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          placeholder="Ví dụ: hocvien@gmail.com"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {/* Trường Email đăng nhập (khi Đăng Nhập) */}
+                  {mode === "login" && (
+                    <div className="space-y-1.5">
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                        <Mail size={13} className="text-slate-400" />
+                        <span>Địa chỉ Email:</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Nhập email của bạn (hoặc username cũ)..."
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white px-4 py-2.5 sm:py-3"
+                      />
+                    </div>
+                  )}
+
+                  {/* Trường Mật khẩu */}
+                  <div className={mode === "login" ? "space-y-1.5" : "space-y-1"}>
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                      <span className="flex items-center gap-1.5">
+                        <Lock size={13} className="text-slate-400" />
+                        <span>Mật khẩu:</span>
+                      </span>
+                      {mode === "login" ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            switchMode("forgot");
+                            setForgotStep("request");
+                            setErrorMsg("");
+                            setForgotSuccessMsg("");
+                            if (username.trim()) {
+                              setForgotIdentifier(username.trim());
+                            }
+                          }}
+                          className="text-[11px] text-[var(--color-primary)] hover:underline font-semibold cursor-pointer"
+                        >
+                          Quên mật khẩu?
+                        </button>
+                      ) : (
+                        <span className="text-[10px] font-normal text-slate-400">
+                          Tối thiểu 6 ký tự
+                        </span>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        required
+                        placeholder="Nhập mật khẩu..."
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className={`w-full pr-10 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white px-4 py-2.5 ${
+                          mode === "login" ? "sm:py-3" : ""
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                        title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                      >
+                        {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Trường Xác nhận mật khẩu (chỉ khi Đăng Ký) */}
+                  {mode === "register" && (
+                    <div className="space-y-1">
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                        <Lock size={13} className="text-slate-400" />
+                        <span>Xác nhận lại mật khẩu:</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showConfirmPassword ? "text" : "password"}
+                          required
+                          placeholder="Nhập lại mật khẩu..."
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          className="w-full px-4 py-2.5 pr-10 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                          title={showConfirmPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                        >
+                          {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Thông báo lỗi nếu có */}
+                  {errorMsg && (
+                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2 animate-fadeIn">
+                      <AlertTriangle size={15} className="shrink-0 text-rose-500" />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
+
+                  {/* Nút Submit hành động */}
+                  <div className={mode === "login" ? "pt-3 sm:pt-4" : "pt-2"}>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className={`w-full rounded-xl font-bold bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-dark)] shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer ${
+                        mode === "login" ? "h-12 py-2.5 text-base" : "h-11 py-2 text-sm"
+                      }`}
+                    >
+                      {loading ? (
+                        <>
+                          <Loader2 size={16} className="animate-spin" />
+                          <span>Đang xử lý...</span>
+                        </>
+                      ) : mode === "login" ? (
+                        <span>Đăng nhập</span>
+                      ) : (
+                        <span>Tiếp tục</span>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Chuyển đổi Đăng nhập / Đăng ký */}
+                  <div className="pt-4 text-center">
+                    <p className="text-sm text-slate-500">
+                      {mode === "login" ? "Chưa có tài khoản?" : "Đã có tài khoản?"}{" "}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          switchMode(mode === "login" ? "register" : "login");
+                          setErrorMsg("");
+                        }}
+                        className="font-semibold text-[var(--color-primary)] hover:underline ml-1 cursor-pointer transition-colors"
+                      >
+                        {mode === "login" ? "Đăng ký ngay" : "Đăng nhập tại đây"}
+                      </button>
+                    </p>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+          {variant === "page" && (
+            <div className="pt-6 mt-auto border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400 shrink-0">
+              <span>ScoreUp TOEIC © 2026</span>
+              <div className="flex items-center gap-3 text-slate-400">
+                <Link href="/community-tests" className="hover:text-slate-600 transition-colors">
+                  Đề thi cộng đồng
+                </Link>
+                <span>•</span>
+                <Link href="/vocabulary" className="hover:text-slate-600 transition-colors">
+                  Từ vựng
+                </Link>
+                <span>•</span>
+                <Link href="/mascot" className="hover:text-slate-600 transition-colors">
+                  Linh vật Scory
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+  );
+
+  if (variant === "page") {
+    return cardContent;
+  }
+
+  return (
+    <div
+      className="positivus-modal-backdrop"
+      onClick={onClose}
+    >
+      {cardContent}
+    </div>
+  );
+}

@@ -1,0 +1,437 @@
+/* ==========================================================================
+   EDTECH / MODERN ACADEMIC DESIGN SYSTEM - SCOREUP TOEIC
+   File: app/globals.css
+   Mục đích: Tailwind v4 stylesheet tích hợp file biến màu riêng theme-tokens.css
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import "tailwindcss";
+@import "./theme-tokens.css";
+
+@theme {
+  --color-primary: var(--color-primary);
+  --color-primary-dark: var(--color-primary-dark);
+  --color-primary-light: var(--color-primary-light);
+  --color-primary-subtle: var(--color-primary-subtle);
+
+  --color-accent: var(--color-accent);
+  --color-accent-hover: var(--color-accent-hover);
+  --color-accent-subtle: var(--color-accent-subtle);
+
+  --color-bg-white: var(--color-bg-white);
+  --color-bg-slate: var(--color-bg-slate);
+
+  --color-text-main: var(--color-text-main);
+  --color-text-muted: var(--color-text-muted);
+
+  --color-func-blue: var(--color-func-blue);
+  --color-func-amber: var(--color-func-amber);
+  --color-func-green: var(--color-func-green);
+
+  --radius-card: var(--radius-card);
+  --radius-modal: var(--radius-modal);
+  --radius-pill: var(--radius-pill);
+
+  --shadow-academic-card: var(--shadow-academic-card);
+  --shadow-academic-hover: var(--shadow-academic-hover);
+
+  --font-numeric: var(--font-family-numbers);
+}
+
+/* --- Numeric / Digits Typography Utility --- */
+.font-numeric,
+.font-number,
+.font-digits {
+  font-family: var(--font-family-numbers, 'Space Grotesk', sans-serif);
+  font-feature-settings: "tnum" 1, "cv01" 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Base & Resets --- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: 16px;
+  scrollbar-gutter: stable;
+}
+
+body {
+  font-family: var(--font-family-academic);
+  background-color: var(--color-bg-white);
+  color: var(--color-text-main);
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* --- Layout Container Utility --- */
+.container {
+  width: 100%;
+  max-width: 1240px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+}
+
+/* --- Community Folder Slider 3-Column Item --- */
+.folder-slider-item {
+  flex: 0 0 85%;
+  width: 85%;
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .folder-slider-item {
+    flex: 0 0 calc((100% - 1rem) / 2);
+    width: calc((100% - 1rem) / 2);
+  }
+}
+
+@media (min-width: 1024px) {
+  .folder-slider-item {
+    flex: 0 0 calc((100% - 2rem) / 3);
+    width: calc((100% - 2rem) / 3);
+  }
+}
+
+/* --- Animation Utilities --- */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes smoothFade {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-smoothFade {
+  animation: smoothFade 0.48s cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+/* --- Hiệu ứng chuyển đổi trang Auth: siêu êm dịu, nhẹ nhàng, chống giật mắt --- */
+@keyframes authSoftFade {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+    filter: blur(1.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.animate-authFade {
+  animation: authSoftFade 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform, filter;
+}
+
+/* --- Hiệu ứng trượt chuyển cảnh form Auth (Slide transition) --- */
+@keyframes authSlideInForward {
+  0% {
+    opacity: 0;
+    transform: translateX(32px);
+    filter: blur(1px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes authSlideInBackward {
+  0% {
+    opacity: 0;
+    transform: translateX(-32px);
+    filter: blur(1px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+    filter: blur(0);
+  }
+}
+
+.animate-authSlideForward {
+  animation: authSlideInForward 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform, filter;
+}
+
+.animate-authSlideBackward {
+  animation: authSlideInBackward 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform, filter;
+}
+
+@keyframes dropdownSlide {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-dropdown {
+  animation: dropdownSlide 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: top right;
+}
+
+/* --- Academic Modal & Dialog Component Helpers --- */
+.positivus-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(11, 47, 100, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  animation: fadeIn 0.2s ease-out;
+  overscroll-behavior: contain;
+}
+
+.positivus-modal-card {
+  background-color: #FFFFFF;
+  border-radius: var(--radius-modal);
+  border: 1px solid rgba(11, 47, 100, 0.08);
+  box-shadow: 0 20px 40px rgba(11, 47, 100, 0.16);
+  max-width: 540px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1.75rem;
+  position: relative;
+}
+
+.modal-close-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem;
+  border-radius: 9999px;
+  transition: all 0.15s ease;
+}
+
+.modal-close-btn:hover {
+  background-color: rgba(11, 47, 100, 0.06);
+  color: var(--color-primary);
+}
+
+.positivus-input {
+  width: 100%;
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid #CBD5E1;
+  background-color: #FFFFFF;
+  color: var(--color-text-main);
+  font-size: 0.95rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  outline: none;
+}
+
+.positivus-input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(11, 47, 100, 0.1);
+}
+
+/* --- Shared Button & Badge Utilities --- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  border-radius: var(--radius-pill);
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.btn-lime {
+  background-color: var(--color-accent);
+  color: var(--color-primary);
+  border: none;
+}
+
+.btn-lime:hover {
+  background-color: var(--color-accent-hover);
+  transform: translateY(-1px);
+}
+
+.btn-primary {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  border: none;
+}
+
+.btn-primary:hover {
+  background-color: var(--color-primary-light);
+}
+
+.btn-outline {
+  background-color: transparent;
+  border: 1.5px solid var(--color-primary);
+  color: var(--color-primary);
+}
+
+.btn-outline:hover {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.btn-modal-action {
+  width: 100%;
+  padding: 0.85rem 1.5rem;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+
+.badge-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background-color: var(--color-accent-subtle);
+  color: var(--color-primary);
+  border: 1px solid #FFE082;
+  font-weight: 700;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-pill);
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  letter-spacing: 0.025em;
+}
+
+.badge-dark {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  border: none;
+}
+
+.badge-white {
+  background-color: #FFFFFF;
+  color: var(--color-primary);
+  border: 1px solid #E2E8F0;
+}
+
+/* ==========================================================================
+   3D FLIP CARD ANIMATION (QUIZLET STYLE - VERTICAL Y-AXIS ROTATION)
+   ========================================================================== */
+.flashcard-perspective {
+  perspective: 1200px;
+}
+
+.flashcard-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+  transform-style: preserve-3d;
+}
+
+.flashcard-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  border-radius: 1.5rem;
+}
+
+.flashcard-face-front {
+  transform: rotateY(0deg);
+}
+
+.flashcard-face-back {
+  transform: rotateY(180deg);
+}
+
+.flashcard-inner:not(.is-flipped) .flashcard-face-back {
+  pointer-events: none;
+}
+
+.flashcard-inner.is-flipped .flashcard-face-front {
+  pointer-events: none;
+}
+
+.flashcard-inner.no-flip-transition,
+.flashcard-inner.no-flip-transition * {
+  transition: none !important;
+}
+
+/* ==========================================================================
+   FLASHCARD DRAG & SLIDE ANIMATIONS
+   ========================================================================== */
+@keyframes cardSlideInRight {
+  0% {
+    opacity: 0.3;
+    transform: translateX(48px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes cardSlideInLeft {
+  0% {
+    opacity: 0.3;
+    transform: translateX(-48px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.animate-card-slide-in-right {
+  animation: cardSlideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-card-slide-in-left {
+  animation: cardSlideInLeft 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
