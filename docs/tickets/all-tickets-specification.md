@@ -5,7 +5,7 @@
 
 # [FE-01: Foundation] — Hạ tầng API Client Trung tâm & Axios Instance
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-01-api-client-foundation`
 - **Pull Request:** `[FE] FE-01 - Hạ tầng API Client Trung tâm & Axios Instance`
