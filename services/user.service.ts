@@ -1,68 +1,46 @@
 import { UserLearningStats, UserProfile, UserRole } from "@/types";
+import { api } from "@/lib/api-client";
 import { db, auth } from "@/lib/firebase";
 import { collection, doc, getDocs, setDoc } from "firebase/firestore";
-import { fetchUserExamResults } from "./exam.service";
-import { fetchUserFolders, fetchModulesByFolder } from "./module.service";
 
 // ============================================================
-// 👤 QUẢN LÝ THỐNG KÊ VÀ NGƯỜI DÙNG (USER & STATS)
+// 👤 QUẢN LÝ THỐNG KÊ VÀ NGƯỜI DÙNG (USER & STATS) - REST API
 // ============================================================
+
+export interface RawUserStatsResponse {
+  completedExamsCount?: number;
+  totalExams?: number;
+  totalQuestionsPracticed?: number;
+  practicedQuestions?: number;
+  totalVocabCount?: number;
+  vocabCount?: number;
+  totalQuestionsStudied?: number;
+  averageAccuracy?: number;
+  accuracyAvg?: number;
+  totalModulesCount?: number;
+  modulesCount?: number;
+  totalFoldersCount?: number;
+  foldersCount?: number;
+  recentResults?: UserLearningStats["recentResults"];
+  history?: UserLearningStats["recentResults"];
+}
 
 /**
- * Tổng hợp thống kê học tập của người dùng (số đề đã làm, câu hỏi đã học, độ chính xác)
+ * Chuẩn hóa payload thống kê học tập với giá trị an toàn
  */
-export async function fetchUserLearningStats(userId?: string): Promise<UserLearningStats> {
-  const currentUid = userId || auth.currentUser?.uid;
-  if (!currentUid) {
-    return {
-      completedExamsCount: 0,
-      totalQuestionsPracticed: 0,
-      totalVocabCount: 0,
-      totalQuestionsStudied: 0,
-      averageAccuracy: 0,
-      totalModulesCount: 0,
-      totalFoldersCount: 0,
-      recentResults: []
-    };
-  }
-
-  // 1. Lấy kết quả bài thi đã làm
-  const results = await fetchUserExamResults(currentUid);
-  const completedExamsCount = results.length;
-
-  let totalQuestionsPracticed = 0;
-  let totalAccuracySum = 0;
-
-  for (const r of results) {
-    const answeredCount = r.userAnswers ? Object.keys(r.userAnswers).length : 0;
-    const qCount = r.totalQuestions || answeredCount;
-    totalQuestionsPracticed += qCount;
-    totalAccuracySum += (typeof r.accuracyPct === "number" ? r.accuracyPct : 0);
-  }
-
-  const averageAccuracy = completedExamsCount > 0 ? Math.round(totalAccuracySum / completedExamsCount) : 0;
-
-  // 2. Lấy thông tin thư mục và học phần của người dùng
-  let totalFoldersCount = 0;
-  let totalModulesCount = 0;
-  let totalVocabCount = 0;
-
-  try {
-    const folders = await fetchUserFolders();
-    totalFoldersCount = folders.length;
-
-    for (const f of folders) {
-      const mods = await fetchModulesByFolder(f.id);
-      totalModulesCount += mods.length;
-      for (const m of mods) {
-        totalVocabCount += (m.vocabularies?.length || 0) + (m.mcQuestions?.length || 0);
-      }
-    }
-  } catch (err) {
-    console.warn("Could not calculate user modules count:", err);
-  }
-
-  const totalQuestionsStudied = totalQuestionsPracticed + totalVocabCount;
+export function normalizeUserLearningStats(
+  raw?: Partial<RawUserStatsResponse> | null
+): UserLearningStats {
+  const completedExamsCount = raw?.completedExamsCount ?? raw?.totalExams ?? 0;
+  const totalQuestionsPracticed =
+    raw?.totalQuestionsPracticed ?? raw?.practicedQuestions ?? 0;
+  const totalVocabCount = raw?.totalVocabCount ?? raw?.vocabCount ?? 0;
+  const totalQuestionsStudied =
+    raw?.totalQuestionsStudied ?? (totalQuestionsPracticed + totalVocabCount);
+  const averageAccuracy = raw?.averageAccuracy ?? raw?.accuracyAvg ?? 0;
+  const totalModulesCount = raw?.totalModulesCount ?? raw?.modulesCount ?? 0;
+  const totalFoldersCount = raw?.totalFoldersCount ?? raw?.foldersCount ?? 0;
+  const recentResults = raw?.recentResults ?? raw?.history ?? [];
 
   return {
     completedExamsCount,
@@ -72,9 +50,24 @@ export async function fetchUserLearningStats(userId?: string): Promise<UserLearn
     averageAccuracy,
     totalModulesCount,
     totalFoldersCount,
-    recentResults: results.slice(0, 10)
+    recentResults: Array.isArray(recentResults) ? recentResults : [],
   };
 }
+
+/**
+ * Tổng hợp thống kê học tập của người dùng qua Backend REST API
+ * GET /api/v1/users/stats hoặc GET /api/v1/users/:id/stats
+ */
+export async function fetchUserLearningStats(userId?: string): Promise<UserLearningStats> {
+  const endpoint = userId ? `/users/${encodeURIComponent(userId)}/stats` : "/users/stats";
+  const data = await api.get<Partial<RawUserStatsResponse>>(endpoint);
+  return normalizeUserLearningStats(data);
+}
+
+export const userService = {
+  getLearningStats: fetchUserLearningStats,
+  getUserStats: fetchUserLearningStats,
+};
 
 // ============================================================
 // 👑 QUẢN TRỊ VIÊN (ADMIN OPERATIONS FOR USERS)

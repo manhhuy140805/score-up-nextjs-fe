@@ -1,11 +1,11 @@
-import { fetchUserLearningStats } from "@/lib/storage";
+import { fetchUserLearningStats } from "@/services/user.service";
 import { UserLearningStats } from "@/types";
 
 export const profileService = {
   /**
-   * Truy vấn thống kê học tập của người dùng từ Firestore
+   * Truy vấn thống kê học tập của người dùng từ Backend REST API
    */
-  fetchLearningStats: async (userId: string): Promise<UserLearningStats> => {
+  fetchLearningStats: async (userId?: string): Promise<UserLearningStats> => {
     return await fetchUserLearningStats(userId);
   },
 
