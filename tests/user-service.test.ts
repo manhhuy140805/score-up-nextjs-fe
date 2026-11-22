@@ -4,9 +4,12 @@ import {
   userService,
   fetchUserLearningStats,
   normalizeUserLearningStats,
+  fetchUserProfile,
+  updateUserProfile,
+  patchUserProfile,
 } from "../services/user.service";
 import { api, AppException } from "../lib/api-client";
-import { UserLearningStats } from "../types";
+import { UserLearningStats, UserProfile } from "../types";
 
 describe("userService - Learning Stats & Dashboard (FE-08)", () => {
   let originalGet: typeof api.get;
@@ -130,6 +133,185 @@ describe("userService - Learning Stats & Dashboard (FE-08)", () => {
           assert.ok(err instanceof AppException);
           assert.strictEqual(err.status, 500);
           assert.strictEqual(err.message, "Failed to load user stats");
+          return true;
+        }
+      );
+    });
+  });
+});
+
+describe("userService - User Profile Management (FE-07)", () => {
+  let originalGet: typeof api.get;
+  let originalPut: typeof api.put;
+  let originalPatch: typeof api.patch;
+
+  beforeEach(() => {
+    originalGet = api.get;
+    originalPut = api.put;
+    originalPatch = api.patch;
+  });
+
+  afterEach(() => {
+    api.get = originalGet;
+    api.put = originalPut;
+    api.patch = originalPatch;
+  });
+
+  describe("fetchUserProfile", () => {
+    test("should fetch current user profile via GET /users/profile", async () => {
+      let calledUrl = "";
+
+      const mockProfile: UserProfile = {
+        uid: "user_123",
+        username: "huy_toeic",
+        displayName: "Huy Nguyễn",
+        fullName: "Nguyễn Mạnh Huy",
+        nickname: "Huy Master",
+        email: "huy@scoreup.local",
+        photoURL: "https://scoreup.local/avatars/boy-1.png",
+        bio: "Quyết tâm đạt 900+ TOEIC",
+        role: "user",
+      };
+
+      api.get = (async (url: string) => {
+        calledUrl = url;
+        return mockProfile;
+      }) as unknown as typeof api.get;
+
+      const profile = await fetchUserProfile();
+
+      assert.strictEqual(calledUrl, "/users/profile");
+      assert.strictEqual(profile.uid, "user_123");
+      assert.strictEqual(profile.fullName, "Nguyễn Mạnh Huy");
+      assert.strictEqual(profile.bio, "Quyết tâm đạt 900+ TOEIC");
+    });
+
+    test("should fetch specific profile via GET /users/:id", async () => {
+      let calledUrl = "";
+
+      const mockProfile: UserProfile = {
+        uid: "user_456",
+        username: "han_toeic",
+        displayName: "Hân Lê",
+        role: "user",
+      };
+
+      api.get = (async (url: string) => {
+        calledUrl = url;
+        return mockProfile;
+      }) as unknown as typeof api.get;
+
+      const profile = await userService.getProfile("user_456");
+
+      assert.strictEqual(calledUrl, "/users/user_456");
+      assert.strictEqual(profile.uid, "user_456");
+    });
+
+    test("should propagate AppException when fetchUserProfile fails", async () => {
+      api.get = (async () => {
+        throw new AppException("User profile not found", {
+          status: 404,
+          code: "NOT_FOUND",
+        });
+      }) as unknown as typeof api.get;
+
+      await assert.rejects(
+        async () => {
+          await fetchUserProfile("user_999");
+        },
+        (err: unknown) => {
+          assert.ok(err instanceof AppException);
+          assert.strictEqual(err.status, 404);
+          return true;
+        }
+      );
+    });
+  });
+
+  describe("updateUserProfile", () => {
+    test("should update user profile via PUT /users/profile", async () => {
+      let calledUrl = "";
+      let calledPayload: unknown = null;
+
+      const updatedProfile: UserProfile = {
+        uid: "user_123",
+        username: "huy_toeic",
+        displayName: "Huy Đẹp Trai",
+        fullName: "Nguyễn Mạnh Huy",
+        nickname: "Huy Đẹp Trai",
+        bio: "Học TOEIC mỗi ngày",
+        photoURL: "https://scoreup.local/avatars/boy-2.png",
+      };
+
+      api.put = (async (url: string, data?: unknown) => {
+        calledUrl = url;
+        calledPayload = data;
+        return updatedProfile;
+      }) as unknown as typeof api.put;
+
+      const result = await updateUserProfile({
+        fullName: "Nguyễn Mạnh Huy",
+        nickname: "Huy Đẹp Trai",
+        bio: "Học TOEIC mỗi ngày",
+        avatarUrl: "https://scoreup.local/avatars/boy-2.png",
+      });
+
+      assert.strictEqual(calledUrl, "/users/profile");
+      assert.deepStrictEqual(calledPayload, {
+        fullName: "Nguyễn Mạnh Huy",
+        nickname: "Huy Đẹp Trai",
+        bio: "Học TOEIC mỗi ngày",
+        avatarUrl: "https://scoreup.local/avatars/boy-2.png",
+      });
+      assert.strictEqual(result.fullName, "Nguyễn Mạnh Huy");
+      assert.strictEqual(result.nickname, "Huy Đẹp Trai");
+    });
+  });
+
+  describe("patchUserProfile", () => {
+    test("should partially update user profile via PATCH /users/:id", async () => {
+      let calledUrl = "";
+      let calledPayload: unknown = null;
+
+      const patchedProfile: UserProfile = {
+        uid: "user_123",
+        username: "huy_toeic",
+        displayName: "Huy Nguyễn",
+        bio: "Cập nhật bio mới",
+      };
+
+      api.patch = (async (url: string, data?: unknown) => {
+        calledUrl = url;
+        calledPayload = data;
+        return patchedProfile;
+      }) as unknown as typeof api.patch;
+
+      const result = await patchUserProfile("user_123", {
+        bio: "Cập nhật bio mới",
+      });
+
+      assert.strictEqual(calledUrl, "/users/user_123");
+      assert.deepStrictEqual(calledPayload, {
+        bio: "Cập nhật bio mới",
+      });
+      assert.strictEqual(result.bio, "Cập nhật bio mới");
+    });
+
+    test("should propagate AppException when patchUserProfile fails", async () => {
+      api.patch = (async () => {
+        throw new AppException("Invalid profile data", {
+          status: 400,
+          code: "VALIDATION_FAILED",
+        });
+      }) as unknown as typeof api.patch;
+
+      await assert.rejects(
+        async () => {
+          await patchUserProfile("user_123", { bio: "" });
+        },
+        (err: unknown) => {
+          assert.ok(err instanceof AppException);
+          assert.strictEqual(err.status, 400);
           return true;
         }
       );

@@ -28,6 +28,7 @@ export function useProfile({
     profile?.username || (user?.email ? user.email.replace("@toeic.local", "") : "");
   const initialFullName = profile?.fullName || user?.displayName || cleanUsername;
   const initialNickname = profile?.nickname || user?.displayName || cleanUsername;
+  const initialBio = profile?.bio || "";
   const initialGender = parsed.avatarUrl?.includes("/girl/") ? "girl" : "boy";
   const initialAvatarUrl =
     parsed.avatarUrl || (initialGender === "boy" ? BOY_AVATARS[0] : GIRL_AVATARS[0]);
@@ -45,6 +46,7 @@ export function useProfile({
   // Form State
   const [fullNameInput, setFullNameInput] = useState(initialFullName);
   const [nicknameInput, setNicknameInput] = useState(initialNickname);
+  const [bioInput, setBioInput] = useState(initialBio);
   const [gender, setGender] = useState<"boy" | "girl">(initialGender);
   const [selectedAvatarUrl, setSelectedAvatarUrl] = useState(initialAvatarUrl);
   const [selectedBg, setSelectedBg] = useState(initialBg);
@@ -89,6 +91,24 @@ export function useProfile({
         }
       });
 
+    profileService
+      .fetchProfile(user.uid)
+      .then((data) => {
+        if (active && data) {
+          if (data.fullName) setFullNameInput(data.fullName);
+          if (data.nickname || data.displayName) setNicknameInput(data.nickname || data.displayName);
+          if (data.bio) setBioInput(data.bio);
+          if (data.photoURL) {
+            const parsedPhoto = parseAvatarInfo(data.photoURL);
+            if (parsedPhoto.avatarUrl) setSelectedAvatarUrl(parsedPhoto.avatarUrl);
+            if (parsedPhoto.avatarBg) setSelectedBg(parsedPhoto.avatarBg);
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn("Could not fetch user profile from API:", err);
+      });
+
     return () => {
       active = false;
     };
@@ -99,8 +119,9 @@ export function useProfile({
     if (!isEditingAccount) {
       setFullNameInput(initialFullName);
       setNicknameInput(initialNickname);
+      setBioInput(initialBio);
     }
-  }, [initialFullName, initialNickname, isEditingAccount]);
+  }, [initialFullName, initialNickname, initialBio, isEditingAccount]);
 
   // Xử lý upload ảnh xem trước
   const handleCustomImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -132,6 +153,7 @@ export function useProfile({
   const handleCancelEdit = () => {
     setFullNameInput(initialFullName);
     setNicknameInput(initialNickname);
+    setBioInput(initialBio);
     setIsEditingAccount(false);
   };
 
@@ -163,7 +185,9 @@ export function useProfile({
       await profileService.updateUserProfile(updateUserProfile, {
         nickname: finalNickname,
         fullPhotoURL,
-        fullName: finalFullName
+        fullName: finalFullName,
+        bio: bioInput.trim(),
+        userId: user?.uid,
       });
 
       setIsEditingAccount(false);
@@ -192,6 +216,7 @@ export function useProfile({
       isEditingAccount,
       fullNameInput,
       nicknameInput,
+      bioInput,
       targetScore,
       gender,
       selectedAvatarUrl,
@@ -208,6 +233,7 @@ export function useProfile({
       setIsEditingAccount,
       setFullNameInput,
       setNicknameInput,
+      setBioInput,
       setTargetScore,
       setGender,
       setSelectedAvatarUrl,

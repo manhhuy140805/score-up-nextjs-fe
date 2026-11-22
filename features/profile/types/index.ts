@@ -18,6 +18,7 @@ export interface ProfileState {
   isEditingAccount: boolean;
   fullNameInput: string;
   nicknameInput: string;
+  bioInput: string;
   targetScore: string;
 
   // Trạng thái Avatar Studio
@@ -39,6 +40,7 @@ export interface ProfileActions {
   setIsEditingAccount: (val: boolean) => void;
   setFullNameInput: (val: string) => void;
   setNicknameInput: (val: string) => void;
+  setBioInput: (val: string) => void;
   setTargetScore: (score: string) => void;
   setGender: (gender: "boy" | "girl") => void;
   setSelectedAvatarUrl: (url: string) => void;
@@ -55,5 +57,5 @@ export interface UseProfileParams {
   user: FirebaseUser | null;
   profile: UserProfile | null;
   isAdmin: boolean;
-  updateUserProfile: (displayName: string, photoURL?: string, fullName?: string) => Promise<void>;
+  updateUserProfile: (displayName: string, photoURL?: string, fullName?: string, bio?: string) => Promise<void>;
 }

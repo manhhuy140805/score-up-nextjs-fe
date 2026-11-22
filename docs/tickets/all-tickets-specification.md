@@ -149,7 +149,7 @@ Tích hợp luồng xác thực bên thứ 3 (OAuth2) gửi ID Token về Backen
 
 # [FE-07: Profile] — Xem & Cập nhật Hồ sơ Cá nhân (Profile)
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-07-users-profile-management`
 - **Pull Request:** `[FE] FE-07 - Xem & Cập nhật Hồ sơ Cá nhân (Profile)`
@@ -164,9 +164,9 @@ Chuyển đổi trang `app/profile/page.tsx` và `services/user.service.ts` sang
 - Cập nhật họ tên, bio, avatar: `PUT /api/v1/users/profile` và `PATCH /api/v1/users/:id`.
 
 ## Acceptance Criteria
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/users/profile, PUT /api/v1/users/profile, PATCH /api/v1/users/:id`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/users/profile, PUT /api/v1/users/profile, PATCH /api/v1/users/:id`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
