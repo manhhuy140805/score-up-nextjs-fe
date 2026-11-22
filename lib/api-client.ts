@@ -4,7 +4,12 @@ import axios, {
   AxiosResponse,
   InternalAxiosRequestConfig,
 } from "axios";
-import { getAccessToken } from "./auth-tokens";
+import {
+  getAccessToken,
+  getRefreshToken,
+  setTokens,
+  clearTokens,
+} from "./auth-tokens";
 
 export const DEFAULT_API_BASE_URL = "http://localhost:3000/api/v1";
 
@@ -49,6 +54,92 @@ export class AppException extends Error {
 }
 
 /**
+ * Extended request config with retry flag
+ */
+export interface CustomAxiosRequestConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+}
+
+/**
+ * State and queue management for auto-refresh concurrency
+ */
+let isRefreshing = false;
+let failedQueue: Array<{
+  resolve: (token: string) => void;
+  reject: (err: unknown) => void;
+}> = [];
+
+export const resetRefreshState = (): void => {
+  isRefreshing = false;
+  failedQueue = [];
+};
+
+const processQueue = (error: unknown, token: string | null = null): void => {
+  failedQueue.forEach((prom) => {
+    if (error) {
+      prom.reject(error);
+    } else if (token) {
+      prom.resolve(token);
+    }
+  });
+  failedQueue = [];
+};
+
+/**
+ * Logout redirect helper
+ */
+const handleAuthFailure = (): void => {
+  clearTokens();
+  if (typeof window !== "undefined" && window.location) {
+    window.location.href = "/login";
+  }
+};
+
+/**
+ * Refresh token executor
+ * Calls POST /api/v1/auth/refresh-token directly using bare axios to avoid interceptor loop
+ */
+export const handleTokenRefresh = async (): Promise<string> => {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) {
+    throw new AppException("No refresh token available", { status: 401 });
+  }
+
+  const baseURL = apiClient.defaults.baseURL || DEFAULT_API_BASE_URL;
+  const refreshUrl = `${baseURL.replace(/\/+$/, "")}/auth/refresh-token`;
+
+  const response = await axios.post(refreshUrl, { refreshToken });
+
+  const raw = response.data as
+    | ApiResponseEnvelope<{
+        token?: string;
+        accessToken?: string;
+        refreshToken?: string;
+      }>
+    | { token?: string; accessToken?: string; refreshToken?: string };
+
+  const payload =
+    raw && typeof raw === "object" && "data" in raw && raw.data ? raw.data : raw;
+  const newAccessToken =
+    (payload as { token?: string; accessToken?: string })?.token ||
+    (payload as { token?: string; accessToken?: string })?.accessToken;
+  const newRefreshToken = (payload as { refreshToken?: string })?.refreshToken;
+
+  if (!newAccessToken) {
+    throw new AppException("Invalid response from refresh-token endpoint", {
+      status: 401,
+    });
+  }
+
+  setTokens({
+    accessToken: newAccessToken,
+    refreshToken: newRefreshToken || refreshToken,
+  });
+
+  return newAccessToken;
+};
+
+/**
  * Centrally configured Axios Instance
  */
 export const apiClient: AxiosInstance = axios.create({
@@ -81,7 +172,8 @@ apiClient.interceptors.request.use(
 
 /**
  * Response Interceptor:
- * Unwraps { success: true, data: T } and throws AppException on { success: false } or HTTP errors
+ * Unwraps { success: true, data: T }, handles 401 auto-refresh with retry,
+ * and throws AppException on failures
  */
 apiClient.interceptors.response.use(
   (response: AxiosResponse) => {
@@ -106,13 +198,76 @@ apiClient.interceptors.response.use(
 
     return body;
   },
-  (error: unknown) => {
-    if (error instanceof AppException) {
-      return Promise.reject(error);
-    }
-
+  async (error: unknown) => {
     if (axios.isAxiosError(error)) {
+      const originalRequest = error.config as CustomAxiosRequestConfig | undefined;
       const status = error.response?.status;
+      const isRefreshRequest = originalRequest?.url?.includes("/auth/refresh-token");
+
+      // 401 Unauthorized handling & Token Refresh Lifecycle
+      if (status === 401 && originalRequest && !isRefreshRequest && !originalRequest._retry) {
+        const refreshToken = getRefreshToken();
+
+        // If no refresh token exists, immediately clear session and redirect
+        if (!refreshToken) {
+          const appException = new AppException(
+            error.response?.data?.message || "Unauthorized: No session token",
+            { status: 401, code: "UNAUTHORIZED" }
+          );
+          handleAuthFailure();
+          return Promise.reject(appException);
+        }
+
+        // If a refresh is already in progress, enqueue this request
+        if (isRefreshing) {
+          return new Promise<AxiosResponse>((resolve, reject) => {
+            failedQueue.push({
+              resolve: (token: string) => {
+                originalRequest.headers.set("Authorization", `Bearer ${token}`);
+                resolve(apiClient.request(originalRequest));
+              },
+              reject: (err: unknown) => {
+                reject(err);
+              },
+            });
+          });
+        }
+
+        originalRequest._retry = true;
+        isRefreshing = true;
+
+        try {
+          const newAccessToken = await handleTokenRefresh();
+          processQueue(null, newAccessToken);
+          originalRequest.headers.set("Authorization", `Bearer ${newAccessToken}`);
+          return await apiClient.request(originalRequest);
+        } catch (refreshErr) {
+          processQueue(refreshErr, null);
+          const appException =
+            refreshErr instanceof AppException
+              ? refreshErr
+              : new AppException("Session expired, please login again", {
+                  status: 401,
+                  code: "SESSION_EXPIRED",
+                });
+          handleAuthFailure();
+          return Promise.reject(appException);
+        } finally {
+          isRefreshing = false;
+        }
+      }
+
+      // If 401 came from refresh request itself or already retried
+      if (status === 401 && (isRefreshRequest || originalRequest?._retry)) {
+        const appException = new AppException(
+          error.response?.data?.message || "Session invalid or expired",
+          { status: 401, code: "SESSION_EXPIRED" }
+        );
+        handleAuthFailure();
+        return Promise.reject(appException);
+      }
+
+      // Other HTTP errors (400, 403, 404, 500, etc.)
       const responseData = error.response?.data as ApiResponseEnvelope | undefined;
 
       if (responseData && typeof responseData === "object") {
@@ -129,6 +284,10 @@ apiClient.interceptors.response.use(
         code: error.code,
         status,
       });
+    }
+
+    if (error instanceof AppException) {
+      return Promise.reject(error);
     }
 
     if (error instanceof Error) {

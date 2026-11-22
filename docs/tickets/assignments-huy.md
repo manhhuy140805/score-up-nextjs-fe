@@ -29,7 +29,7 @@ Xây dựng instance Axios/Fetch tập trung tại `lib/api-client.ts`, cấu h�
 
 # [FE-02: Foundation] — Quản lý Token Lifecycle & Auto-Refresh khi 401
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-02-token-refresh-lifecycle`
 - **Pull Request:** `[FE] FE-02 - Quản lý Token Lifecycle & Auto-Refresh khi 401`
