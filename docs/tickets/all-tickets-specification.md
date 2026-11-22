@@ -53,7 +53,7 @@ Tích hợp Request Interceptor tự động gắn Bearer Token và Response Int
 
 # [FE-03: Auth] — Đăng ký Tài khoản Người dùng qua Email OTP
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-03-auth-register-email-otp`
 - **Pull Request:** `[FE] FE-03 - Đăng ký Tài khoản Người dùng qua Email OTP`

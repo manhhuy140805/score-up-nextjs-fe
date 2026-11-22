@@ -30,6 +30,7 @@ interface AuthModalProps {
 
 import { BOY_AVATARS, GIRL_AVATARS, AVATAR_BG_COLORS, buildAvatarPhotoURL } from "@/lib/avatars";
 import { ScoryAvatar, ScoryEmotion } from "@/features/mascot";
+import { authService } from "@/services/auth.service";
 
 // Cấu hình lời chào và cảm xúc riêng của Scory cho từng phần
 const SCORY_BANNER_CONFIG: Record<
@@ -103,6 +104,12 @@ export default function AuthModal({
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Register OTP fields (2 bước: nhập form -> xác thực OTP)
+  const [registerStep, setRegisterStep] = useState<"form" | "otp">("form");
+  const [registerOtp, setRegisterOtp] = useState("");
+  const [registerCooldown, setRegisterCooldown] = useState(0);
+  const [registerSuccessMsg, setRegisterSuccessMsg] = useState("");
 
   // Forgot password fields (3 bước tách biệt: request -> verify -> reset)
   const [forgotStep, setForgotStep] = useState<"request" | "verify" | "reset">(() => {
@@ -184,6 +191,12 @@ export default function AuthModal({
     if (newMode === "forgot") {
       setForgotStep("request");
     }
+    if (newMode === "register") {
+      setRegisterStep("form");
+      setRegisterOtp("");
+      setRegisterSuccessMsg("");
+      setRegisterCooldown(0);
+    }
     if (syncUrl && typeof window !== "undefined") {
       const search = window.location.search;
       if (newMode === "login" && window.location.pathname !== "/login") {
@@ -262,6 +275,15 @@ export default function AuthModal({
     }, 1000);
     return () => clearInterval(timer);
   }, [forgotCooldown]);
+
+  // Countdown timer cho nút gửi lại OTP trong register
+  useEffect(() => {
+    if (registerCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setRegisterCooldown((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [registerCooldown]);
 
   // Setup Profile fields (sau khi đăng ký thành công)
   const [nickname, setNickname] = useState("");
@@ -537,21 +559,81 @@ export default function AuthModal({
     }
 
     try {
-      await register(fullName.trim(), cleanEmail, password);
-      // Chuyển sang bước chọn Avatar & đặt Nickname:
+      const res = await authService.sendRegisterOtp({
+        email: cleanEmail,
+        fullName: fullName.trim(),
+      });
+      setRegisterSuccessMsg(
+        res.message ||
+        `Mã xác thực OTP đã được gửi đến ${cleanEmail}. Vui lòng kiểm tra hộp thư.`
+      );
+      setRegisterCooldown(60);
+      setRegisterStep("otp");
+      setErrorMsg("");
+    } catch (err: unknown) {
+      console.error("send-register-otp error:", err);
+      const apiErr = err as { message?: string };
+      setErrorMsg(apiErr.message || "Đã xảy ra lỗi khi gửi mã xác thực. Vui lòng thử lại.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Gửi lại mã OTP đăng ký
+  const handleResendRegisterOtp = async () => {
+    if (registerCooldown > 0 || loading) return;
+    setErrorMsg("");
+    setLoading(true);
+    try {
+      const res = await authService.sendRegisterOtp({
+        email: email.trim().toLowerCase(),
+        fullName: fullName.trim(),
+      });
+      setRegisterSuccessMsg(
+        res.message || "Mã OTP mới đã được gửi đến email của bạn!"
+      );
+      setRegisterCooldown(60);
+    } catch (err: unknown) {
+      const apiErr = err as { message?: string };
+      setErrorMsg(apiErr.message || "Không thể gửi lại mã OTP. Vui lòng thử lại.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Xác thực mã OTP và hoàn tất đăng ký tài khoản
+  const handleVerifyAndRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg("");
+    const cleanOtp = registerOtp.trim();
+    if (!cleanOtp || cleanOtp.length < 6) {
+      setErrorMsg("Vui lòng nhập đủ 6 chữ số mã OTP.");
+      return;
+    }
+
+    setLoading(true);
+    const cleanEmail = email.trim().toLowerCase();
+
+    try {
+      await authService.verifyRegisterOtp({
+        email: cleanEmail,
+        otp: cleanOtp,
+      });
+
+      await authService.register({
+        email: cleanEmail,
+        password,
+        fullName: fullName.trim(),
+        otp: cleanOtp,
+      });
+
       setNickname(fullName.trim());
       setErrorMsg("");
       switchMode("setup-profile");
     } catch (err: unknown) {
-      console.error("Auth error:", err);
-      const authErr = err as { code?: string; message?: string };
-      if (authErr.code === "auth/email-already-in-use") {
-        setErrorMsg("Email này đã được sử dụng. Vui lòng đăng nhập hoặc dùng email khác.");
-      } else if (authErr.code === "auth/weak-password") {
-        setErrorMsg("Mật khẩu quá yếu. Vui lòng chọn mật khẩu từ 6 ký tự an toàn hơn.");
-      } else {
-        setErrorMsg("Đã xảy ra lỗi khi tạo tài khoản. Vui lòng thử lại.");
-      }
+      console.error("Register error:", err);
+      const apiErr = err as { message?: string };
+      setErrorMsg(apiErr.message || "Đã xảy ra lỗi khi tạo tài khoản. Vui lòng thử lại.");
     } finally {
       setLoading(false);
     }
@@ -1385,200 +1467,284 @@ export default function AuthModal({
                 {/* Form Title */}
                 <div className="mb-6 shrink-0">
                   <h3 className={`${variant === "page" ? "text-2xl sm:text-3xl" : "text-2xl"} font-bold text-[var(--color-primary)] tracking-tight`}>
-                    {mode === "login" ? "Đăng nhập" : "Tạo tài khoản"}
+                    {mode === "login"
+                      ? "Đăng nhập"
+                      : registerStep === "otp"
+                      ? "Xác thực Email"
+                      : "Tạo tài khoản"}
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed">
                     {mode === "login"
                       ? "Nhập thông tin tài khoản của bạn để tiếp tục."
+                      : registerStep === "otp"
+                      ? `Nhập mã 6 chữ số đã được gửi tới ${email}`
                       : "Điền thông tin bên dưới để bắt đầu luyện thi TOEIC."}
                   </p>
                 </div>
 
-                {/* Form Content */}
-                <form
-                  onSubmit={handleAuthSubmit}
-                  className={mode === "login" ? "space-y-4.5 sm:space-y-5" : "space-y-2.5"}
-                >
-                  {/* Trường Họ và tên đầy đủ (chỉ khi Đăng Ký) */}
-                  {mode === "register" && (
-                    <>
-                      <div className="space-y-1">
-                        <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                          <User size={13} className="text-slate-400" />
-                          <span>Họ và tên đầy đủ:</span>
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          placeholder="Ví dụ: Nguyễn Văn An"
-                          value={fullName}
-                          onChange={(e) => setFullName(e.target.value)}
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white"
-                        />
-                      </div>
+                {mode === "register" && registerStep === "otp" ? (
+                  <form onSubmit={handleVerifyAndRegister} className="space-y-4 animate-fadeIn">
+                    {/* Success Message Banner */}
+                    <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/60 text-slate-600 text-xs flex items-start gap-2.5 animate-fadeIn leading-relaxed shrink-0">
+                      <CheckCircle2 size={15} className="shrink-0 text-emerald-500 mt-0.5" />
+                      <span>{registerSuccessMsg || `Mã xác thực OTP đã được gửi đến email ${email}.`}</span>
+                    </div>
 
-                      {/* Trường Địa chỉ Email */}
-                      <div className="space-y-1">
+                    {/* OTP Input */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                        <span className="flex items-center gap-1.5">
+                          <KeyRound size={13} className="text-slate-400" />
+                          <span>Mã xác thực OTP (6 chữ số):</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleResendRegisterOtp}
+                          disabled={registerCooldown > 0 || loading}
+                          className="text-[11px] text-[var(--color-primary)] hover:underline font-semibold disabled:text-slate-400 disabled:no-underline cursor-pointer"
+                        >
+                          {registerCooldown > 0 ? `Gửi lại sau (${registerCooldown}s)` : "Gửi lại OTP"}
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        maxLength={6}
+                        required
+                        autoFocus
+                        placeholder="123456"
+                        value={registerOtp}
+                        onChange={(e) => setRegisterOtp(e.target.value.replace(/\D/g, ""))}
+                        className="w-full px-4 py-3 rounded-xl border border-slate-200 text-center font-mono tracking-widest text-2xl font-extrabold text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/10 transition-all bg-slate-50/50 focus:bg-white"
+                      />
+                    </div>
+
+                    {errorMsg && (
+                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2 animate-fadeIn">
+                        <AlertTriangle size={15} className="shrink-0 text-rose-500" />
+                        <span>{errorMsg}</span>
+                      </div>
+                    )}
+
+                    <div className="pt-2">
+                      <button
+                        type="submit"
+                        disabled={loading || registerOtp.trim().length < 6}
+                        className="w-full h-11 py-2 rounded-xl font-bold text-sm bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-dark)] shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        {loading ? (
+                          <>
+                            <Loader2 size={16} className="animate-spin" />
+                            <span>Đang xác thực & tạo tài khoản...</span>
+                          </>
+                        ) : (
+                          <span>Xác nhận & Hoàn tất</span>
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="pt-3 flex items-center justify-center gap-3 text-sm">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRegisterStep("form");
+                          setErrorMsg("");
+                        }}
+                        className="group inline-flex items-center gap-2 py-1.5 px-3 rounded-xl font-bold text-slate-600 hover:text-[var(--color-primary)] hover:bg-slate-100 transition-all cursor-pointer"
+                      >
+                        <span className="w-7 h-7 rounded-full bg-slate-100 group-hover:bg-[var(--color-primary)]/10 flex items-center justify-center shrink-0 transition-colors">
+                          <ArrowLeft size={15} className="text-slate-600 group-hover:text-[var(--color-primary)] group-hover:-translate-x-0.5 transition-transform" />
+                        </span>
+                        <span>Quay lại chỉnh sửa</span>
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  /* Form Content */
+                  <form
+                    onSubmit={handleAuthSubmit}
+                    className={mode === "login" ? "space-y-4.5 sm:space-y-5" : "space-y-2.5"}
+                  >
+                    {/* Trường Họ và tên đầy đủ (chỉ khi Đăng Ký) */}
+                    {mode === "register" && (
+                      <>
+                        <div className="space-y-1">
+                          <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                            <User size={13} className="text-slate-400" />
+                            <span>Họ và tên đầy đủ:</span>
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Ví dụ: Nguyễn Văn An"
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white"
+                          />
+                        </div>
+
+                        {/* Trường Địa chỉ Email */}
+                        <div className="space-y-1">
+                          <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                            <Mail size={13} className="text-slate-400" />
+                            <span>Địa chỉ Email:</span>
+                          </label>
+                          <input
+                            type="email"
+                            required
+                            placeholder="Ví dụ: hocvien@gmail.com"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white"
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    {/* Trường Email đăng nhập (khi Đăng Nhập) */}
+                    {mode === "login" && (
+                      <div className="space-y-1.5">
                         <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
                           <Mail size={13} className="text-slate-400" />
                           <span>Địa chỉ Email:</span>
                         </label>
                         <input
-                          type="email"
+                          type="text"
                           required
-                          placeholder="Ví dụ: hocvien@gmail.com"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white"
+                          placeholder="Nhập email của bạn (hoặc username cũ)..."
+                          value={username}
+                          onChange={(e) => setUsername(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white px-4 py-2.5 sm:py-3"
                         />
                       </div>
-                    </>
-                  )}
+                    )}
 
-                  {/* Trường Email đăng nhập (khi Đăng Nhập) */}
-                  {mode === "login" && (
-                    <div className="space-y-1.5">
-                      <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                        <Mail size={13} className="text-slate-400" />
-                        <span>Địa chỉ Email:</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Nhập email của bạn (hoặc username cũ)..."
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white px-4 py-2.5 sm:py-3"
-                      />
+                    {/* Trường Mật khẩu */}
+                    <div className={mode === "login" ? "space-y-1.5" : "space-y-1"}>
+                      <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                        <span className="flex items-center gap-1.5">
+                          <Lock size={13} className="text-slate-400" />
+                          <span>Mật khẩu:</span>
+                        </span>
+                        {mode === "login" ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              switchMode("forgot");
+                              setForgotStep("request");
+                              setErrorMsg("");
+                              setForgotSuccessMsg("");
+                              if (username.trim()) {
+                                setForgotIdentifier(username.trim());
+                              }
+                            }}
+                            className="text-[11px] text-[var(--color-primary)] hover:underline font-semibold cursor-pointer"
+                          >
+                            Quên mật khẩu?
+                          </button>
+                        ) : (
+                          <span className="text-[10px] font-normal text-slate-400">
+                            Tối thiểu 6 ký tự
+                          </span>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          required
+                          placeholder="Nhập mật khẩu..."
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          className={`w-full pr-10 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white px-4 py-2.5 ${
+                            mode === "login" ? "sm:py-3" : ""
+                          }`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                          title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                        >
+                          {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                        </button>
+                      </div>
                     </div>
-                  )}
 
-                  {/* Trường Mật khẩu */}
-                  <div className={mode === "login" ? "space-y-1.5" : "space-y-1"}>
-                    <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                      <span className="flex items-center gap-1.5">
-                        <Lock size={13} className="text-slate-400" />
-                        <span>Mật khẩu:</span>
-                      </span>
-                      {mode === "login" ? (
+                    {/* Trường Xác nhận mật khẩu (chỉ khi Đăng Ký) */}
+                    {mode === "register" && (
+                      <div className="space-y-1">
+                        <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                          <Lock size={13} className="text-slate-400" />
+                          <span>Xác nhận lại mật khẩu:</span>
+                        </label>
+                        <div className="relative">
+                          <input
+                            type={showConfirmPassword ? "text" : "password"}
+                            required
+                            placeholder="Nhập lại mật khẩu..."
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            className="w-full px-4 py-2.5 pr-10 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                            title={showConfirmPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                          >
+                            {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Thông báo lỗi nếu có */}
+                    {errorMsg && (
+                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2 animate-fadeIn">
+                        <AlertTriangle size={15} className="shrink-0 text-rose-500" />
+                        <span>{errorMsg}</span>
+                      </div>
+                    )}
+
+                    {/* Nút Submit hành động */}
+                    <div className={mode === "login" ? "pt-3 sm:pt-4" : "pt-2"}>
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className={`w-full rounded-xl font-bold bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-dark)] shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer ${
+                          mode === "login" ? "h-12 py-2.5 text-base" : "h-11 py-2 text-sm"
+                        }`}
+                      >
+                        {loading ? (
+                          <>
+                            <Loader2 size={16} className="animate-spin" />
+                            <span>Đang xử lý...</span>
+                          </>
+                        ) : mode === "login" ? (
+                          <span>Đăng nhập</span>
+                        ) : (
+                          <span>Tiếp tục</span>
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Chuyển đổi Đăng nhập / Đăng ký */}
+                    <div className="pt-4 text-center">
+                      <p className="text-sm text-slate-500">
+                        {mode === "login" ? "Chưa có tài khoản?" : "Đã có tài khoản?"}{" "}
                         <button
                           type="button"
                           onClick={() => {
-                            switchMode("forgot");
-                            setForgotStep("request");
+                            switchMode(mode === "login" ? "register" : "login");
                             setErrorMsg("");
-                            setForgotSuccessMsg("");
-                            if (username.trim()) {
-                              setForgotIdentifier(username.trim());
-                            }
                           }}
-                          className="text-[11px] text-[var(--color-primary)] hover:underline font-semibold cursor-pointer"
+                          className="font-semibold text-[var(--color-primary)] hover:underline ml-1 cursor-pointer transition-colors"
                         >
-                          Quên mật khẩu?
+                          {mode === "login" ? "Đăng ký ngay" : "Đăng nhập tại đây"}
                         </button>
-                      ) : (
-                        <span className="text-[10px] font-normal text-slate-400">
-                          Tối thiểu 6 ký tự
-                        </span>
-                      )}
+                      </p>
                     </div>
-                    <div className="relative">
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        required
-                        placeholder="Nhập mật khẩu..."
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className={`w-full pr-10 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white px-4 py-2.5 ${
-                          mode === "login" ? "sm:py-3" : ""
-                        }`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-                        title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                      >
-                        {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Trường Xác nhận mật khẩu (chỉ khi Đăng Ký) */}
-                  {mode === "register" && (
-                    <div className="space-y-1">
-                      <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                        <Lock size={13} className="text-slate-400" />
-                        <span>Xác nhận lại mật khẩu:</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showConfirmPassword ? "text" : "password"}
-                          required
-                          placeholder="Nhập lại mật khẩu..."
-                          value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)}
-                          className="w-full px-4 py-2.5 pr-10 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-                          title={showConfirmPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                        >
-                          {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Thông báo lỗi nếu có */}
-                  {errorMsg && (
-                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2 animate-fadeIn">
-                      <AlertTriangle size={15} className="shrink-0 text-rose-500" />
-                      <span>{errorMsg}</span>
-                    </div>
-                  )}
-
-                  {/* Nút Submit hành động */}
-                  <div className={mode === "login" ? "pt-3 sm:pt-4" : "pt-2"}>
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className={`w-full rounded-xl font-bold bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-dark)] shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer ${
-                        mode === "login" ? "h-12 py-2.5 text-base" : "h-11 py-2 text-sm"
-                      }`}
-                    >
-                      {loading ? (
-                        <>
-                          <Loader2 size={16} className="animate-spin" />
-                          <span>Đang xử lý...</span>
-                        </>
-                      ) : mode === "login" ? (
-                        <span>Đăng nhập</span>
-                      ) : (
-                        <span>Tiếp tục</span>
-                      )}
-                    </button>
-                  </div>
-
-                  {/* Chuyển đổi Đăng nhập / Đăng ký */}
-                  <div className="pt-4 text-center">
-                    <p className="text-sm text-slate-500">
-                      {mode === "login" ? "Chưa có tài khoản?" : "Đã có tài khoản?"}{" "}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          switchMode(mode === "login" ? "register" : "login");
-                          setErrorMsg("");
-                        }}
-                        className="font-semibold text-[var(--color-primary)] hover:underline ml-1 cursor-pointer transition-colors"
-                      >
-                        {mode === "login" ? "Đăng ký ngay" : "Đăng nhập tại đây"}
-                      </button>
-                    </p>
-                  </div>
-                </form>
+                  </form>
+                )}
               </div>
             </div>
           )}
