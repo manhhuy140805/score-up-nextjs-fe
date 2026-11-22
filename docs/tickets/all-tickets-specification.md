@@ -1,368 +1,1177 @@
-# ĐẶC TẢ CHI TIẾT TOÀN BỘ CÁC TICKETS FRONTEND (FE-01 ĐẾN FE-13)
-## Dự án: Score Up TOEIC (`score-up-nextjs-fe`)
-## Mục tiêu: Decoupling Firebase Client SDK và Tích hợp Backend API (`score-up-toeic-be`)
+# ĐẶC TẢ CHI TIẾT 50 TICKETS FRONTEND SCORE UP TOEIC (FE-01 ĐẾN FE-50)
+## Bao phủ 100% (110/110) Backend API Endpoints & Chuyển đổi Kiến trúc Decoupling
 
 ---
 
-# [FE-01: Foundation] — Xây dựng Hạ tầng API Client Trung tâm & Interceptors
+# [FE-01: Foundation] — Hạ tầng API Client Trung tâm & Axios Instance
 
 - [ ]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-01-api-client-foundation`
-- **Pull Request:** `[FE] FE-01 - Central API Client, Interceptors & Token Lifecycle`
+- **Pull Request:** `[FE] FE-01 - Hạ tầng API Client Trung tâm & Axios Instance`
 - **Labels:** `module: foundation`, `type: feature`, `priority: high`
+- **Backend API tương ứng:** `Base Axios/Fetch Client`
 
 ## Description
-Xây dựng module HTTP Client trung tâm (`lib/api-client.ts`) quản lý toàn bộ giao tiếp mạng từ Frontend tới Backend NestJS (`http://localhost:3000/api/v1` hoặc qua `NEXT_PUBLIC_API_URL`), tự động đính kèm Bearer Token, giải mã Response Envelope và xử lý refresh token khi gặp lỗi 401.
+Xây dựng instance Axios/Fetch tập trung tại `lib/api-client.ts`, cấu hình baseURL từ `NEXT_PUBLIC_API_URL`, timeout, default headers và Response Envelope unwrap.
 
 ## Requirements
-- Cung cấp instance Axios / Fetch chuẩn cấu hình `baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1'`.
-- Request Interceptor: Tự động trích xuất `accessToken` từ Cookie hoặc LocalStorage và gán Header `Authorization: Bearer <token>`.
-- Response Interceptor: Tự động trích xuất payload từ Response Envelope `{ success: true, data: T, message: string }`, ném Error rõ ràng khi `success: false`.
-- Token Refresh Flow: Khi nhận mã lỗi `401 Unauthorized` từ API (ngoại trừ các endpoint public), hệ thống tạm hoãn các request đang chờ, gửi request `POST /api/v1/auth/refresh-token` kèm `refreshToken`, cập nhật token mới và tự động thực thi lại (retry) các request trước đó. Nếu refresh thất bại, xóa session và điều hướng về trang `/login`.
+- Mọi request qua `apiClient` tự động cấu hình baseURL `http://localhost:3000/api/v1`.
+- Tự động trích xuất payload `data` từ Envelope `{ success: true, data: T }`.
+- Ném AppException khi `success === false`.
 
 ## Acceptance Criteria
-- [ ] Mọi request gửi đi từ `apiClient` đều có header `Authorization: Bearer ...` khi người dùng đã đăng nhập.
-- [ ] Dữ liệu trả về qua `apiClient.get/post/...` là payload thuần `data`, không yêu cầu component phải unwrap thủ công envelope `res.data.data`.
-- [ ] Khi access token hết hạn (giả lập 401), hệ thống tự động refresh token ngầm và hoàn thành request ban đầu mà không làm gián đoạn trải nghiệm người dùng.
-
-## Scope / Out of Scope
-_In Scope:_ `lib/api-client.ts`, `lib/auth-tokens.ts`, types response envelope.  
-_Out of Scope:_ Logic giao diện của các trang hoặc component cụ thể.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `Base Axios/Fetch Client`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
-# [FE-02: Authentication] — Chuyển đổi AuthContext & Toàn bộ Luồng Xác thực sang Backend API
+# [FE-02: Foundation] — Quản lý Token Lifecycle & Auto-Refresh khi 401
 
 - [ ]
 - **Phụ trách:** Huy
-- **Branch:** `feat/FE-02-auth-jwt-migration`
-- **Pull Request:** `[FE] FE-02 - AuthContext & Authentication Flows Migration`
+- **Branch:** `feat/FE-02-token-refresh-lifecycle`
+- **Pull Request:** `[FE] FE-02 - Quản lý Token Lifecycle & Auto-Refresh khi 401`
+- **Labels:** `module: foundation`, `type: feature`, `priority: high`
+- **Backend API tương ứng:** `POST /api/v1/auth/refresh-token`
+
+## Description
+Tích hợp Request Interceptor tự động gắn Bearer Token và Response Interceptor tự động bắt mã 401, gọi `POST /api/v1/auth/refresh-token` để lấy token mới và retry request ban đầu.
+
+## Requirements
+- Tự động gắn Header `Authorization: Bearer <token>` nếu user đã đăng nhập.
+- Khi gặp 401, gọi refresh token ngầm và thực thi lại request cũ.
+- Nếu refresh thất bại, xóa session và chuyển hướng về `/login`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/auth/refresh-token`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-03: Auth] — Đăng ký Tài khoản Người dùng qua Email OTP
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-03-auth-register-email-otp`
+- **Pull Request:** `[FE] FE-03 - Đăng ký Tài khoản Người dùng qua Email OTP`
 - **Labels:** `module: auth`, `type: feature`, `priority: high`
+- **Backend API tương ứng:** `POST /api/v1/auth/send-register-otp, /verify-register-otp, /register`
 
 ## Description
-Loại bỏ hoàn toàn Firebase Auth khỏi `context/AuthContext.tsx`, `components/AuthModal.tsx` và `app/login/page.tsx`. Thay thế bằng hệ thống xác thực JWT của Backend (`/api/v1/auth/*`), bao gồm đăng ký qua Email OTP, đăng nhập bằng mật khẩu, quên mật khẩu và khôi phục phiên làm việc.
+Chuyển đổi form đăng ký tài khoản mới trong `AuthModal.tsx` và `app/login/page.tsx` sang gọi API OTP và đăng ký của Backend.
 
 ## Requirements
-- Gửi mã OTP xác thực email đăng ký: `POST /api/v1/auth/email/send-otp` (`{ email }`).
-- Xác thực OTP và đăng ký tài khoản mới: `POST /api/v1/auth/email/register` (`{ email, password, otp, fullName }`).
-- Đăng nhập: `POST /api/v1/auth/email/login` (`{ email, password }`), nhận cặp `{ token: string, refreshToken: string, tokenExpires: number, user: User }`.
-- Lấy thông tin tài khoản hiện tại khi khởi động app: `GET /api/v1/users/me`.
-- Đăng xuất: `POST /api/v1/auth/logout`.
-- Quên mật khẩu: `POST /api/v1/auth/forgot-password` (`{ email }`) và `POST /api/v1/auth/reset-password` (`{ email, otp, newPassword }`).
+- Gửi mã OTP qua email: `POST /api/v1/auth/send-register-otp`.
+- Xác thực OTP: `POST /api/v1/auth/verify-register-otp`.
+- Hoàn tất đăng ký tài khoản: `POST /api/v1/auth/register`.
 
 ## Acceptance Criteria
-- [ ] Đăng ký, Đăng nhập, Đăng xuất và Quên mật khẩu hoạt động hoàn hảo 100% không còn gọi tới Firebase Auth SDK.
-- [ ] `AuthContext` cung cấp đầy đủ: `user`, `role` (`admin`, `teacher`, `user`), `isAuthenticated`, `isLoading`, `login`, `register`, `logout`.
-- [ ] Khi F5 tải lại trang, trạng thái đăng nhập được giữ nguyên nhờ `GET /api/v1/users/me`.
-
-## Scope / Out of Scope
-_In Scope:_ `context/AuthContext.tsx`, `components/AuthModal.tsx`, `app/login/page.tsx`.  
-_Out of Scope:_ Chỉnh sửa giao diện ngoài việc thay thế hàm gọi API xác thực.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/auth/send-register-otp, /verify-register-otp, /register`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
-# [FE-03: Users & Profile] — Tích hợp Hồ sơ Cá nhân, Cài đặt & Dashboard Học tập
+# [FE-04: Auth] — Đăng nhập Mật khẩu & Quản lý Phiên Làm việc
 
 - [ ]
 - **Phụ trách:** Huy
-- **Branch:** `feat/FE-03-users-profile-stats`
-- **Pull Request:** `[FE] FE-03 - User Profile, Settings & Performance Stats Dashboard`
+- **Branch:** `feat/FE-04-auth-login-session`
+- **Pull Request:** `[FE] FE-04 - Đăng nhập Mật khẩu & Quản lý Phiên Làm việc`
+- **Labels:** `module: auth`, `type: feature`, `priority: high`
+- **Backend API tương ứng:** `POST /api/v1/auth/login, GET /auth/me, POST /auth/logout`
+
+## Description
+Chuyển đổi đăng nhập mật khẩu trong `AuthContext.tsx` sang gọi `POST /api/v1/auth/login`, lưu Access/Refresh Token và khôi phục phiên qua `GET /api/v1/auth/me`.
+
+## Requirements
+- Đăng nhập email/password nhận `{ token, refreshToken, user }`.
+- Khởi động ứng dụng kiểm tra phiên qua `GET /api/v1/auth/me`.
+- Đăng xuất hủy phiên: `POST /api/v1/auth/logout`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/auth/login, GET /auth/me, POST /auth/logout`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-05: Auth] — Quên Mật khẩu & Đặt lại Mật khẩu qua OTP
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-05-auth-forgot-reset-password`
+- **Pull Request:** `[FE] FE-05 - Quên Mật khẩu & Đặt lại Mật khẩu qua OTP`
+- **Labels:** `module: auth`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `POST /api/v1/auth/send-reset-otp, /verify-reset-otp, /reset-password`
+
+## Description
+Chuyển đổi luồng quên mật khẩu và đặt lại mật khẩu mới sang gọi backend API thay vì Firebase Auth sendPasswordResetEmail.
+
+## Requirements
+- Gửi OTP quên mật khẩu: `POST /api/v1/auth/send-reset-otp`.
+- Xác thực OTP reset: `POST /api/v1/auth/verify-reset-otp`.
+- Thiết lập mật khẩu mới: `POST /api/v1/auth/reset-password`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/auth/send-reset-otp, /verify-reset-otp, /reset-password`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-06: Auth] — Đăng nhập Mạng xã hội (Google, Facebook, Apple)
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-06-auth-social-providers`
+- **Pull Request:** `[FE] FE-06 - Đăng nhập Mạng xã hội (Google, Facebook, Apple)`
+- **Labels:** `module: auth`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `POST /api/v1/auth/google/login, /facebook/login, /apple/login`
+
+## Description
+Tích hợp luồng xác thực bên thứ 3 (OAuth2) gửi ID Token về Backend kiểm tra và cấp JWT phiên làm việc.
+
+## Requirements
+- Google Login: `POST /api/v1/auth/google/login`.
+- Facebook Login: `POST /api/v1/auth/facebook/login`.
+- Apple Login: `POST /api/v1/auth/apple/login`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/auth/google/login, /facebook/login, /apple/login`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-07: Profile] — Xem & Cập nhật Hồ sơ Cá nhân (Profile)
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-07-users-profile-management`
+- **Pull Request:** `[FE] FE-07 - Xem & Cập nhật Hồ sơ Cá nhân (Profile)`
 - **Labels:** `module: profile`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/users/profile, PUT /api/v1/users/profile, PATCH /api/v1/users/:id`
 
 ## Description
-Chuyển đổi các trang hồ sơ người dùng (`app/profile/page.tsx`), cài đặt tài khoản (`app/settings/page.tsx`) và service `services/user.service.ts` sang kết nối REST API của Backend. Hiển thị Dashboard phân tích học tập cá nhân từ endpoint `BE-21`.
+Chuyển đổi trang `app/profile/page.tsx` và `services/user.service.ts` sang API hồ sơ người dùng của Backend.
 
 ## Requirements
-- Xem thông tin hồ sơ: `GET /api/v1/users/me`.
-- Cập nhật thông tin cá nhân (họ tên, bio, avatar preset): `PATCH /api/v1/users/me`.
-- Đổi mật khẩu: `POST /api/v1/auth/change-password` (`{ oldPassword, newPassword }`).
-- Lấy số liệu thống kê Dashboard học tập: `GET /api/v1/users/stats`:
-  - `completedExamsCount`, `totalQuestionsPracticed`, `totalVocabCount`, `averageAccuracy`, `recentResults`.
-- Tìm kiếm người dùng công khai: `GET /api/v1/users/search?q=...`.
+- Xem hồ sơ chi tiết cá nhân: `GET /api/v1/users/profile` (hoặc `GET /api/v1/users/:id`).
+- Cập nhật họ tên, bio, avatar: `PUT /api/v1/users/profile` và `PATCH /api/v1/users/:id`.
 
 ## Acceptance Criteria
-- [ ] Chỉnh sửa họ tên, bio hoặc chọn avatar cập nhật tức thời và lưu thành công trên Backend.
-- [ ] Dashboard trang profile hiển thị đầy đủ các chỉ số thống kê từ `GET /api/v1/users/stats`.
-- [ ] Đổi mật khẩu kiểm tra chính xác mật khẩu cũ và hiển thị thông báo lỗi/thành công rõ ràng.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/users/profile, PUT /api/v1/users/profile, PATCH /api/v1/users/:id`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
-# [FE-04: Notifications] — Tích hợp Hệ thống Thông báo REST API & WebSocket Realtime
+# [FE-08: Profile] — Dashboard Thống kê Hiệu suất Học tập Cá nhân
 
 - [ ]
 - **Phụ trách:** Huy
-- **Branch:** `feat/FE-04-notifications-websocket`
-- **Pull Request:** `[FE] FE-04 - Notifications REST API & Realtime Socket Integration`
+- **Branch:** `feat/FE-08-users-learning-stats`
+- **Pull Request:** `[FE] FE-08 - Dashboard Thống kê Hiệu suất Học tập Cá nhân`
+- **Labels:** `module: profile`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/users/stats`
+
+## Description
+Tích hợp số liệu phân tích học tập từ endpoint `BE-21` vào trang profile và my-space.
+
+## Requirements
+- Gọi `GET /api/v1/users/stats` lấy tổng bài thi, số câu làm, độ chính xác trung bình, từ vựng.
+- Hiển thị biểu đồ và danh sách 5 bài thi gần nhất.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/users/stats`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-09: Profile] — Xem Hồ sơ Người dùng Khác & Tìm kiếm Bạn bè
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-09-users-search-public-profile`
+- **Pull Request:** `[FE] FE-09 - Xem Hồ sơ Người dùng Khác & Tìm kiếm Bạn bè`
+- **Labels:** `module: profile`, `type: feature`, `priority: low`
+- **Backend API tương ứng:** `GET /api/v1/users/search, GET /api/v1/users/:id/profile`
+
+## Description
+Cho phép tìm kiếm người dùng trong hệ thống theo username/họ tên và xem trang hồ sơ công khai.
+
+## Requirements
+- Tìm kiếm người dùng: `GET /api/v1/users/search?q=...`.
+- Xem hồ sơ công khai của người khác: `GET /api/v1/users/:id/profile`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/users/search, GET /api/v1/users/:id/profile`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-10: Notifications] — Hệ thống Thông báo REST API & Quản lý Đã đọc
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-10-notifications-rest-api`
+- **Pull Request:** `[FE] FE-10 - Hệ thống Thông báo REST API & Quản lý Đã đọc`
 - **Labels:** `module: notifications`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /notifications, PATCH /:id/read, PATCH /read-all, DELETE /:id`
 
 ## Description
-Thay thế toàn bộ logic thông báo trong `services/notification.service.ts`, `app/notifications/page.tsx` và chuông thông báo trên `components/Navbar.tsx` sang sử dụng REST API thông báo và lắng nghe thông báo đẩy thời gian thực qua WebSocket Gateway.
+Viết lại `services/notification.service.ts` và `app/notifications/page.tsx` gọi REST API thông báo.
 
 ## Requirements
-- Lấy danh sách thông báo phân trang: `GET /api/v1/notifications?page=1&limit=20`.
-- Đánh dấu 1 thông báo đã đọc: `PATCH /api/v1/notifications/:id/read`.
-- Đánh dấu tất cả thông báo đã đọc: `PATCH /api/v1/notifications/read-all`.
-- Kết nối Socket.io client tới Backend với handshake token: `io(API_URL, { auth: { token } })`.
-- Lắng nghe event `notification`: Khi nhận sự kiện, tự động tăng badge số thông báo chưa đọc trên Navbar và hiển thị Toast popup nếu người dùng đang online.
+- Lấy danh sách thông báo: `GET /api/v1/notifications`.
+- Đánh dấu đã đọc: `PATCH /api/v1/notifications/:id/read` và `PATCH /api/v1/notifications/read-all`.
+- Xóa thông báo: `DELETE /api/v1/notifications/:id`.
 
 ## Acceptance Criteria
-- [ ] Trang thông báo tải danh sách chính xác từ Backend, hỗ trợ đánh dấu từng thông báo hoặc đọc tất cả.
-- [ ] Badge thông báo trên Navbar cập nhật theo số lượng chưa đọc thực tế.
-- [ ] Nhận thông báo realtime tức thời khi hoàn thành bài thi hoặc có thông báo hệ thống mới mà không cần F5.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /notifications, PATCH /:id/read, PATCH /read-all, DELETE /:id`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
-# [FE-05: Social & Chat] — Tích hợp Kết bạn, Tin nhắn & Giao diện Chat Realtime
+# [FE-11: Notifications] — Thông báo Đẩy Realtime qua WebSocket Gateway
 
 - [ ]
 - **Phụ trách:** Huy
-- **Branch:** `feat/FE-05-social-realtime-chat`
-- **Pull Request:** `[FE] FE-05 - Social Friends, Conversations & Realtime Chat`
+- **Branch:** `feat/FE-11-notifications-realtime-socket`
+- **Pull Request:** `[FE] FE-11 - Thông báo Đẩy Realtime qua WebSocket Gateway`
+- **Labels:** `module: notifications`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `Socket.io event notification, unread count`
+
+## Description
+Kết nối Socket.io client lắng nghe sự kiện thông báo đẩy khi người dùng đang online.
+
+## Requirements
+- Kết nối socket với JWT auth handshake.
+- Lắng nghe sự kiện `notification`, cập nhật unread badge trên Navbar và popup toast.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `Socket.io event notification, unread count`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-12: Social] — Quản lý Danh sách Bạn bè & Hủy Kết bạn
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-12-social-friends-management`
+- **Pull Request:** `[FE] FE-12 - Quản lý Danh sách Bạn bè & Hủy Kết bạn`
+- **Labels:** `module: social`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/social/friends, DELETE /api/v1/social/friends/:friendId`
+
+## Description
+Hiển thị danh sách bạn bè học tập trong `app/community/page.tsx` và hỗ trợ hủy kết bạn.
+
+## Requirements
+- Lấy danh sách bạn bè: `GET /api/v1/social/friends`.
+- Hủy kết bạn: `DELETE /api/v1/social/friends/:friendId`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/social/friends, DELETE /api/v1/social/friends/:friendId`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-13: Social] — Gửi, Nhận & Phản hồi Lời mời Kết bạn
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-13-social-friend-requests`
+- **Pull Request:** `[FE] FE-13 - Gửi, Nhận & Phản hồi Lời mời Kết bạn`
+- **Labels:** `module: social`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /social/friend-requests, POST /social/friend-requests, POST /:id/respond`
+
+## Description
+Tích hợp các thao tác gửi lời mời kết bạn, danh sách lời mời đang chờ và chấp nhận/từ chối.
+
+## Requirements
+- Gửi lời mời: `POST /api/v1/social/friend-requests` (`{ targetUserId }`).
+- Danh sách lời mời đến: `GET /api/v1/social/friend-requests`.
+- Phản hồi kết bạn: `POST /api/v1/social/friend-requests/:id/respond` (`{ accept }`).
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /social/friend-requests, POST /social/friend-requests, POST /:id/respond`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-14: Social] — Cuộc Hội thoại & Lịch sử Tin nhắn REST Fallback
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-14-social-conversations-messages`
+- **Pull Request:** `[FE] FE-14 - Cuộc Hội thoại & Lịch sử Tin nhắn REST Fallback`
+- **Labels:** `module: social`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /social/conversations, POST /social/conversations, GET /:id/messages, POST /:id/messages`
+
+## Description
+Quản lý danh sách các cuộc trò chuyện 1-1 và tải lịch sử tin nhắn kèm phân trang con trỏ `before`.
+
+## Requirements
+- Danh sách hội thoại: `GET /api/v1/social/conversations`.
+- Mở hội thoại mới: `POST /api/v1/social/conversations`.
+- Lịch sử tin nhắn: `GET /api/v1/social/conversations/:id/messages`.
+- Gửi tin nhắn REST: `POST /api/v1/social/conversations/:id/messages`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /social/conversations, POST /social/conversations, GET /:id/messages, POST /:id/messages`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-15: Social] — Phòng Chat Thời gian Thực qua WebSocket & Firebase BE
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-15-social-realtime-chat-socket`
+- **Pull Request:** `[FE] FE-15 - Phòng Chat Thời gian Thực qua WebSocket & Firebase BE`
 - **Labels:** `module: social`, `type: feature`, `priority: high`
+- **Backend API tương ứng:** `Socket.io events join_conversation, send_message, new_message`
 
 ## Description
-Chuyển đổi trang mạng xã hội & chat (`app/community/page.tsx`) cùng thư viện `lib/chat.ts` từ Firestore direct queries sang gọi hệ thống REST API Friends, Chat của Backend kết hợp kết nối WebSocket Socket.io (kết nối với tầng dữ liệu Firebase phía Backend từ `BE-22`).
+Tích hợp gửi/nhận tin nhắn realtime tức thời trong `app/community/page.tsx` qua Socket.io Gateway kết nối Firebase Backend (`BE-22`).
 
 ## Requirements
-- Bạn bè & Lời mời kết bạn:
-  - Gửi lời mời: `POST /api/v1/friends/request` (`{ targetUserId }`).
-  - Phản hồi lời mời (chấp nhận/từ chối): `POST /api/v1/friends/respond` (`{ requestId, accept }`).
-  - Danh sách bạn bè: `GET /api/v1/friends`.
-  - Danh sách lời mời đang chờ: `GET /api/v1/friends/requests`.
-- Cuộc trò chuyện & Tin nhắn:
-  - Lấy danh sách cuộc trò chuyện: `GET /api/v1/chat/conversations`.
-  - Bắt đầu hoặc mở cuộc hội thoại: `POST /api/v1/chat/conversations` (`{ recipientId }`).
-  - Lịch sử tin nhắn: `GET /api/v1/chat/conversations/:id/messages?limit=25&before=...`.
-  - Gửi tin nhắn qua REST fallback: `POST /api/v1/chat/conversations/:id/messages` (`{ text }`).
-- Realtime WebSocket:
-  - Join room cuộc trò chuyện qua event: `join_conversation` (`{ conversationId }`).
-  - Gửi tin nhắn realtime: event `send_message` (`{ conversationId, text }`).
-  - Nhận tin nhắn mới: event `new_message` và render vào khung chat.
-  - Lắng nghe sự kiện lời mời kết bạn mới: event `friend_request`.
+- Join room: emit `join_conversation`.
+- Gửi tin nhắn: emit `send_message`.
+- Nhận tin nhắn mới: listen `new_message` và render vào khung chat.
 
 ## Acceptance Criteria
-- [ ] Danh sách bạn bè, lời mời kết bạn và danh sách cuộc hội thoại hiển thị đầy đủ, đồng bộ.
-- [ ] Nhắn tin giữa 2 tài khoản diễn ra tức thời qua WebSocket, tin nhắn gửi và nhận đúng thứ tự thời gian.
-- [ ] Hỗ trợ lazy loading tin nhắn cũ khi cuộn lên đầu cuộc trò chuyện (`before` cursor).
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `Socket.io events join_conversation, send_message, new_message`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
-# [FE-06: Admin Portal] — Tích hợp Admin Portal & Giám sát Khảo thí Dashboard
+# [FE-16: Admin] — Admin Route Guard & Dashboard Thống kê Hệ thống
 
 - [ ]
 - **Phụ trách:** Huy
-- **Branch:** `feat/FE-06-admin-portal-integration`
-- **Pull Request:** `[FE] FE-06 - Admin Portal & Exam Monitoring Integration`
+- **Branch:** `feat/FE-16-admin-guard-dashboard-stats`
+- **Pull Request:** `[FE] FE-16 - Admin Route Guard & Dashboard Thống kê Hệ thống`
 - **Labels:** `module: admin`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/admin/dashboard`
 
 ## Description
-Kết nối các trang quản trị trong `app/admin/` (`users`, `results`, `page.tsx`) với các API quản trị hệ thống (`/api/v1/admin/*`), bảo vệ trang với Route Guard chỉ cho phép người dùng có `role === 'admin'`.
+Bảo vệ phân quyền `app/admin/` chỉ cho role admin và hiển thị tổng quan số liệu tăng trưởng hệ thống.
 
 ## Requirements
-- Bảo vệ phân quyền: Kiểm tra `user.role === 'admin'`, nếu không phải chuyển hướng về `/`.
-- Quản trị người dùng (`app/admin/users/page.tsx`):
-  - Danh sách người dùng: `GET /api/v1/admin/users?page=...&limit=...&search=...`.
-  - Phân quyền (Gán role Admin/Teacher/User): `PATCH /api/v1/admin/users/:id/role`.
-  - Khóa / Mở khóa tài khoản: `PATCH /api/v1/admin/users/:id/status` (`{ isBlocked: boolean }`).
-- Giám sát khảo thí (`app/admin/results/page.tsx`):
-  - Lấy tất cả lượt làm bài thi trong hệ thống: `GET /api/v1/admin/exam-results`.
-- Thống kê Admin Dashboard (`app/admin/page.tsx`):
-  - Chỉ số tổng quan: `GET /api/v1/admin/dashboard/stats` (tổng user, tổng đề thi, lượt thi trong ngày).
-  - Biểu đồ tăng trưởng: `GET /api/v1/admin/dashboard/charts`.
+- Chặn truy cập nếu không phải role admin.
+- Thống kê tổng quan: `GET /api/v1/admin/dashboard` (users, tests, results, charts).
 
 ## Acceptance Criteria
-- [ ] Người dùng thường hoặc khách truy cập vào `/admin` bị chặn và chuyển hướng an toàn.
-- [ ] Admin thao tác khóa/mở khóa tài khoản hoặc phân quyền RBAC thành công, phản ánh ngay lập tức trên UI.
-- [ ] Giám sát khảo thí và biểu đồ thống kê hiển thị số liệu thực tế từ cơ sở dữ liệu.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/admin/dashboard`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
-# [FE-07: Tools & Utilities] — Tích hợp Bộ Tiện ích Từ điển, Phiên âm IPA & Dịch thuật
+# [FE-17: Admin] — Admin Quản lý Người dùng, Phân quyền RBAC & Khóa TK
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-17-admin-users-rbac-lock`
+- **Pull Request:** `[FE] FE-17 - Admin Quản lý Người dùng, Phân quyền RBAC & Khóa TK`
+- **Labels:** `module: admin`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /admin/users, PATCH /:id/role, POST /:id/lock, POST /:id/unlock`
+
+## Description
+Giao diện quản lý toàn bộ thành viên trong `app/admin/users/page.tsx`.
+
+## Requirements
+- Danh sách người dùng: `GET /api/v1/admin/users`.
+- Phân quyền: `PATCH /api/v1/admin/users/:id/role`.
+- Khóa/Mở khóa tài khoản: `POST /api/v1/admin/users/:id/lock` và `POST /:id/unlock`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /admin/users, PATCH /:id/role, POST /:id/lock, POST /:id/unlock`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-18: Admin] — Admin Giám sát Khảo thí & Kiểm duyệt Học phần
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-18-admin-exam-results-moderation`
+- **Pull Request:** `[FE] FE-18 - Admin Giám sát Khảo thí & Kiểm duyệt Học phần`
+- **Labels:** `module: admin`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/admin/exam-results, GET /api/v1/admin/study-modules`
+
+## Description
+Giao diện giám sát tất cả lượt làm bài thi của thí sinh và kiểm duyệt học phần công khai trong `app/admin/results/` và `app/admin/modules/`.
+
+## Requirements
+- Giám sát toàn bộ lượt làm bài thi: `GET /api/v1/admin/exam-results`.
+- Kiểm duyệt danh sách học phần công khai: `GET /api/v1/admin/study-modules`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/admin/exam-results, GET /api/v1/admin/study-modules`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-19: Admin] — Admin Quản lý & Đồng bộ Danh mục Đề thi TOEIC
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-19-admin-categories-crud`
+- **Pull Request:** `[FE] FE-19 - Admin Quản lý & Đồng bộ Danh mục Đề thi TOEIC`
+- **Labels:** `module: admin`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `POST /categories, PUT /categories/:id, DELETE /categories/:id, POST /categories/sync-defaults`
+
+## Description
+Giao diện CRUD danh mục đề thi TOEIC và đồng bộ 6 danh mục chuẩn trong `app/admin/categories/`.
+
+## Requirements
+- Tạo mới danh mục: `POST /api/v1/categories`.
+- Cập nhật danh mục: `PUT /api/v1/categories/:id`.
+- Xóa danh mục: `DELETE /api/v1/categories/:id`.
+- Đồng bộ mặc định: `POST /api/v1/categories/sync-defaults`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /categories, PUT /categories/:id, DELETE /categories/:id, POST /categories/sync-defaults`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-20: Admin] — Admin Quản lý Thư viện Đề thi, Câu hỏi & Bài đọc
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-20-admin-tests-management`
+- **Pull Request:** `[FE] FE-20 - Admin Quản lý Thư viện Đề thi, Câu hỏi & Bài đọc`
+- **Labels:** `module: admin`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `POST /tests, PUT /tests/:id, DELETE /tests/:id, PUT /:id/questions, PUT /:id/reading`
+
+## Description
+Giao diện CRUD đề thi, quản lý ngân hàng câu hỏi Part 1-7 và nội dung bài đọc trong `app/admin/tests/`.
+
+## Requirements
+- Tạo/Sửa/Xóa đề thi: `POST /api/v1/tests`, `PUT /tests/:id`, `DELETE /tests/:id`.
+- Cập nhật danh sách câu hỏi: `PUT /api/v1/tests/:id/questions`.
+- Cập nhật bài đọc: `PUT /api/v1/tests/:id/reading`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /tests, PUT /tests/:id, DELETE /tests/:id, PUT /:id/questions, PUT /:id/reading`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-21: Tools] — Tra cứu Từ điển Thông minh Popup & Âm thanh
 
 - [ ]
 - **Phụ trách:** Han
-- **Branch:** `feat/FE-07-tools-dictionary-translate`
-- **Pull Request:** `[FE] FE-07 - Smart Dictionary, IPA & Translation Integration`
+- **Branch:** `feat/FE-21-tools-dictionary-lookup`
+- **Pull Request:** `[FE] FE-21 - Tra cứu Từ điển Thông minh Popup & Âm thanh`
 - **Labels:** `module: tools`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/tools/dictionary/lookup`
 
 ## Description
-Chuyển đổi toàn bộ logic tra cứu từ vựng popup, phiên âm IPA trên `components/IpaBadge.tsx` và màn hình học từ vựng từ Next.js Route Handlers cũ (`app/api/dictionary`, `app/api/ipa`, `app/api/translate`) sang gọi Backend API (`/api/v1/tools/*`).
+Tích hợp tra từ điển trong popup học tập và card từ vựng từ `GET /api/v1/tools/dictionary/lookup`.
 
 ## Requirements
-- Tra từ điển thông minh: `POST /api/v1/tools/dictionary` (`{ word: string }`), nhận định nghĩa, từ loại, câu ví dụ và audio phát âm.
-- Tra cứu & đồng bộ phiên âm IPA:
-  - Tra 1 từ: `POST /api/v1/tools/ipa` (`{ word: string }`).
-  - Đồng bộ hàng loạt phiên âm IPA: `POST /api/v1/tools/ipa/batch` (`{ words: string[] }`).
-- Dịch thuật hai chiều Anh - Việt / Việt - Anh: `POST /api/v1/tools/translate` (`{ text: string, sourceLang: "en"|"vi", targetLang: "vi"|"en" }`).
+- Tra từ nhận định nghĩa, từ loại, ví dụ và audio phát âm.
+- Tự động cache kết quả tra cứu tại client để phản hồi tức thì.
 
 ## Acceptance Criteria
-- [ ] Click tra từ trên giao diện học tập trả về đúng định nghĩa, phát âm audio và phiên âm IPA từ Backend.
-- [ ] Dịch văn bản song ngữ chính xác, có cơ chế debounce để tránh spam API.
-- [ ] Tận dụng cơ chế In-Memory Cache của Backend, phản hồi nhanh chóng (< 100ms cho từ đã cache).
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/tools/dictionary/lookup`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
-# [FE-08: Categories & Tests] — Tích hợp Danh mục & Thư viện Đề thi TOEIC
+# [FE-22: Tools] — Phiên âm IPA Đơn lẻ & Đồng bộ Hàng loạt (Batch)
 
 - [ ]
 - **Phụ trách:** Han
-- **Branch:** `feat/FE-08-categories-tests-library`
-- **Pull Request:** `[FE] FE-08 - Categories & TOEIC Tests Library Integration`
+- **Branch:** `feat/FE-22-tools-ipa-phonetics`
+- **Pull Request:** `[FE] FE-22 - Phiên âm IPA Đơn lẻ & Đồng bộ Hàng loạt (Batch)`
+- **Labels:** `module: tools`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/tools/ipa, POST /api/v1/tools/ipa/batch`
+
+## Description
+Chuyển đổi `components/IpaBadge.tsx` và màn hình tạo từ vựng sang API phiên âm IPA của Backend.
+
+## Requirements
+- Tra cứu IPA 1 từ: `GET /api/v1/tools/ipa?word=...`.
+- Đồng bộ IPA hàng loạt khi import: `POST /api/v1/tools/ipa/batch`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/tools/ipa, POST /api/v1/tools/ipa/batch`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-23: Tools] — Dịch thuật Song ngữ Anh - Việt Hai chiều
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-23-tools-bilingual-translation`
+- **Pull Request:** `[FE] FE-23 - Dịch thuật Song ngữ Anh - Việt Hai chiều`
+- **Labels:** `module: tools`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `POST /api/v1/tools/translate`
+
+## Description
+Chuyển đổi hộp thoại dịch câu và dịch văn bản sang API dịch thuật backend.
+
+## Requirements
+- Dịch Anh sang Việt & Việt sang Anh: `POST /api/v1/tools/translate`.
+- Xử lý debounce 500ms khi gõ văn bản để tối ưu hiệu năng mạng.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/tools/translate`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-24: Tests] — Điều hướng & Lọc Danh mục Đề thi TOEIC
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-24-tests-categories-filtering`
+- **Pull Request:** `[FE] FE-24 - Điều hướng & Lọc Danh mục Đề thi TOEIC`
 - **Labels:** `module: tests`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/categories, GET /api/v1/categories/:id`
 
 ## Description
-Viết lại `services/category.service.ts` và các trang thư viện đề thi (`app/community-tests/`, `app/test-detail/[id]/`) để lấy danh mục và danh sách đề thi TOEIC từ Backend NestJS thay vì truy vấn trực tiếp Firestore.
+Viết lại `services/category.service.ts` lấy danh mục đề thi từ Backend.
 
 ## Requirements
-- Lấy danh sách danh mục đề thi: `GET /api/v1/categories` (sắp xếp theo `order`).
-- Lấy danh sách đề thi TOEIC: `GET /api/v1/tests?page=...&limit=...&categoryId=...&difficulty=...&search=...`.
-- Chi tiết đề thi và thông tin cấu trúc (số câu hỏi, thời gian làm bài, tác giả): `GET /api/v1/tests/:id`.
-- Quản trị danh mục (cho Admin trong `app/admin/categories`): `POST /api/v1/categories`, `PUT /api/v1/categories/:id`, `DELETE /api/v1/categories/:id`.
+- Lấy danh sách danh mục: `GET /api/v1/categories` (sắp xếp theo `order`).
+- Xem chi tiết 1 danh mục: `GET /api/v1/categories/:id`.
 
 ## Acceptance Criteria
-- [ ] Trang danh sách đề thi hiển thị đầy đủ danh mục, hỗ trợ lọc theo thể loại, độ khó và tìm kiếm từ khóa mượt mà.
-- [ ] Trang chi tiết đề thi tải đầy đủ thông tin mô tả, danh sách câu hỏi phân loại theo Part 1 - Part 7.
-- [ ] Không còn bất kỳ query Firestore nào trong `category.service.ts` hay màn hình đề thi.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/categories, GET /api/v1/categories/:id`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
-# [FE-09: Exam Taking] — Tích hợp Làm bài thi, Tự động lưu Tiến trình & Nộp bài Chấm điểm
+# [FE-25: Tests] — Thư viện Đề thi TOEIC, Phân trang & Tìm kiếm
 
 - [ ]
 - **Phụ trách:** Han
-- **Branch:** `feat/FE-09-exam-taking-scoring`
-- **Pull Request:** `[FE] FE-09 - Exam Taking, Auto-save Progress & Submission Scoring`
+- **Branch:** `feat/FE-25-tests-library-pagination-search`
+- **Pull Request:** `[FE] FE-25 - Thư viện Đề thi TOEIC, Phân trang & Tìm kiếm`
+- **Labels:** `module: tests`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/tests`
+
+## Description
+Chuyển đổi trang `app/community-tests/page.tsx` gọi danh sách đề thi từ backend.
+
+## Requirements
+- Lấy danh sách đề thi: `GET /api/v1/tests` kèm query `page`, `limit`, `categoryId`, `difficulty`, `search`.
+- Hiển thị phân trang và bộ lọc linh hoạt.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/tests`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-26: Tests] — Chi tiết Đề thi & Khảo sát Cấu trúc Câu hỏi
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-26-test-detail-structure`
+- **Pull Request:** `[FE] FE-26 - Chi tiết Đề thi & Khảo sát Cấu trúc Câu hỏi`
+- **Labels:** `module: tests`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/tests/:id`
+
+## Description
+Chuyển đổi trang `app/test-detail/[id]/page.tsx` hiển thị thông tin bài thi.
+
+## Requirements
+- Lấy chi tiết đề thi: `GET /api/v1/tests/:id`.
+- Hiển thị cấu trúc Part 1-7, số lượng câu, thời gian làm bài và tác giả.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/tests/:id`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-27: Exam] — Giao diện Phòng thi TOEIC & Điều khiển Bài thi
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-27-exam-room-ui-controller`
+- **Pull Request:** `[FE] FE-27 - Giao diện Phòng thi TOEIC & Điều khiển Bài thi`
 - **Labels:** `module: exam`, `type: feature`, `priority: high`
+- **Backend API tương ứng:** `Giao diện app/test/[id]`
 
 ## Description
-Chuyển đổi toàn bộ dịch vụ khảo thí trong `services/exam.service.ts` và phòng thi `app/test/[id]/page.tsx`. Tích hợp cơ chế tự động lưu bài thi dở dang (Auto-save) và nộp bài chấm điểm tự động từ Backend.
+Tái cấu trúc phòng thi `app/test/[id]/page.tsx` phục vụ làm bài thi thực tế.
 
 ## Requirements
-- Tự động lưu tiến trình (Auto-save): `POST /api/v1/exam-progress/:testId` (`{ answers: Record<string, string>, currentQuestionIndex, timeLeft }`).
-- Khôi phục tiến trình khi thí sinh quay lại bài thi: `GET /api/v1/exam-progress/:testId`.
-- Xóa tiến trình dở dang: `DELETE /api/v1/exam-progress/:testId`.
-- Nộp bài thi: `POST /api/v1/exam-results/submit` (`{ testId, answers, timeSpentSeconds, mode }`).
-- Nhận kết quả chấm điểm tức thời: điểm nghe, điểm đọc, tổng điểm TOEIC (10-990), danh sách câu đúng/sai kèm giải thích chi tiết.
-- Lịch sử bài thi cá nhân: `GET /api/v1/exam-results/my-history`.
-- Chi tiết kết quả một bài thi: `GET /api/v1/exam-results/:id`.
+- Hiển thị đồng hồ đếm ngược, thanh điều hướng 200 câu hỏi chia theo Part 1-7.
+- Xử lý chọn đáp án A, B, C, D mượt mà không delay.
 
 ## Acceptance Criteria
-- [ ] Trong khi làm bài, tiến trình tự động lưu ngầm định kỳ (mỗi 30s hoặc mỗi khi chọn đáp án) không gây giật lag UI.
-- [ ] F5 hoặc vô tình đóng tab mở lại sẽ hiển thị modal xác nhận tiếp tục làm bài thi dở dang.
-- [ ] Nộp bài tính điểm chính xác theo barem TOEIC Part 1 - Part 7, hiển thị giao diện báo cáo kết quả chi tiết.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `Giao diện app/test/[id]`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
-# [FE-10: Study Folders & Modules] — Tích hợp Thư mục Học tập Cá nhân & Học phần Flashcards
+# [FE-28: Exam] — Tự động Lưu Tiến trình Thi (Auto-Save) & Khôi phục
 
 - [ ]
 - **Phụ trách:** Han
-- **Branch:** `feat/FE-10-folders-study-modules`
-- **Pull Request:** `[FE] FE-10 - Study Folders, Modules & Items Management`
-- **Labels:** `module: study-modules`, `type: feature`, `priority: high`
+- **Branch:** `feat/FE-28-exam-progress-autosave`
+- **Pull Request:** `[FE] FE-28 - Tự động Lưu Tiến trình Thi (Auto-Save) & Khôi phục`
+- **Labels:** `module: exam`, `type: feature`, `priority: high`
+- **Backend API tương ứng:** `PUT /exam-progress/:testId, GET /:testId, DELETE /:testId`
 
 ## Description
-Chuyển đổi toàn bộ logic quản lý học tập trong `services/module.service.ts`, `app/my-space/`, `app/folder/[id]`, `app/module/[id]` sang kết nối Backend API. Hỗ trợ CRUD Thư mục, Học phần Flashcard, sao chép đề thi và quản lý items (từ vựng, câu hỏi, bài đọc).
+Chuyển đổi logic auto-save sang endpoint `exam-progress` của Backend.
 
 ## Requirements
-- Quản lý Thư mục:
-  - Danh sách thư mục cá nhân: `GET /api/v1/folders`.
-  - CRUD Thư mục: `POST /api/v1/folders`, `PUT /api/v1/folders/:id`, `DELETE /api/v1/folders/:id`.
-  - Khám phá thư mục cộng đồng: `GET /api/v1/community/folders`.
-- Quản lý Học phần Flashcard:
-  - Danh sách học phần cá nhân: `GET /api/v1/study-modules`.
-  - CRUD Học phần: `POST /api/v1/study-modules`, `PUT /api/v1/study-modules/:id`, `DELETE /api/v1/study-modules/:id`.
-  - Sao chép đề thi thành học phần: `POST /api/v1/study-modules/clone-test` (`{ testId, targetFolderId }`).
-  - Khám phá học phần cộng đồng: `GET /api/v1/community/study-modules`.
-- Quản lý Nội dung bên trong Học phần (Items):
-  - Thêm thẻ từ vựng: `POST /api/v1/study-modules/:id/vocabularies` (và batch import: `/batch`).
-  - Sửa/Xóa từ vựng: `PUT /api/v1/study-modules/:id/vocabularies/:vocabId`, `DELETE /...`.
-  - Thêm câu hỏi trắc nghiệm: `POST /api/v1/study-modules/:id/mc-questions`.
-  - Cập nhật bài đọc hiểu: `PUT /api/v1/study-modules/:id/reading`.
+- Lưu tạm tiến trình mỗi 30s hoặc khi tick đáp án: `PUT /api/v1/exam-progress/:testId`.
+- Khôi phục khi tải lại trang: `GET /api/v1/exam-progress/:testId`.
+- Xóa tiến trình khi hoàn thành: `DELETE /api/v1/exam-progress/:testId`.
 
 ## Acceptance Criteria
-- [ ] Tạo thư mục, di chuyển học phần vào thư mục mượt mà.
-- [ ] Chức năng học Flashcard lật thẻ, học trắc nghiệm và chế độ ghép thẻ vận hành trơn tru với dữ liệu từ Backend.
-- [ ] Sao chép đề thi tạo thành công học phần mới chứa đầy đủ toàn bộ câu hỏi.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `PUT /exam-progress/:testId, GET /:testId, DELETE /:testId`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
-# [FE-11: Bookmarks] — Tích hợp Hệ thống Dấu trang (Bookmarks)
+# [FE-29: Exam] — Nộp Bài thi TOEIC & Nhận Điểm Tự động
 
 - [ ]
 - **Phụ trách:** Han
-- **Branch:** `feat/FE-11-bookmarks-integration`
-- **Pull Request:** `[FE] FE-11 - Bookmarks System for Folders & Modules Integration`
+- **Branch:** `feat/FE-29-exam-submission-scoring`
+- **Pull Request:** `[FE] FE-29 - Nộp Bài thi TOEIC & Nhận Điểm Tự động`
+- **Labels:** `module: exam`, `type: feature`, `priority: high`
+- **Backend API tương ứng:** `POST /api/v1/exam-results`
+
+## Description
+Nộp bài thi về Backend và nhận kết quả chấm điểm tức thời theo barem chuẩn.
+
+## Requirements
+- Nộp bài: `POST /api/v1/exam-results` (`{ testId, answers, timeSpentSeconds, mode }`).
+- Nhận điểm số Nghe, Đọc, Tổng điểm (10-990) và danh sách đáp án đúng/sai.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/exam-results`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-30: Exam] — Xem Chi tiết Báo cáo Kết quả & Giải thích Đáp án
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-30-exam-result-detail-explanation`
+- **Pull Request:** `[FE] FE-30 - Xem Chi tiết Báo cáo Kết quả & Giải thích Đáp án`
+- **Labels:** `module: exam`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/exam-results/:id`
+
+## Description
+Hiển thị trang kết quả thi chi tiết sau khi nộp bài hoặc mở lại từ lịch sử.
+
+## Requirements
+- Lấy chi tiết kết quả bài thi: `GET /api/v1/exam-results/:id`.
+- Hiển thị phân tích từng câu hỏi, lời giải thích chi tiết và audio bài nghe.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/exam-results/:id`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-31: Exam] — Lịch sử Khảo thí Cá nhân (Personal Exam Archive)
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-31-exam-results-personal-history`
+- **Pull Request:** `[FE] FE-31 - Lịch sử Khảo thí Cá nhân (Personal Exam Archive)`
+- **Labels:** `module: exam`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/exam-results/my`
+
+## Description
+Hiển thị danh sách các bài thi người dùng đã từng tham gia.
+
+## Requirements
+- Lấy danh sách kết quả bài thi cá nhân: `GET /api/v1/exam-results/my`.
+- Hỗ trợ sắp xếp theo điểm số, thời gian thi gần nhất.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/exam-results/my`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-32: Folders] — CRUD Thư mục Học tập Cá nhân & Công khai
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-32-folders-crud-management`
+- **Pull Request:** `[FE] FE-32 - CRUD Thư mục Học tập Cá nhân & Công khai`
+- **Labels:** `module: folders`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /folders, POST /folders, PUT /folders/:id, DELETE /:id, PATCH /:id/public`
+
+## Description
+Chuyển đổi quản lý thư mục học tập trong `app/my-space/page.tsx` sang API Backend.
+
+## Requirements
+- Danh sách thư mục: `GET /api/v1/folders`.
+- Tạo/Sửa/Xóa thư mục: `POST /folders`, `PUT /folders/:id`, `DELETE /folders/:id`.
+- Bật/tắt chia sẻ công khai: `PATCH /api/v1/folders/:id/public`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /folders, POST /folders, PUT /folders/:id, DELETE /:id, PATCH /:id/public`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-33: Folders] — Chi tiết Thư mục & Danh sách Học phần bên trong
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-33-folder-detail-modules-list`
+- **Pull Request:** `[FE] FE-33 - Chi tiết Thư mục & Danh sách Học phần bên trong`
+- **Labels:** `module: folders`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/folders/:id, GET /api/v1/folders/:id/study-modules`
+
+## Description
+Chuyển đổi trang `app/folder/[id]/page.tsx`.
+
+## Requirements
+- Lấy chi tiết thư mục: `GET /api/v1/folders/:id`.
+- Lấy danh sách các học phần trong thư mục: `GET /api/v1/folders/:id/study-modules`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/folders/:id, GET /api/v1/folders/:id/study-modules`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-34: Folders] — Khám phá Thư mục Học tập Cộng đồng
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-34-community-folders-discovery`
+- **Pull Request:** `[FE] FE-34 - Khám phá Thư mục Học tập Cộng đồng`
+- **Labels:** `module: folders`, `type: feature`, `priority: low`
+- **Backend API tương ứng:** `GET /api/v1/community/folders`
+
+## Description
+Hiển thị các thư mục học tập được người dùng khác chia sẻ công khai.
+
+## Requirements
+- Lấy danh sách thư mục cộng đồng: `GET /api/v1/community/folders`.
+- Xem học phần bên trong và hỗ trợ lưu vào dấu trang cá nhân.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/community/folders`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-35: StudyModules] — CRUD Học phần Flashcard Cá nhân & Công khai
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-35-study-modules-crud`
+- **Pull Request:** `[FE] FE-35 - CRUD Học phần Flashcard Cá nhân & Công khai`
+- **Labels:** `module: studymodules`, `type: feature`, `priority: high`
+- **Backend API tương ứng:** `GET /study-modules, POST /study-modules, PUT /:id, DELETE /:id, PATCH /:id/public`
+
+## Description
+Chuyển đổi quản lý học phần trong `services/module.service.ts` sang API Backend.
+
+## Requirements
+- Danh sách học phần: `GET /api/v1/study-modules`.
+- Tạo/Sửa/Xóa học phần: `POST /study-modules`, `PUT /:id`, `DELETE /:id`.
+- Bật/tắt công khai: `PATCH /api/v1/study-modules/:id/public`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /study-modules, POST /study-modules, PUT /:id, DELETE /:id, PATCH /:id/public`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-36: StudyModules] — Sao chép Đề thi Thư viện thành Học phần Cá nhân
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-36-study-modules-clone-test`
+- **Pull Request:** `[FE] FE-36 - Sao chép Đề thi Thư viện thành Học phần Cá nhân`
+- **Labels:** `module: studymodules`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `POST /api/v1/study-modules/clone-from-test`
+
+## Description
+Cho phép học viên sao chép toàn bộ câu hỏi trong 1 đề thi thành 1 học phần flashcard để ôn luyện.
+
+## Requirements
+- Gọi API sao chép: `POST /api/v1/study-modules/clone-from-test` (`{ testId, targetFolderId }`).
+- Chuyển hướng đến học phần mới tạo sau khi clone thành công.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/study-modules/clone-from-test`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-37: StudyModules] — Khám phá Học phần Flashcard Cộng đồng
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-37-community-study-modules`
+- **Pull Request:** `[FE] FE-37 - Khám phá Học phần Flashcard Cộng đồng`
+- **Labels:** `module: studymodules`, `type: feature`, `priority: low`
+- **Backend API tương ứng:** `GET /api/v1/community/study-modules`
+
+## Description
+Hiển thị danh sách học phần flashcard chia sẻ bởi cộng đồng.
+
+## Requirements
+- Lấy danh sách học phần cộng đồng: `GET /api/v1/community/study-modules`.
+- Hỗ trợ tìm kiếm theo tiêu đề, tác giả, số lượng từ vựng.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/community/study-modules`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-38: StudyModes] — Chế độ Học Flashcard Lật Thẻ 3D & Phát âm
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-38-flashcard-flip-mode`
+- **Pull Request:** `[FE] FE-38 - Chế độ Học Flashcard Lật Thẻ 3D & Phát âm`
+- **Labels:** `module: studymodes`, `type: feature`, `priority: high`
+- **Backend API tương ứng:** `Màn hình Flashcard app/module/[id]`
+
+## Description
+Nâng cấp màn hình học flashcard lật thẻ trong `app/module/[id]/page.tsx`.
+
+## Requirements
+- Hiệu ứng lật thẻ 3D mượt mà, phát âm audio chuẩn khi lật mặt sau.
+- Đánh dấu trạng thái 'Đã nhớ' / 'Chưa nhớ' và lưu tiến trình học.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `Màn hình Flashcard app/module/[id]`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-39: StudyModes] — Chế độ Học Trắc nghiệm (Quiz) & Trò chơi Ghép thẻ
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-39-quiz-matching-game-mode`
+- **Pull Request:** `[FE] FE-39 - Chế độ Học Trắc nghiệm (Quiz) & Trò chơi Ghép thẻ`
+- **Labels:** `module: studymodes`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `Màn hình Quiz/Match app/module/[id]`
+
+## Description
+Tích hợp các chế độ học tập tương tác nâng cao cho học phần.
+
+## Requirements
+- Chế độ Quiz trắc nghiệm 4 đáp án tính thời gian.
+- Chế độ Match game ghép thẻ từ vựng với định nghĩa tương ứng.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `Màn hình Quiz/Match app/module/[id]`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-40: StudyModes] — Chế độ Học Bài đọc Hiểu TOEIC (Reading Mode)
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-40-reading-comprehension-mode`
+- **Pull Request:** `[FE] FE-40 - Chế độ Học Bài đọc Hiểu TOEIC (Reading Mode)`
+- **Labels:** `module: studymodes`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `PUT /api/v1/study-modules/:id/reading-articles`
+
+## Description
+Giao diện học bài đọc hiểu tích hợp từ vựng mục tiêu.
+
+## Requirements
+- Lưu nội dung bài đọc hiểu: `PUT /api/v1/study-modules/:id/reading-articles`.
+- Hiển thị đoạn văn bài đọc in đậm từ vựng và câu hỏi đọc hiểu đi kèm.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `PUT /api/v1/study-modules/:id/reading-articles`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-41: ModuleItems] — Quản lý Thẻ Từ vựng trong Học phần (Items CRUD)
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-41-study-module-vocabularies-crud`
+- **Pull Request:** `[FE] FE-41 - Quản lý Thẻ Từ vựng trong Học phần (Items CRUD)`
+- **Labels:** `module: moduleitems`, `type: feature`, `priority: high`
+- **Backend API tương ứng:** `POST /:id/vocabularies, PUT /:id/vocabularies/:vocabId, DELETE /:vocabId`
+
+## Description
+Thao tác thêm, sửa, xóa từng từ vựng trong học phần.
+
+## Requirements
+- Thêm từ vựng mới: `POST /api/v1/study-modules/:id/vocabularies`.
+- Cập nhật từ vựng: `PUT /api/v1/study-modules/:id/vocabularies/:vocabId`.
+- Xóa từ vựng: `DELETE /api/v1/study-modules/:id/vocabularies/:vocabId`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /:id/vocabularies, PUT /:id/vocabularies/:vocabId, DELETE /:vocabId`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-42: ModuleItems] — Import Hàng loạt Từ vựng từ Tệp Excel / CSV
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-42-study-module-vocabularies-batch`
+- **Pull Request:** `[FE] FE-42 - Import Hàng loạt Từ vựng từ Tệp Excel / CSV`
+- **Labels:** `module: moduleitems`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `POST /api/v1/study-modules/:id/vocabularies/batch`
+
+## Description
+Hỗ trợ giáo viên/học viên import danh sách từ vựng nhanh chóng từ file.
+
+## Requirements
+- Phân tích file Excel/CSV tại client và gửi batch: `POST /api/v1/study-modules/:id/vocabularies/batch`.
+- Xử lý hàng trăm từ vựng trong 1 request.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/study-modules/:id/vocabularies/batch`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-43: ModuleItems] — Quản lý Câu hỏi Trắc nghiệm trong Học phần
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-43-study-module-questions-crud`
+- **Pull Request:** `[FE] FE-43 - Quản lý Câu hỏi Trắc nghiệm trong Học phần`
+- **Labels:** `module: moduleitems`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `POST /:id/questions, PUT /:id/questions/:mcId, DELETE /:mcId`
+
+## Description
+Thao tác thêm, cập nhật, xóa câu hỏi trắc nghiệm của học phần.
+
+## Requirements
+- Thêm câu hỏi: `POST /api/v1/study-modules/:id/questions`.
+- Cập nhật câu hỏi: `PUT /api/v1/study-modules/:id/questions/:mcId`.
+- Xóa câu hỏi: `DELETE /api/v1/study-modules/:id/questions/:mcId`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /:id/questions, PUT /:id/questions/:mcId, DELETE /:mcId`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-44: ModuleItems] — Import Hàng loạt Câu hỏi Trắc nghiệm (Batch)
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-44-study-module-questions-batch`
+- **Pull Request:** `[FE] FE-44 - Import Hàng loạt Câu hỏi Trắc nghiệm (Batch)`
+- **Labels:** `module: moduleitems`, `type: feature`, `priority: low`
+- **Backend API tương ứng:** `POST /api/v1/study-modules/:id/questions/batch`
+
+## Description
+Import danh sách câu hỏi trắc nghiệm từ file cấu trúc.
+
+## Requirements
+- Gửi dữ liệu mảng câu hỏi trắc nghiệm: `POST /api/v1/study-modules/:id/questions/batch`.
+- Validate tính hợp lệ của các lựa chọn A, B, C, D trước khi gửi.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/study-modules/:id/questions/batch`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-45: Bookmarks] — Chức năng Dấu trang (Bookmarks Toggle)
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-45-bookmarks-toggle-integration`
+- **Pull Request:** `[FE] FE-45 - Chức năng Dấu trang (Bookmarks Toggle)`
 - **Labels:** `module: bookmarks`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /bookmarks, POST /bookmarks/folders/:folderId/toggle, POST /study-modules/:id/toggle`
 
 ## Description
-Chuyển đổi `services/bookmark.service.ts` sang kết nối Backend API Bookmarks (`BE-20`). Cho phép người dùng đánh dấu lưu hoặc bỏ lưu các thư mục và học phần cộng đồng yêu thích để ôn tập nhanh chóng từ Không gian của tôi (`app/my-space/page.tsx`).
+Chuyển đổi nút lưu/bỏ lưu thư mục và học phần sang API backend `BE-20`.
 
 ## Requirements
-- Lấy danh sách ID các thư mục & học phần đã lưu: `GET /api/v1/bookmarks`.
-- Chuyển đổi trạng thái lưu/bỏ lưu thư mục: `POST /api/v1/bookmarks/folders/:folderId/toggle`.
-- Chuyển đổi trạng thái lưu/bỏ lưu học phần: `POST /api/v1/bookmarks/study-modules/:moduleId/toggle`.
-- Xem danh sách chi tiết thư mục đã bookmark: `GET /api/v1/bookmarks/folders`.
-- Xem danh sách chi tiết học phần đã bookmark: `GET /api/v1/bookmarks/study-modules`.
+- Lấy danh sách ID đã bookmark: `GET /api/v1/bookmarks`.
+- Toggle lưu thư mục: `POST /api/v1/bookmarks/folders/:folderId/toggle`.
+- Toggle lưu học phần: `POST /api/v1/bookmarks/study-modules/:studyModuleId/toggle`.
 
 ## Acceptance Criteria
-- [ ] Nhấn icon bookmark trên card học phần/thư mục cộng đồng cập nhật trạng thái ngay lập tức (Optimistic UI update).
-- [ ] Tab "Đã lưu" trong trang Không gian của tôi (`/my-space`) hiển thị chuẩn xác toàn bộ các thư mục và học phần đã bookmark.
-- [ ] Không còn lưu bookmark trực tiếp vào Firestore User document.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /bookmarks, POST /bookmarks/folders/:folderId/toggle, POST /study-modules/:id/toggle`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
-# [FE-12: AI Services] — Tích hợp AI Generator (Sinh Distractor & Bài đọc TOEIC)
+# [FE-46: Bookmarks] — Xem Danh sách Thư mục & Học phần Đã lưu
 
 - [ ]
 - **Phụ trách:** Han
-- **Branch:** `feat/FE-12-ai-services-integration`
-- **Pull Request:** `[FE] FE-12 - AI Services Integration for Distractors & Reading`
-- **Labels:** `module: ai`, `type: feature`, `priority: medium`
+- **Branch:** `feat/FE-46-bookmarks-saved-items-view`
+- **Pull Request:** `[FE] FE-46 - Xem Danh sách Thư mục & Học phần Đã lưu`
+- **Labels:** `module: bookmarks`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/bookmarks/folders, GET /api/v1/bookmarks/study-modules`
 
 ## Description
-Tích hợp các tính năng AI hỗ trợ học tập vào giao diện tạo nội dung học phần (`app/module/[id]/`): tự động sinh 3 đáp án gây nhiễu ngữ cảnh thông minh khi tạo từ vựng và tự động tạo bài đọc hiểu TOEIC Part 7 tích hợp từ vựng mục tiêu.
+Hiển thị danh sách chi tiết các thư mục và học phần đã đánh dấu lưu trong trang Không gian của tôi (`app/my-space/page.tsx`).
 
 ## Requirements
-- Sinh đáp án gây nhiễu cho từ vựng: `POST /api/v1/ai/generate-distractors` (`{ word, partOfSpeech, exampleSentence }`).
-- Tự động sinh bài đọc hiểu TOEIC: `POST /api/v1/ai/generate-reading` (`{ targetWords, topic, level }`).
-- Tự động tạo bài đọc và gắn trực tiếp vào học phần: `POST /api/v1/study-modules/:id/auto-reading`.
-- Hiển thị loading skeleton chuyên nghiệp trong quá trình chờ mô hình AI xử lý.
+- Danh sách thư mục đã lưu: `GET /api/v1/bookmarks/folders`.
+- Danh sách học phần đã lưu: `GET /api/v1/bookmarks/study-modules`.
 
 ## Acceptance Criteria
-- [ ] Nhấn nút "Tạo đáp án bằng AI" trong modal thêm từ vựng tự động điền 3 đáp án gây nhiễu chất lượng cao.
-- [ ] Tạo bài đọc TOEIC sinh đầy đủ tiêu đề, nội dung bài đọc in đậm từ vựng mục tiêu và 2-4 câu hỏi trắc nghiệm kiểm tra khả năng đọc hiểu.
-- [ ] Xử lý an toàn khi mất mạng hoặc nhà cung cấp AI quá tải: hiển thị thông báo lỗi thân thiện thay vì làm đơ ứng dụng.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/bookmarks/folders, GET /api/v1/bookmarks/study-modules`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
-# [FE-13: Cleanup & E2E] — Gỡ bỏ Firebase Client SDK, Xóa Route Handlers Cũ & Kiểm thử E2E
+# [FE-47: AI] — AI Generator — Tự động Sinh Đáp án Gây nhiễu
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-47-ai-generate-distractors`
+- **Pull Request:** `[FE] FE-47 - AI Generator — Tự động Sinh Đáp án Gây nhiễu`
+- **Labels:** `module: ai`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `POST /api/v1/ai/generate-distractors`
+
+## Description
+Tích hợp nút 'Tạo đáp án bằng AI' trong form thêm từ vựng/câu hỏi.
+
+## Requirements
+- Gọi API AI: `POST /api/v1/ai/generate-distractors` (`{ word, partOfSpeech, exampleSentence }`).
+- Điền tự động 3 đáp án gây nhiễu chuẩn ngữ pháp vào form.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/ai/generate-distractors`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-48: AI] — AI Generator — Tự động Sinh Bài đọc Hiểu TOEIC
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-48-ai-generate-reading-article`
+- **Pull Request:** `[FE] FE-48 - AI Generator — Tự động Sinh Bài đọc Hiểu TOEIC`
+- **Labels:** `module: ai`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `POST /ai/generate-reading, POST /study-modules/:id/reading-articles/auto-generate`
+
+## Description
+Tích hợp sinh bài đọc TOEIC Part 7 tự động từ danh sách từ vựng mục tiêu.
+
+## Requirements
+- Gọi API sinh bài đọc: `POST /api/v1/ai/generate-reading`.
+- Gắn tự động bài đọc vào học phần: `POST /api/v1/study-modules/:id/reading-articles/auto-generate`.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /ai/generate-reading, POST /study-modules/:id/reading-articles/auto-generate`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-49: Upload] — Tải lên Tệp Đa phương tiện (Media & Avatar Upload)
 
 - [ ]
 - **Phụ trách:** Huy & Han
-- **Branch:** `chore/FE-13-cleanup-firebase-e2e`
-- **Pull Request:** `[FE] FE-13 - Remove Firebase Client SDK, Route Handlers & E2E Verification`
-- **Labels:** `module: cleanup`, `type: chore`, `priority: high`
+- **Branch:** `feat/FE-49-media-files-upload`
+- **Pull Request:** `[FE] FE-49 - Tải lên Tệp Đa phương tiện (Media & Avatar Upload)`
+- **Labels:** `module: upload`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `POST /api/v1/files/upload, GET /api/v1/files/:path`
 
 ## Description
-Nhiệm vụ nghiệm thu và tinh gọn toàn diện dự án Frontend sau khi hoàn thành 12 tasks tích hợp: gỡ bỏ hoàn toàn package `firebase` và `firebase-admin` khỏi `package.json`, xóa sạch các Next.js Route Handlers cũ không còn sử dụng, và tiến hành kiểm thử liên thông toàn bộ các tính năng từ Presentation Layer tới Backend API.
+Chuyển đổi upload ảnh đại diện và âm thanh sang API Files của Backend.
 
 ## Requirements
-- Gỡ bỏ dependencies: `npm uninstall firebase firebase-admin`.
-- Dọn dẹp thư mục: Xóa toàn bộ file trong `app/api/*` (`dictionary`, `translate`, `ipa`, `auth`, `ai`).
-- Dọn dẹp file cấu hình: Xóa `lib/firebase.ts`, `lib/firebase-admin.ts`, `scripts/seed-firestore.ts`.
-- Rà soát toàn bộ mã nguồn: Đảm bảo không còn bất kỳ dòng import nào liên quan tới `firebase/auth`, `firebase/firestore`, `firebase/storage`.
-- Chạy kiểm tra: `npm run lint` và `npm run build` đạt 0 lỗi TypeScript hay biên dịch.
-- Thực hiện kiểm thử liên thông (End-to-End Smoke Test) toàn diện tất cả các phân hệ:
-  1. Đăng ký OTP Email -> Đăng nhập JWT -> Nhận thông tin cá nhân.
-  2. Tra từ điển, xem phiên âm IPA và dịch song ngữ.
-  3. Làm bài thi TOEIC -> Tự động lưu tiến trình -> Nộp bài chấm điểm -> Xem kết quả & lịch sử.
-  4. Quản lý thư mục -> Tạo học phần Flashcard -> Tạo đáp án bằng AI -> Sinh bài đọc hiểu -> Bookmark học phần.
-  5. Tìm kiếm bạn bè -> Gửi lời mời -> Nhắn tin realtime qua WebSocket.
-  6. Đăng nhập quyền Admin -> Xem Dashboard số liệu -> Khóa/Mở khóa tài khoản -> Giám sát khảo thí.
+- Tải file lên server: `POST /api/v1/files/upload` (FormData `file`).
+- Truy xuất file tĩnh: `GET /api/v1/files/:path`.
 
 ## Acceptance Criteria
-- [ ] `package.json` không còn `firebase` hay `firebase-admin`.
-- [ ] Lệnh `npm run build` thành công xuất sắc (Production build ready).
-- [ ] Tất cả luồng người dùng hoạt động hoàn hảo, bảo mật và kết nối mượt mà với Backend `score-up-toeic-be`.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/files/upload, GET /api/v1/files/:path`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-50: E2E] — Gỡ bỏ Firebase Client SDK & Nghiệm thu Liên thông Toàn diện
+
+- [ ]
+- **Phụ trách:** Huy & Han
+- **Branch:** `chore/FE-50-remove-firebase-e2e-audit`
+- **Pull Request:** `[FE] FE-50 - Gỡ bỏ Firebase Client SDK & Nghiệm thu Liên thông Toàn diện`
+- **Labels:** `module: e2e`, `type: feature`, `priority: high`
+- **Backend API tương ứng:** `Toàn bộ 110 endpoints Backend`
+
+## Description
+Gỡ bỏ `firebase` và `firebase-admin` khỏi `package.json`, xóa toàn bộ `app/api/*` cũ và kiểm thử E2E liên thông 110 API endpoints.
+
+## Requirements
+- `package.json` không còn dependency firebase.
+- Xóa sạch `app/api/*`, `lib/firebase.ts`, `lib/firebase-admin.ts`.
+- Chạy `npm run build` thành công đạt 0 lỗi.
+- Kiểm thử liên thông toàn bộ 19 luồng giao diện người dùng.
+
+## Acceptance Criteria
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `Toàn bộ 110 endpoints Backend`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
