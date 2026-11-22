@@ -9,7 +9,8 @@ import {
   Folder,
   ArrowRight,
   Clock,
-  RotateCcw
+  RotateCcw,
+  TrendingUp,
 } from "lucide-react";
 import { UserLearningStats } from "@/types";
 
@@ -118,6 +119,69 @@ export function ProfileStatsTab({ stats, loadingStats }: ProfileStatsTabProps) {
               </Link>
             </div>
           </div>
+        </div>
+
+        {/* Biểu đồ tiến độ luyện thi & độ chính xác */}
+        <div className="mb-8 p-5 rounded-xl bg-slate-50/70 border border-slate-200/80">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <TrendingUp size={16} className="text-[#0B2F64]" />
+                <span>Biểu đồ tiến độ & độ chính xác</span>
+              </h3>
+              <p className="text-xs text-slate-500">
+                Xu hướng điểm số và tỷ lệ trả lời đúng qua các bài kiểm tra gần nhất
+              </p>
+            </div>
+            {stats.recentResults.length > 0 && (
+              <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-700 shadow-2xs self-start sm:self-auto font-numeric">
+                Độ chính xác TB: {stats.averageAccuracy}%
+              </span>
+            )}
+          </div>
+
+          {stats.recentResults.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400">
+              Chưa có đủ dữ liệu bài thi để hiển thị biểu đồ tiến độ.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid grid-cols-5 sm:grid-cols-5 gap-2 pt-4 pb-2 items-end h-44 border-b border-slate-200">
+                {stats.recentResults
+                  .slice(0, 5)
+                  .reverse()
+                  .map((res, i) => {
+                    const accuracy = Math.min(100, Math.max(0, res.accuracyPct || 0));
+                    return (
+                      <div key={res.id || i} className="flex flex-col items-center gap-1.5 h-full justify-end group">
+                        <span className="text-[11px] font-bold text-slate-700 opacity-90 group-hover:scale-110 transition-transform font-numeric">
+                          {accuracy}%
+                        </span>
+                        <div className="w-full max-w-[36px] bg-slate-200/80 rounded-t-md h-full flex items-end overflow-hidden p-0.5">
+                          <div
+                            className={`w-full rounded-t-sm transition-all duration-500 ${
+                              accuracy >= 70
+                                ? "bg-emerald-500 group-hover:bg-emerald-600"
+                                : accuracy >= 50
+                                ? "bg-amber-500 group-hover:bg-amber-600"
+                                : "bg-rose-500 group-hover:bg-rose-600"
+                            }`}
+                            style={{ height: `${Math.max(12, accuracy)}%` }}
+                          />
+                        </div>
+                        <span className="text-[10px] text-slate-500 truncate max-w-[64px] text-center" title={res.testTitle}>
+                          #{i + 1}
+                        </span>
+                      </div>
+                    );
+                  })}
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
+                <span>← Bài cũ hơn</span>
+                <span>Bài mới nhất →</span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Danh sách đề thi đã làm gần đây */}

@@ -172,7 +172,7 @@ Chuyển đổi trang `app/profile/page.tsx` và `services/user.service.ts` sang
 
 # [FE-08: Profile] — Dashboard Thống kê Hiệu suất Học tập Cá nhân
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-08-users-learning-stats`
 - **Pull Request:** `[FE] FE-08 - Dashboard Thống kê Hiệu suất Học tập Cá nhân`
@@ -187,9 +187,9 @@ Tích hợp số liệu phân tích học tập từ endpoint `BE-21` vào trang
 - Hiển thị biểu đồ và danh sách 5 bài thi gần nhất.
 
 ## Acceptance Criteria
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/users/stats`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/users/stats`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 

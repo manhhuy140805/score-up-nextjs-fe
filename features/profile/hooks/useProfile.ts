@@ -74,12 +74,20 @@ export function useProfile({
     if (!user?.uid) return;
     let active = true;
 
-    profileService.fetchLearningStats(user.uid).then((data) => {
-      if (active) {
-        setStats(data);
-        setLoadingStats(false);
-      }
-    });
+    profileService
+      .fetchLearningStats(user.uid)
+      .then((data) => {
+        if (active) {
+          setStats(data);
+          setLoadingStats(false);
+        }
+      })
+      .catch((err) => {
+        console.warn("Could not fetch user learning stats from API:", err);
+        if (active) {
+          setLoadingStats(false);
+        }
+      });
 
     return () => {
       active = false;
