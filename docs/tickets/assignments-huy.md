@@ -77,7 +77,7 @@ Chuyển đổi form đăng ký tài khoản mới trong `AuthModal.tsx` và `ap
 
 # [FE-04: Auth] — Đăng nhập Mật khẩu & Quản lý Phiên Làm việc
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-04-auth-login-session`
 - **Pull Request:** `[FE] FE-04 - Đăng nhập Mật khẩu & Quản lý Phiên Làm việc`

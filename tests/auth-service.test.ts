@@ -131,3 +131,90 @@ describe("authService - Register via Email OTP", () => {
     );
   });
 });
+
+describe("authService - Login, Session & Logout (FE-04)", () => {
+  let originalPost: typeof api.post;
+  let originalGet: typeof api.get;
+
+  beforeEach(() => {
+    authTokens.clearTokens();
+    originalPost = api.post;
+    originalGet = api.get;
+  });
+
+  afterEach(() => {
+    api.post = originalPost;
+    api.get = originalGet;
+  });
+
+  test("should login successfully and save access and refresh tokens", async () => {
+    let calledUrl = "";
+    let calledPayload: unknown = null;
+
+    api.post = (async (url: string, data?: unknown) => {
+      calledUrl = url;
+      calledPayload = data;
+      return {
+        token: "login_token_123",
+        refreshToken: "login_refresh_456",
+        user: {
+          uid: "user_login_1",
+          displayName: "Huy Nguyen",
+          email: "huy@scoreup.local",
+          role: "user",
+        },
+      };
+    }) as unknown as typeof api.post;
+
+    const res = await authService.login({
+      email: "huy@scoreup.local",
+      password: "mypassword123",
+    });
+
+    assert.ok(calledUrl.includes("/auth/"));
+    assert.deepStrictEqual((calledPayload as { email: string }).email, "huy@scoreup.local");
+    assert.strictEqual(res.token, "login_token_123");
+    assert.strictEqual(authTokens.getAccessToken(), "login_token_123");
+    assert.strictEqual(authTokens.getRefreshToken(), "login_refresh_456");
+  });
+
+  test("should get current session user profile via getMe", async () => {
+    let calledUrl = "";
+
+    api.get = (async (url: string) => {
+      calledUrl = url;
+      return {
+        uid: "user_me_999",
+        displayName: "Huy Admin",
+        username: "huyadmin",
+        email: "huyadmin@scoreup.local",
+        role: "admin",
+      };
+    }) as unknown as typeof api.get;
+
+    const profile = await authService.getMe();
+
+    assert.ok(calledUrl === "/users/me" || calledUrl === "/auth/me");
+    assert.strictEqual(profile.uid, "user_me_999");
+    assert.strictEqual(profile.role, "admin");
+  });
+
+  test("should logout and clear tokens", async () => {
+    authTokens.setAccessToken("active_token");
+    authTokens.setRefreshToken("active_refresh");
+
+    let logoutCalled = false;
+    api.post = (async (url: string) => {
+      if (url.includes("/logout")) {
+        logoutCalled = true;
+      }
+      return { success: true };
+    }) as unknown as typeof api.post;
+
+    await authService.logout();
+
+    assert.strictEqual(logoutCalled, true);
+    assert.strictEqual(authTokens.getAccessToken(), null);
+    assert.strictEqual(authTokens.getRefreshToken(), null);
+  });
+});
