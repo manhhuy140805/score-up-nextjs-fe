@@ -31,6 +31,7 @@ interface AuthModalProps {
 import { BOY_AVATARS, GIRL_AVATARS, AVATAR_BG_COLORS, buildAvatarPhotoURL } from "@/lib/avatars";
 import { ScoryAvatar, ScoryEmotion } from "@/features/mascot";
 import { authService } from "@/services/auth.service";
+import { AppException } from "@/lib/api-client";
 
 // Cấu hình lời chào và cảm xúc riêng của Scory cho từng phần
 const SCORY_BANNER_CONFIG: Record<
@@ -307,26 +308,20 @@ export default function AuthModal({
 
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/send-reset-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: cleanInput })
+      const data = await authService.sendResetOtp({
+        identifier: cleanInput,
+        email: cleanInput.includes("@") ? cleanInput : undefined,
       });
-      const data = await res.json();
 
-      if (!res.ok) {
-        setErrorMsg(data.error || "Không tìm thấy tài khoản hoặc không thể gửi mã OTP.");
-        return;
-      }
-
-      setForgotUid(data.uid);
+      const uid = data?.uid || (data as unknown as { data?: { uid?: string } })?.data?.uid || "";
+      setForgotUid(uid);
       setForgotSuccessMsg(
-        data.message ||
+        data?.message ||
         "Nếu email của bạn đã được đăng ký tài khoản trên hệ thống, bạn sẽ nhận được mã OTP xác nhận. Vui lòng kiểm tra hộp thư (kể cả mục Thư rác/Spam)."
       );
       if (typeof window !== "undefined") {
         sessionStorage.setItem("scoreup_pending_forgot", JSON.stringify({
-          uid: data.uid,
+          uid,
           identifier: cleanInput,
           step: "verify",
           cooldownUntil: Date.now() + 60 * 1000
@@ -336,7 +331,8 @@ export default function AuthModal({
       setForgotCooldown(60);
     } catch (err: unknown) {
       console.error("send-reset-otp error:", err);
-      setErrorMsg("Đã xảy ra lỗi khi kết nối máy chủ gửi email.");
+      const msg = err instanceof AppException ? err.message : (err instanceof Error ? err.message : "Đã xảy ra lỗi khi kết nối máy chủ gửi email.");
+      setErrorMsg(msg || "Không tìm thấy tài khoản hoặc không thể gửi mã OTP.");
     } finally {
       setLoading(false);
     }
@@ -348,23 +344,18 @@ export default function AuthModal({
     setErrorMsg("");
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/send-reset-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: forgotIdentifier.trim() })
+      const data = await authService.sendResetOtp({
+        identifier: forgotIdentifier.trim(),
+        email: forgotIdentifier.includes("@") ? forgotIdentifier.trim() : undefined,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.error || "Không thể gửi lại mã OTP.");
-      } else {
-        setForgotSuccessMsg(
-          data.message ||
-          "Nếu email của bạn đã được đăng ký tài khoản trên hệ thống, mã OTP mới đã được gửi. Vui lòng kiểm tra hộp thư (kể cả mục Thư rác/Spam)."
-        );
-        setForgotCooldown(60);
-      }
-    } catch {
-      setErrorMsg("Lỗi khi gửi lại mã OTP. Vui lòng thử lại.");
+      setForgotSuccessMsg(
+        data?.message ||
+        "Nếu email của bạn đã được đăng ký tài khoản trên hệ thống, mã OTP mới đã được gửi. Vui lòng kiểm tra hộp thư (kể cả mục Thư rác/Spam)."
+      );
+      setForgotCooldown(60);
+    } catch (err: unknown) {
+      const msg = err instanceof AppException ? err.message : (err instanceof Error ? err.message : "Lỗi khi gửi lại mã OTP. Vui lòng thử lại.");
+      setErrorMsg(msg);
     } finally {
       setLoading(false);
     }
@@ -384,38 +375,32 @@ export default function AuthModal({
 
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/verify-reset-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          uid: forgotUid,
-          otp: cleanOtp
-        })
+      const data = await authService.verifyResetOtp({
+        uid: forgotUid,
+        identifier: forgotIdentifier,
+        email: forgotIdentifier.includes("@") ? forgotIdentifier : undefined,
+        otp: cleanOtp,
       });
-      const data = await res.json();
 
-      if (!res.ok) {
-        setErrorMsg(data.error || "Mã OTP không chính xác hoặc đã hết hạn.");
-        return;
-      }
-
-      setForgotResetToken(data.resetToken || "");
+      const resetToken = data?.resetToken || (data as unknown as { data?: { resetToken?: string } })?.data?.resetToken || "";
+      setForgotResetToken(resetToken);
       setErrorMsg("");
-      setForgotSuccessMsg(data.message || "Xác thực mã OTP thành công! Vui lòng đặt mật khẩu mới.");
+      setForgotSuccessMsg(data?.message || "Xác thực mã OTP thành công! Vui lòng đặt mật khẩu mới.");
 
       if (typeof window !== "undefined") {
         sessionStorage.setItem("scoreup_pending_forgot", JSON.stringify({
           uid: forgotUid,
           identifier: forgotIdentifier,
           step: "reset",
-          resetToken: data.resetToken
+          resetToken,
         }));
       }
 
       switchForgotStep("reset");
     } catch (err: unknown) {
       console.error("verify-reset-otp error:", err);
-      setErrorMsg("Đã xảy ra lỗi khi xác thực mã OTP. Vui lòng thử lại.");
+      const msg = err instanceof AppException ? err.message : (err instanceof Error ? err.message : "Mã OTP không chính xác hoặc đã hết hạn.");
+      setErrorMsg(msg);
     } finally {
       setLoading(false);
     }
@@ -437,28 +422,21 @@ export default function AuthModal({
 
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/reset-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          uid: forgotUid,
-          resetToken: forgotResetToken,
-          otp: forgotOtp.trim(),
-          newPassword: forgotNewPassword
-        })
+      const data = await authService.resetPassword({
+        uid: forgotUid,
+        resetToken: forgotResetToken,
+        otp: forgotOtp.trim(),
+        newPassword: forgotNewPassword,
+        password: forgotNewPassword,
+        identifier: forgotIdentifier,
+        email: forgotIdentifier.includes("@") ? forgotIdentifier : undefined,
       });
-      const data = await res.json();
-
-      if (!res.ok) {
-        setErrorMsg(data.error || "Không thể đặt lại mật khẩu. Vui lòng thử lại.");
-        return;
-      }
 
       if (typeof window !== "undefined") {
         sessionStorage.removeItem("scoreup_pending_forgot");
       }
 
-      setForgotSuccessMsg("Mật khẩu đã được cập nhật thành công! Đang chuyển về Đăng nhập...");
+      setForgotSuccessMsg(data?.message || "Mật khẩu đã được cập nhật thành công! Đang chuyển về Đăng nhập...");
       // Điền sẵn thông tin đăng nhập nếu người dùng đã nhập
       if (forgotIdentifier.trim()) {
         setUsername(forgotIdentifier.trim());
@@ -475,7 +453,8 @@ export default function AuthModal({
       }, 1500);
     } catch (err: unknown) {
       console.error("reset-password error:", err);
-      setErrorMsg("Đã xảy ra lỗi khi đặt lại mật khẩu.");
+      const msg = err instanceof AppException ? err.message : (err instanceof Error ? err.message : "Đã xảy ra lỗi khi đặt lại mật khẩu.");
+      setErrorMsg(msg);
     } finally {
       setLoading(false);
     }

@@ -27,6 +27,47 @@ export interface LoginPayload {
   pass?: string;
 }
 
+export interface SendResetOtpPayload {
+  email?: string;
+  identifier?: string;
+}
+
+export interface SendResetOtpResponse {
+  success?: boolean;
+  message?: string;
+  uid?: string;
+  maskedEmail?: string;
+}
+
+export interface VerifyResetOtpPayload {
+  email?: string;
+  identifier?: string;
+  uid?: string;
+  otp: string;
+}
+
+export interface VerifyResetOtpResponse {
+  success?: boolean;
+  message?: string;
+  resetToken?: string;
+}
+
+export interface ResetPasswordPayload {
+  email?: string;
+  identifier?: string;
+  uid?: string;
+  otp?: string;
+  resetToken?: string;
+  newPassword?: string;
+  password?: string;
+}
+
+export interface ResetPasswordResponse {
+  success?: boolean;
+  message?: string;
+  authUpdated?: boolean;
+}
+
 export interface AuthResponseData {
   token: string;
   refreshToken?: string;
@@ -131,6 +172,36 @@ export const authService = {
     } finally {
       clearTokens();
     }
+  },
+
+  /**
+   * Gửi mã OTP khôi phục mật khẩu đến email người dùng
+   * POST /api/v1/auth/send-reset-otp
+   */
+  sendResetOtp: async (
+    payload: SendResetOtpPayload
+  ): Promise<SendResetOtpResponse> => {
+    return api.post<SendResetOtpResponse>("/auth/send-reset-otp", payload);
+  },
+
+  /**
+   * Xác thực mã OTP khôi phục mật khẩu
+   * POST /api/v1/auth/verify-reset-otp
+   */
+  verifyResetOtp: async (
+    payload: VerifyResetOtpPayload
+  ): Promise<VerifyResetOtpResponse> => {
+    return api.post<VerifyResetOtpResponse>("/auth/verify-reset-otp", payload);
+  },
+
+  /**
+   * Thiết lập mật khẩu mới sau khi xác thực OTP thành công
+   * POST /api/v1/auth/reset-password
+   */
+  resetPassword: async (
+    payload: ResetPasswordPayload
+  ): Promise<ResetPasswordResponse> => {
+    return api.post<ResetPasswordResponse>("/auth/reset-password", payload);
   },
 };
 

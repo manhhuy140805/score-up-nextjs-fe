@@ -192,8 +192,8 @@ apiClient.interceptors.response.use(
         });
       }
 
-      // Unwrap and return the payload data
-      return envelope.data as unknown as AxiosResponse;
+      // Unwrap and return the payload data (fall back to envelope if data property is absent)
+      return (envelope.data !== undefined ? envelope.data : envelope) as unknown as AxiosResponse;
     }
 
     return body;

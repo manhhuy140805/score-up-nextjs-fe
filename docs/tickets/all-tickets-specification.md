@@ -101,7 +101,7 @@ Chuyển đổi đăng nhập mật khẩu trong `AuthContext.tsx` sang gọi `P
 
 # [FE-05: Auth] — Quên Mật khẩu & Đặt lại Mật khẩu qua OTP
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-05-auth-forgot-reset-password`
 - **Pull Request:** `[FE] FE-05 - Quên Mật khẩu & Đặt lại Mật khẩu qua OTP`
