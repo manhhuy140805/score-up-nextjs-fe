@@ -218,3 +218,124 @@ describe("authService - Login, Session & Logout (FE-04)", () => {
     assert.strictEqual(authTokens.getRefreshToken(), null);
   });
 });
+
+describe("authService - Forgot & Reset Password via OTP (FE-05)", () => {
+  let originalPost: typeof api.post;
+
+  beforeEach(() => {
+    originalPost = api.post;
+  });
+
+  afterEach(() => {
+    api.post = originalPost;
+  });
+
+  test("should send reset password OTP successfully", async () => {
+    let calledUrl = "";
+    let calledPayload: unknown = null;
+
+    api.post = (async (url: string, data?: unknown) => {
+      calledUrl = url;
+      calledPayload = data;
+      return {
+        success: true,
+        uid: "user_reset_123",
+        message: "Mã OTP xác thực đã được gửi tới email của bạn.",
+      };
+    }) as unknown as typeof api.post;
+
+    const res = await authService.sendResetOtp({
+      identifier: "user@scoreup.local",
+      email: "user@scoreup.local",
+    });
+
+    assert.strictEqual(calledUrl, "/auth/send-reset-otp");
+    assert.deepStrictEqual(calledPayload, {
+      identifier: "user@scoreup.local",
+      email: "user@scoreup.local",
+    });
+    assert.strictEqual(res.success, true);
+    assert.strictEqual(res.uid, "user_reset_123");
+  });
+
+  test("should verify reset password OTP successfully and return resetToken", async () => {
+    let calledUrl = "";
+    let calledPayload: unknown = null;
+
+    api.post = (async (url: string, data?: unknown) => {
+      calledUrl = url;
+      calledPayload = data;
+      return {
+        success: true,
+        resetToken: "reset_token_secret_xyz",
+        message: "Xác thực mã OTP thành công!",
+      };
+    }) as unknown as typeof api.post;
+
+    const res = await authService.verifyResetOtp({
+      uid: "user_reset_123",
+      otp: "654321",
+    });
+
+    assert.strictEqual(calledUrl, "/auth/verify-reset-otp");
+    assert.deepStrictEqual(calledPayload, {
+      uid: "user_reset_123",
+      otp: "654321",
+    });
+    assert.strictEqual(res.success, true);
+    assert.strictEqual(res.resetToken, "reset_token_secret_xyz");
+  });
+
+  test("should reset password successfully with resetToken or OTP", async () => {
+    let calledUrl = "";
+    let calledPayload: unknown = null;
+
+    api.post = (async (url: string, data?: unknown) => {
+      calledUrl = url;
+      calledPayload = data;
+      return {
+        success: true,
+        message: "Mật khẩu của bạn đã được cập nhật thành công!",
+      };
+    }) as unknown as typeof api.post;
+
+    const res = await authService.resetPassword({
+      uid: "user_reset_123",
+      resetToken: "reset_token_secret_xyz",
+      newPassword: "newSecurePassword123",
+    });
+
+    assert.strictEqual(calledUrl, "/auth/reset-password");
+    assert.deepStrictEqual(calledPayload, {
+      uid: "user_reset_123",
+      resetToken: "reset_token_secret_xyz",
+      newPassword: "newSecurePassword123",
+    });
+    assert.strictEqual(res.success, true);
+  });
+
+  test("should propagate AppException when sendResetOtp or verifyResetOtp fails", async () => {
+    api.post = (async () => {
+      throw new AppException("Mã OTP không chính xác hoặc đã hết hạn.", {
+        status: 400,
+        code: "INVALID_OTP",
+      });
+    }) as unknown as typeof api.post;
+
+    await assert.rejects(
+      async () => {
+        await authService.verifyResetOtp({
+          uid: "user_reset_123",
+          otp: "000000",
+        });
+      },
+      (err: unknown) => {
+        assert.ok(err instanceof AppException);
+        assert.strictEqual(err.message, "Mã OTP không chính xác hoặc đã hết hạn.");
+        assert.strictEqual(err.status, 400);
+        assert.strictEqual(err.code, "INVALID_OTP");
+        return true;
+      }
+    );
+  });
+});
