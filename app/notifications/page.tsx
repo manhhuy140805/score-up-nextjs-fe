@@ -19,10 +19,7 @@ import {
 } from "lucide-react";
 import { NotificationItem } from "@/types";
 import { useAuth } from "@/context/AuthContext";
-import {
-  fetchUserNotificationsFromFirestore,
-  deleteNotificationFromFirestore,
-} from "@/services";
+import { notificationService } from "@/services/notification.service";
 
 const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
@@ -91,33 +88,33 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     let isMounted = true;
-    const loadFirestoreNotifs = async () => {
+    const loadNotifications = async () => {
       setIsLoadingNotifs(true);
       try {
-        const firestoreNotifs = await fetchUserNotificationsFromFirestore(user?.uid);
+        const apiNotifs = await notificationService.getNotifications();
         if (!isMounted) return;
         const savedReadIds = typeof window !== "undefined"
           ? JSON.parse(localStorage.getItem("scoreup_read_notif_ids") || "[]")
           : [];
 
-        // Kết hợp thông báo từ Firestore và thông báo hệ thống mẫu
-        const existingInit = INITIAL_NOTIFICATIONS.filter(
-          (init) => !firestoreNotifs.some((fn) => fn.id === init.id)
-        );
-        const combined = [...firestoreNotifs, ...existingInit];
-        const withReadStatus = combined.map((n) => ({
+        // Kết hợp thông báo từ REST API và thông báo hệ thống mẫu nếu cần
+        const rawList = Array.isArray(apiNotifs) && apiNotifs.length > 0
+          ? apiNotifs
+          : INITIAL_NOTIFICATIONS;
+
+        const withReadStatus = rawList.map((n) => ({
           ...n,
           read: savedReadIds.includes(n.id) || Boolean(n.read),
         }));
         setNotifications(withReadStatus);
       } catch (err) {
-        console.warn("Could not load notifications from Firestore:", err);
+        console.warn("Could not load notifications from REST API:", err);
       } finally {
         if (isMounted) setIsLoadingNotifs(false);
       }
     };
 
-    loadFirestoreNotifs();
+    loadNotifications();
     return () => {
       isMounted = false;
     };
@@ -132,26 +129,46 @@ export default function NotificationsPage() {
     }
   };
 
-  const markAllAsRead = () => {
+  const markAllAsRead = async () => {
     const updated = notifications.map((n) => ({ ...n, read: true }));
     setNotifications(updated);
     saveReadIds(updated);
+
+    try {
+      await notificationService.markAllAsRead();
+    } catch (err) {
+      console.warn("Could not mark all notifications as read via API:", err);
+    }
   };
 
-  const toggleRead = (id: string) => {
+  const toggleRead = async (id: string) => {
+    const target = notifications.find((n) => n.id === id);
+    const newReadStatus = !target?.read;
+
     const updated = notifications.map((n) =>
-      n.id === id ? { ...n, read: !n.read } : n
+      n.id === id ? { ...n, read: newReadStatus } : n
     );
     setNotifications(updated);
     saveReadIds(updated);
+
+    if (newReadStatus) {
+      try {
+        await notificationService.markAsRead(id);
+      } catch (err) {
+        console.warn("Could not mark notification as read via API:", err);
+      }
+    }
   };
 
   const deleteNotification = async (id: string) => {
     const updated = notifications.filter((n) => n.id !== id);
     setNotifications(updated);
     saveReadIds(updated);
-    if (!id.startsWith("notif-")) {
-      deleteNotificationFromFirestore(id).catch(() => {});
+
+    try {
+      await notificationService.deleteNotification(id);
+    } catch (err) {
+      console.warn("Could not delete notification via API:", err);
     }
   };
 

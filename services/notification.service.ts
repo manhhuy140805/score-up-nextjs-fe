@@ -1,18 +1,8 @@
 import { NotificationItem, NotificationType } from "@/types";
-import { db, auth } from "@/lib/firebase";
-import {
-  collection,
-  addDoc,
-  getDocs,
-  deleteDoc,
-  doc,
-  query,
-  where,
-  limit,
-} from "firebase/firestore";
+import { api } from "@/lib/api-client";
 
 // ============================================================
-// 🔔 DỊCH VỤ THÔNG BÁO (NOTIFICATION SERVICE)
+// 🔔 DỊCH VỤ THÔNG BÁO (NOTIFICATION SERVICE) - REST API
 // ============================================================
 
 export interface SendNotificationPayload {
@@ -27,109 +17,90 @@ export interface SendNotificationPayload {
   senderName?: string;
 }
 
+export interface MarkAllAsReadResponse {
+  success: boolean;
+  count?: number;
+  message?: string;
+}
+
+export interface DeleteNotificationResponse {
+  success: boolean;
+  message?: string;
+}
+
 /**
- * Gửi thông báo đến người dùng hoặc toàn hệ thống
+ * Lấy danh sách thông báo của người dùng từ Backend REST API
+ * GET /api/v1/notifications
  */
-export async function sendNotificationToFirestore(
+export async function getNotifications(): Promise<NotificationItem[]> {
+  const res = await api.get<NotificationItem[] | { notifications: NotificationItem[] }>(
+    "/notifications"
+  );
+
+  if (Array.isArray(res)) {
+    return res;
+  }
+
+  if (res && typeof res === "object" && Array.isArray((res as { notifications: NotificationItem[] }).notifications)) {
+    return (res as { notifications: NotificationItem[] }).notifications;
+  }
+
+  return [];
+}
+
+/**
+ * Đánh dấu một thông báo đã đọc
+ * PATCH /api/v1/notifications/:id/read
+ */
+export async function markAsRead(id: string): Promise<NotificationItem> {
+  return api.patch<NotificationItem>(`/notifications/${encodeURIComponent(id)}/read`);
+}
+
+/**
+ * Đánh dấu toàn bộ thông báo đã đọc
+ * PATCH /api/v1/notifications/read-all
+ */
+export async function markAllAsRead(): Promise<MarkAllAsReadResponse> {
+  return api.patch<MarkAllAsReadResponse>("/notifications/read-all");
+}
+
+/**
+ * Xóa một thông báo theo ID
+ * DELETE /api/v1/notifications/:id
+ */
+export async function deleteNotification(id: string): Promise<DeleteNotificationResponse> {
+  return api.delete<DeleteNotificationResponse>(`/notifications/${encodeURIComponent(id)}`);
+}
+
+/**
+ * Gửi thông báo đến người dùng hoặc toàn hệ thống qua REST API
+ * POST /api/v1/notifications
+ */
+export async function sendNotification(
   payload: SendNotificationPayload
 ): Promise<boolean> {
   try {
-    const notifsCol = collection(db, "notifications");
-    const currentUid = auth.currentUser?.uid || "admin";
-    const currentName = auth.currentUser?.displayName || "Ban Quản trị ScoreUp";
-
-    await addDoc(notifsCol, {
-      userId: payload.userId,
-      targetUserName: payload.targetUserName || (payload.userId === "all" ? "Tất cả người dùng" : "Học viên"),
-      type: payload.type,
-      title: payload.title.trim(),
-      message: payload.message.trim(),
-      actionUrl: payload.actionUrl?.trim() || "",
-      actionLabel: payload.actionLabel?.trim() || "",
-      senderId: payload.senderId || currentUid,
-      senderName: payload.senderName || currentName,
-      createdAt: new Date().toISOString(),
-      timestamp: new Date().toLocaleTimeString("vi-VN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        day: "2-digit",
-        month: "2-digit",
-      }),
-    });
-
+    await api.post("/notifications", payload);
     return true;
-  } catch (err) {
-    console.error("Error sending notification to Firestore:", err);
+  } catch {
     return false;
   }
 }
 
-/**
- * Lấy danh sách thông báo cho người dùng hiện tại (bao gồm thông báo riêng và thông báo toàn hệ thống 'all')
- */
-export async function fetchUserNotificationsFromFirestore(
-  userId?: string
-): Promise<NotificationItem[]> {
-  try {
-    const notifsCol = collection(db, "notifications");
-    const targetUid = userId || auth.currentUser?.uid;
+// ============================================================
+// 🔄 Backward Compatibility Aliases (No Firebase SDK dependency)
+// ============================================================
+export const fetchNotifications = getNotifications;
+export const fetchUserNotificationsFromFirestore = getNotifications;
+export const deleteNotificationFromFirestore = deleteNotification;
+export const sendNotificationToFirestore = sendNotification;
 
-    const items: NotificationItem[] = [];
+export const notificationService = {
+  getNotifications,
+  markAsRead,
+  markAllAsRead,
+  deleteNotification,
+  sendNotification,
+};
 
-    if (targetUid) {
-      // Query notifications addressed to this user or 'all'
-      try {
-        const q = query(
-          notifsCol,
-          where("userId", "in", [targetUid, "all"]),
-          limit(50)
-        );
-        const snapshot = await getDocs(q);
-        snapshot.forEach((d) => {
-          items.push({ id: d.id, ...(d.data() as Omit<NotificationItem, "id">) });
-        });
-      } catch (inQueryErr) {
-        console.warn("Firestore 'in' query failed, falling back to simple query:", inQueryErr);
-        // Fallback: fetch general and specific separately
-        const snap = await getDocs(notifsCol);
-        snap.forEach((d) => {
-          const data = d.data() as Omit<NotificationItem, "id">;
-          if (data.userId === "all" || data.userId === targetUid) {
-            items.push({ id: d.id, ...data });
-          }
-        });
-      }
-    } else {
-      // Guest or unauthenticated: only 'all' notifications
-      const q = query(notifsCol, where("userId", "==", "all"), limit(30));
-      const snapshot = await getDocs(q);
-      snapshot.forEach((d) => {
-        items.push({ id: d.id, ...(d.data() as Omit<NotificationItem, "id">) });
-      });
-    }
-
-    // Sắp xếp giảm dần theo thời gian tạo
-    return items.sort((a, b) => {
-      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-      return timeB - timeA;
-    });
-  } catch (err) {
-    console.error("Error fetching notifications from Firestore:", err);
-    return [];
-  }
-}
-
-/**
- * Xóa thông báo khỏi Firestore
- */
-export async function deleteNotificationFromFirestore(id: string): Promise<boolean> {
-  try {
-    const notifRef = doc(db, "notifications", id);
-    await deleteDoc(notifRef);
-    return true;
-  } catch (err) {
-    console.error("Error deleting notification:", err);
-    return false;
-  }
-}
+export default notificationService;
