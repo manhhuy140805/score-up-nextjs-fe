@@ -125,7 +125,7 @@ Chuyển đổi luồng quên mật khẩu và đặt lại mật khẩu mới s
 
 # [FE-06: Auth] — Đăng nhập Mạng xã hội (Google, Facebook, Apple)
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-06-auth-social-providers`
 - **Pull Request:** `[FE] FE-06 - Đăng nhập Mạng xã hội (Google, Facebook, Apple)`

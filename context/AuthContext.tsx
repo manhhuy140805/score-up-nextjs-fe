@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import { UserRole, UserProfile } from "@/types";
-import { authService } from "@/services/auth.service";
+import { authService, AuthResponseData } from "@/services/auth.service";
 import { hasToken, clearTokens } from "@/lib/auth-tokens";
 
 // Chuyển username thành email ảo (giữ helper cho tương thích ngược)
@@ -27,6 +27,9 @@ interface AuthContextType {
   isTeacher: boolean;
   loading: boolean;
   login: (identifier: string, pass: string) => Promise<void>;
+  loginWithGoogle: (idToken?: string) => Promise<void>;
+  loginWithFacebook: (token?: string) => Promise<void>;
+  loginWithApple: (idToken?: string) => Promise<void>;
   register: (
     name: string,
     emailOrIdentifier: string,
@@ -52,6 +55,9 @@ const AuthContext = createContext<AuthContextType>({
   isTeacher: false,
   loading: true,
   login: async () => {},
+  loginWithGoogle: async () => {},
+  loginWithFacebook: async () => {},
+  loginWithApple: async () => {},
   register: async () => {},
   updateUserProfile: async () => {},
   logout: async () => {},
@@ -161,6 +167,67 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } as unknown as User);
   };
 
+  const loginWithSocial = async (provider: "google" | "facebook" | "apple", providedToken?: string) => {
+    let idToken = providedToken;
+    let email = "", displayName = "", photoURL = "";
+
+    if (!idToken && typeof window !== "undefined") {
+      try {
+        const { auth } = await import("@/lib/firebase");
+        const { GoogleAuthProvider, FacebookAuthProvider, OAuthProvider, signInWithPopup } = await import("firebase/auth");
+        const authProvider = provider === "google" ? new GoogleAuthProvider() : provider === "facebook" ? new FacebookAuthProvider() : new OAuthProvider("apple.com");
+        const cred = await signInWithPopup(auth, authProvider);
+        idToken = await cred.user.getIdToken();
+        email = cred.user.email || "";
+        displayName = cred.user.displayName || "";
+        photoURL = cred.user.photoURL || "";
+      } catch (popupErr: unknown) {
+        const msg = popupErr instanceof Error ? popupErr.message : String(popupErr);
+        throw new Error(`Đăng nhập qua ${provider} không thành công: ${msg}`);
+      }
+    }
+
+    if (!idToken) throw new Error(`Không nhận được ID token từ ${provider}.`);
+
+    let res: AuthResponseData;
+    if (provider === "google") {
+      res = await authService.loginWithGoogle({ idToken, email, displayName, photoURL });
+    } else if (provider === "facebook") {
+      res = await authService.loginWithFacebook({ accessToken: idToken, idToken, email, displayName, photoURL });
+    } else {
+      res = await authService.loginWithApple({ idToken, email, displayName, photoURL });
+    }
+
+    const userProfile = res.user;
+    if (userProfile?.isLocked) {
+      await authService.logout();
+      setUser(null);
+      setProfile(null);
+      setRole("user");
+      const reasonMsg = userProfile.lockReason ? ` Lý do: ${userProfile.lockReason}` : "";
+      throw new Error(`Tài khoản của bạn đã bị khóa bởi Quản trị viên.${reasonMsg}`);
+    }
+
+    const userRole = userProfile?.role || "user";
+    setRole(userRole);
+    setProfile(userProfile);
+    setUser({
+      uid: userProfile?.uid || `user_${Date.now()}`,
+      email: userProfile?.email || userProfile?.realEmail || email || null,
+      displayName:
+        userProfile?.displayName ||
+        userProfile?.nickname ||
+        userProfile?.fullName ||
+        displayName ||
+        "User",
+      photoURL: userProfile?.photoURL || userProfile?.avatarUrl || photoURL || null,
+    } as unknown as User);
+  };
+
+  const loginWithGoogle = async (idToken?: string) => loginWithSocial("google", idToken);
+  const loginWithFacebook = async (token?: string) => loginWithSocial("facebook", token);
+  const loginWithApple = async (idToken?: string) => loginWithSocial("apple", idToken);
+
   const register = async (
     name: string,
     emailOrIdentifier: string,
@@ -234,6 +301,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isTeacher: role === "teacher",
         loading,
         login,
+        loginWithGoogle,
+        loginWithFacebook,
+        loginWithApple,
         register,
         updateUserProfile,
         logout,

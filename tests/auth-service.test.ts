@@ -339,3 +339,142 @@ describe("authService - Forgot & Reset Password via OTP (FE-05)", () => {
     );
   });
 });
+
+describe("authService - Social Login (Google, Facebook, Apple) (FE-06)", () => {
+  let originalPost: typeof api.post;
+
+  beforeEach(() => {
+    authTokens.clearTokens();
+    originalPost = api.post;
+  });
+
+  afterEach(() => {
+    api.post = originalPost;
+  });
+
+  test("should login with Google and store tokens", async () => {
+    let calledUrl = "";
+    let calledPayload: unknown = null;
+
+    api.post = (async (url: string, data?: unknown) => {
+      calledUrl = url;
+      calledPayload = data;
+      return {
+        token: "google_jwt_access",
+        refreshToken: "google_jwt_refresh",
+        user: {
+          uid: "user_google_123",
+          email: "googleuser@gmail.com",
+          displayName: "Google User",
+          role: "user",
+        },
+      };
+    }) as unknown as typeof api.post;
+
+    const res = await authService.loginWithGoogle({
+      idToken: "mock_google_id_token",
+      email: "googleuser@gmail.com",
+    });
+
+    assert.strictEqual(calledUrl, "/auth/google/login");
+    assert.deepStrictEqual(calledPayload, {
+      idToken: "mock_google_id_token",
+      email: "googleuser@gmail.com",
+    });
+    assert.strictEqual(res.token, "google_jwt_access");
+    assert.strictEqual(authTokens.getAccessToken(), "google_jwt_access");
+    assert.strictEqual(authTokens.getRefreshToken(), "google_jwt_refresh");
+  });
+
+  test("should login with Facebook and store tokens", async () => {
+    let calledUrl = "";
+    let calledPayload: unknown = null;
+
+    api.post = (async (url: string, data?: unknown) => {
+      calledUrl = url;
+      calledPayload = data;
+      return {
+        token: "facebook_jwt_access",
+        refreshToken: "facebook_jwt_refresh",
+        user: {
+          uid: "user_fb_123",
+          email: "fbuser@facebook.com",
+          displayName: "Facebook User",
+          role: "user",
+        },
+      };
+    }) as unknown as typeof api.post;
+
+    const res = await authService.loginWithFacebook({
+      accessToken: "mock_fb_access_token",
+      email: "fbuser@facebook.com",
+    });
+
+    assert.strictEqual(calledUrl, "/auth/facebook/login");
+    assert.deepStrictEqual(calledPayload, {
+      accessToken: "mock_fb_access_token",
+      email: "fbuser@facebook.com",
+    });
+    assert.strictEqual(res.token, "facebook_jwt_access");
+    assert.strictEqual(authTokens.getAccessToken(), "facebook_jwt_access");
+    assert.strictEqual(authTokens.getRefreshToken(), "facebook_jwt_refresh");
+  });
+
+  test("should login with Apple and store tokens", async () => {
+    let calledUrl = "";
+    let calledPayload: unknown = null;
+
+    api.post = (async (url: string, data?: unknown) => {
+      calledUrl = url;
+      calledPayload = data;
+      return {
+        token: "apple_jwt_access",
+        refreshToken: "apple_jwt_refresh",
+        user: {
+          uid: "user_apple_123",
+          email: "appleuser@privaterelay.appleid.com",
+          displayName: "Apple User",
+          role: "user",
+        },
+      };
+    }) as unknown as typeof api.post;
+
+    const res = await authService.loginWithApple({
+      idToken: "mock_apple_id_token",
+      email: "appleuser@privaterelay.appleid.com",
+    });
+
+    assert.strictEqual(calledUrl, "/auth/apple/login");
+    assert.deepStrictEqual(calledPayload, {
+      idToken: "mock_apple_id_token",
+      email: "appleuser@privaterelay.appleid.com",
+    });
+    assert.strictEqual(res.token, "apple_jwt_access");
+    assert.strictEqual(authTokens.getAccessToken(), "apple_jwt_access");
+    assert.strictEqual(authTokens.getRefreshToken(), "apple_jwt_refresh");
+  });
+
+  test("should propagate AppException when social login fails", async () => {
+    api.post = (async () => {
+      throw new AppException("Invalid social token", {
+        status: 401,
+        code: "INVALID_CREDENTIALS",
+      });
+    }) as unknown as typeof api.post;
+
+    await assert.rejects(
+      async () => {
+        await authService.loginWithGoogle({
+          idToken: "expired_token",
+        });
+      },
+      (err: unknown) => {
+        assert.ok(err instanceof AppException);
+        assert.strictEqual(err.message, "Invalid social token");
+        assert.strictEqual(err.status, 401);
+        assert.strictEqual(err.code, "INVALID_CREDENTIALS");
+        return true;
+      }
+    );
+  });
+});

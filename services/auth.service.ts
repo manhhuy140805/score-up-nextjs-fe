@@ -68,6 +68,17 @@ export interface ResetPasswordResponse {
   authUpdated?: boolean;
 }
 
+export interface SocialLoginPayload {
+  idToken?: string;
+  token?: string;
+  accessToken?: string;
+  code?: string;
+  email?: string;
+  displayName?: string;
+  photoURL?: string;
+  [key: string]: unknown;
+}
+
 export interface AuthResponseData {
   token: string;
   refreshToken?: string;
@@ -202,6 +213,28 @@ export const authService = {
     payload: ResetPasswordPayload
   ): Promise<ResetPasswordResponse> => {
     return api.post<ResetPasswordResponse>("/auth/reset-password", payload);
+  },
+
+  /**
+   * Đăng nhập qua tài khoản Google
+   * POST /api/v1/auth/google/login
+   */
+  loginWithGoogle: async (payload: SocialLoginPayload): Promise<AuthResponseData> => {
+    const data = await api.post<AuthResponseData>("/auth/google/login", payload);
+    if (data?.token) setTokens({ accessToken: data.token, refreshToken: data.refreshToken });
+    return data;
+  },
+
+  loginWithFacebook: async (payload: SocialLoginPayload): Promise<AuthResponseData> => {
+    const data = await api.post<AuthResponseData>("/auth/facebook/login", payload);
+    if (data?.token) setTokens({ accessToken: data.token, refreshToken: data.refreshToken });
+    return data;
+  },
+
+  loginWithApple: async (payload: SocialLoginPayload): Promise<AuthResponseData> => {
+    const data = await api.post<AuthResponseData>("/auth/apple/login", payload);
+    if (data?.token) setTokens({ accessToken: data.token, refreshToken: data.refreshToken });
+    return data;
   },
 };
 
