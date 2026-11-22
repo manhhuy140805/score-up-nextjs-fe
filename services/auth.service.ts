@@ -1,5 +1,5 @@
-import { api } from "@/lib/api-client";
-import { setTokens } from "@/lib/auth-tokens";
+import { api, AppException } from "@/lib/api-client";
+import { setTokens, clearTokens } from "@/lib/auth-tokens";
 import { UserProfile } from "@/types";
 
 export interface SendRegisterOtpPayload {
@@ -17,6 +17,14 @@ export interface RegisterPayload {
   password: string;
   fullName?: string;
   otp?: string;
+}
+
+export interface LoginPayload {
+  email?: string;
+  username?: string;
+  identifier?: string;
+  password?: string;
+  pass?: string;
 }
 
 export interface AuthResponseData {
@@ -65,6 +73,64 @@ export const authService = {
       });
     }
     return data;
+  },
+
+  /**
+   * Đăng nhập người dùng bằng email / username và mật khẩu
+   * POST /api/v1/auth/email/login hoặc POST /api/v1/auth/login
+   */
+  login: async (payload: LoginPayload): Promise<AuthResponseData> => {
+    try {
+      const data = await api.post<AuthResponseData>("/auth/email/login", payload);
+      if (data?.token) {
+        setTokens({
+          accessToken: data.token,
+          refreshToken: data.refreshToken,
+        });
+      }
+      return data;
+    } catch (err: unknown) {
+      if (err instanceof AppException && (err.status === 404 || err.status === 405)) {
+        const data = await api.post<AuthResponseData>("/auth/login", payload);
+        if (data?.token) {
+          setTokens({
+            accessToken: data.token,
+            refreshToken: data.refreshToken,
+          });
+        }
+        return data;
+      }
+      throw err;
+    }
+  },
+
+  /**
+   * Lấy thông tin tài khoản phiên đăng nhập hiện tại
+   * GET /api/v1/users/me hoặc GET /api/v1/auth/me
+   */
+  getMe: async (): Promise<UserProfile> => {
+    try {
+      return await api.get<UserProfile>("/users/me");
+    } catch (err: unknown) {
+      if (err instanceof AppException && (err.status === 404 || err.status === 405)) {
+        return await api.get<UserProfile>("/auth/me");
+      }
+      throw err;
+    }
+  },
+
+  /**
+   * Đăng xuất và hủy phiên làm việc
+   * POST /api/v1/auth/logout
+   */
+  logout: async (): Promise<void> => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // Graceful error ignore on logout API
+    } finally {
+      clearTokens();
+    }
   },
 };
 
