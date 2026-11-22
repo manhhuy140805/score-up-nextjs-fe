@@ -38,7 +38,8 @@ interface AuthContextType {
     displayName: string,
     photoURL?: string,
     fullName?: string,
-    realEmail?: string
+    realEmail?: string,
+    bio?: string
   ) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -190,7 +191,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     displayName: string,
     photoURL?: string,
     fullName?: string,
-    realEmail?: string
+    realEmail?: string,
+    bio?: string
   ) => {
     setProfile((prev) => {
       if (!prev) return null;
@@ -201,6 +203,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...(fullName ? { fullName: fullName.trim() } : {}),
         ...(photoURL ? { photoURL } : {}),
         ...(realEmail ? { realEmail: realEmail.trim().toLowerCase() } : {}),
+        ...(bio !== undefined ? { bio: bio.trim() } : {}),
       };
     });
 

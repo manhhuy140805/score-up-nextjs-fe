@@ -14,6 +14,7 @@ export function ProfileAccountTab({ state, actions }: ProfileAccountTabProps) {
     isEditingAccount,
     fullNameInput,
     nicknameInput,
+    bioInput,
     cleanUsername,
     roleLabel,
     targetScore,
@@ -87,6 +88,16 @@ export function ProfileAccountTab({ state, actions }: ProfileAccountTabProps) {
               <p className="text-sm font-bold text-slate-900 flex items-center justify-between">
                 <span>{roleLabel}</span>
                 <span className="text-xs font-normal text-slate-500">Hệ thống cấp</span>
+              </p>
+            </div>
+
+            {/* Giới thiệu (Bio) */}
+            <div className="sm:col-span-2 p-4 rounded-xl bg-slate-50/70 border border-slate-200/80">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">
+                Giới thiệu (Bio)
+              </span>
+              <p className="text-sm font-medium text-slate-800">
+                {bioInput || "Chưa thiết lập giới thiệu bản thân."}
               </p>
             </div>
           </div>
@@ -178,6 +189,23 @@ export function ProfileAccountTab({ state, actions }: ProfileAccountTabProps) {
                 {roleLabel}
               </div>
             </div>
+          </div>
+
+          {/* Giới thiệu bản thân (Bio) */}
+          <div className="pt-1">
+            <label className="block text-xs font-bold text-[#0B2F64] uppercase tracking-wider mb-2">
+              Giới thiệu bản thân (Bio)
+            </label>
+            <textarea
+              value={bioInput}
+              onChange={(e) => actions.setBioInput(e.target.value)}
+              rows={3}
+              placeholder="Ví dụ: Đang nỗ lực luyện thi đạt 850+ TOEIC để phục vụ công việc..."
+              className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 text-sm font-medium focus:outline-hidden focus:border-[#0B2F64] focus:ring-2 focus:ring-[#0B2F64]/10 transition-all resize-none"
+            />
+            <p className="text-[11px] text-[#64748B] mt-1 font-medium pl-1">
+              Giới thiệu ngắn gọn về bản thân hoặc phương châm học tập.
+            </p>
           </div>
 
           {/* Mục tiêu điểm TOEIC */}

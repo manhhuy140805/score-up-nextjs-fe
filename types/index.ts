@@ -242,6 +242,7 @@ export interface UserProfile {
   photoURL?: string;
   avatarUrl?: string;
   avatarBg?: string;
+  bio?: string;
   lastActive?: string;
   createdAt?: string;
   fullName?: string;
@@ -250,6 +251,16 @@ export interface UserProfile {
   lockReason?: string;
   lockedAt?: string;
   lockedBy?: string;
+}
+
+export interface UpdateUserProfilePayload {
+  fullName?: string;
+  displayName?: string;
+  nickname?: string;
+  bio?: string;
+  avatarUrl?: string;
+  photoURL?: string;
+  avatarBg?: string;
 }
 
 // ============================================================

@@ -1,4 +1,9 @@
-import { UserLearningStats, UserProfile, UserRole } from "@/types";
+import {
+  UserLearningStats,
+  UserProfile,
+  UserRole,
+  UpdateUserProfilePayload,
+} from "@/types";
 import { api } from "@/lib/api-client";
 import { db, auth } from "@/lib/firebase";
 import { collection, doc, getDocs, setDoc } from "firebase/firestore";
@@ -64,9 +69,42 @@ export async function fetchUserLearningStats(userId?: string): Promise<UserLearn
   return normalizeUserLearningStats(data);
 }
 
+/**
+ * Lấy hồ sơ chi tiết cá nhân của người dùng từ Backend REST API
+ * GET /api/v1/users/profile hoặc GET /api/v1/users/:id
+ */
+export async function fetchUserProfile(userId?: string): Promise<UserProfile> {
+  const endpoint = userId ? `/users/${encodeURIComponent(userId)}` : "/users/profile";
+  return api.get<UserProfile>(endpoint);
+}
+
+/**
+ * Cập nhật thông tin hồ sơ cá nhân của người dùng
+ * PUT /api/v1/users/profile
+ */
+export async function updateUserProfile(
+  payload: UpdateUserProfilePayload
+): Promise<UserProfile> {
+  return api.put<UserProfile>("/users/profile", payload);
+}
+
+/**
+ * Cập nhật từng phần thông tin người dùng theo ID
+ * PATCH /api/v1/users/:id
+ */
+export async function patchUserProfile(
+  userId: string,
+  payload: Partial<UpdateUserProfilePayload>
+): Promise<UserProfile> {
+  return api.patch<UserProfile>(`/users/${encodeURIComponent(userId)}`, payload);
+}
+
 export const userService = {
   getLearningStats: fetchUserLearningStats,
   getUserStats: fetchUserLearningStats,
+  getProfile: fetchUserProfile,
+  updateProfile: updateUserProfile,
+  patchProfile: patchUserProfile,
 };
 
 // ============================================================
