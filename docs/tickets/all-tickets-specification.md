@@ -218,7 +218,7 @@ Cho phép tìm kiếm người dùng trong hệ thống theo username/họ tên 
 
 # [FE-10: Notifications] — Hệ thống Thông báo REST API & Quản lý Đã đọc
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-10-notifications-rest-api`
 - **Pull Request:** `[FE] FE-10 - Hệ thống Thông báo REST API & Quản lý Đã đọc`
@@ -234,9 +234,9 @@ Viết lại `services/notification.service.ts` và `app/notifications/page.tsx`
 - Xóa thông báo: `DELETE /api/v1/notifications/:id`.
 
 ## Acceptance Criteria
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /notifications, PATCH /:id/read, PATCH /read-all, DELETE /:id`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /notifications, PATCH /:id/read, PATCH /read-all, DELETE /:id`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
