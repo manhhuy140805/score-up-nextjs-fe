@@ -3,6 +3,7 @@
 // ============================================================
 
 import { useState, useEffect } from "react";
+import { getIpaForWord } from "@/services/ipa.service";
 
 // In-memory runtime cache for ultrafast 0ms re-lookups
 const ipaMemoryCache: Record<string, string> = {
@@ -131,34 +132,17 @@ export async function fetchWordIPA(word: string): Promise<string | null> {
   if (instant !== null) return instant;
 
   try {
-    const res = await fetch(`/api/ipa?word=${encodeURIComponent(clean)}`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.ipa) {
-        const normalized = normalizeIpaSymbols(data.ipa);
-        ipaMemoryCache[clean] = normalized;
-        if (typeof window !== "undefined") {
-          try {
-            localStorage.setItem(`${CACHE_PREFIX}${clean}`, normalized);
-          } catch {}
-        }
-        return normalized;
-      } else {
-        // Negative cache: mark as resolved with no IPA so we don't query again
-        ipaMemoryCache[clean] = "";
-        if (typeof window !== "undefined") {
-          try {
-            localStorage.setItem(`${CACHE_PREFIX}${clean}`, "");
-          } catch {}
-        }
-        return null;
-      }
+    const ipa = await getIpaForWord(clean);
+    if (ipa) {
+      ipaMemoryCache[clean] = ipa;
+      return ipa;
+    } else {
+      ipaMemoryCache[clean] = "";
+      return null;
     }
   } catch {
-    // network error fallback
+    return null;
   }
-
-  return null;
 }
 
 /**
