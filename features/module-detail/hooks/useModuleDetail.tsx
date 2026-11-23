@@ -32,6 +32,7 @@ import {
 } from "@/types";
 import { ConfirmModalProps } from "@/components/ConfirmModal";
 import { fetchWordIPA } from "@/lib/ipa";
+import { getIpaBatch, cleanWordForLookup } from "@/services/ipa.service";
 import { AI_SMART_EXAM_PROMPT, AI_BATCH_VOCAB_PROMPT } from "@/lib/prompts";
 import { parseRawExamText, parseBatchVocabText } from "../utils/parser";
 import { ParsedExamItem, VocabFormData, McFormData } from "../types";
@@ -62,6 +63,7 @@ export function useModuleDetail(moduleId: string) {
   // Parser text states
   const [batchText, setBatchText] = useState("");
   const [batchError, setBatchError] = useState("");
+  const [isBatchSubmitting, setIsBatchSubmitting] = useState(false);
   const [rawExamText, setRawExamText] = useState("");
   const [parsedPreview, setParsedPreview] = useState<ParsedExamItem[]>([]);
   const [parserError, setParserError] = useState("");
@@ -369,18 +371,43 @@ export function useModuleDetail(moduleId: string) {
   };
 
   const handleBatchVocabSubmit = async (text: string) => {
-    if (!text.trim()) return;
+    if (!text.trim() || isBatchSubmitting) return;
     const { items, error } = parseBatchVocabText(text);
     if (error || items.length === 0) {
       setBatchError(error || "Không nhận diện được từ vựng.");
       return;
     }
 
-    await addMultipleVocabulariesToModule(moduleId, items);
-    setBatchText("");
-    setBatchError("");
-    setIsBatchWordOpen(false);
-    await loadModuleData();
+    setIsBatchSubmitting(true);
+    try {
+      // Tự động tra cứu IPA hàng loạt cho các từ vựng chưa có
+      const wordsToFetch = items.filter((it) => !it.ipa).map((it) => it.word);
+      if (wordsToFetch.length > 0) {
+        try {
+          const ipaMap = await getIpaBatch(wordsToFetch);
+          items.forEach((it) => {
+            if (!it.ipa) {
+              const clean = cleanWordForLookup(it.word);
+              if (ipaMap[clean]) {
+                it.ipa = ipaMap[clean] || undefined;
+              }
+            }
+          });
+        } catch (err) {
+          console.warn("Auto-fetching batch IPA failed, continuing save:", err);
+        }
+      }
+
+      await addMultipleVocabulariesToModule(moduleId, items);
+      setBatchText("");
+      setBatchError("");
+      setIsBatchWordOpen(false);
+      await loadModuleData();
+    } catch {
+      setBatchError("Đã xảy ra lỗi khi lưu từ vựng vào học phần.");
+    } finally {
+      setIsBatchSubmitting(false);
+    }
   };
 
   // Study Modal Handlers
@@ -525,6 +552,7 @@ export function useModuleDetail(moduleId: string) {
     setBatchText,
     batchError,
     setBatchError,
+    isBatchSubmitting,
     rawExamText,
     parsedPreview,
     parserError,
