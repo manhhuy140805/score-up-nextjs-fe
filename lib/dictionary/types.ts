@@ -13,6 +13,27 @@ export type DictionaryPosCode =
   | "pron"
   | "interj";
 
+export interface DictionaryAudioSources {
+  us?: string;
+  uk?: string;
+}
+
+export interface BackendDictionarySense {
+  pos: string;
+  posCode: string;
+  definitionEn: string;
+  definitionVi: string;
+  examples: string[];
+  synonyms?: string[];
+}
+
+export interface BackendDictionaryEntry {
+  word: string;
+  ipa?: string;
+  audio: DictionaryAudioSources;
+  senses: BackendDictionarySense[];
+}
+
 export interface DictionarySense {
   /** Từ loại: "Danh từ", "Động từ", "Tính từ", "Trạng từ", "Cụm từ", "Giới từ", v.v. */
   pos: string;
@@ -22,6 +43,8 @@ export interface DictionarySense {
   meanings: string[];
   /** Ví dụ ngữ cảnh ngắn gọn (nếu có) */
   examples?: string[];
+  /** Từ đồng nghĩa (nếu có) */
+  synonyms?: string[];
 }
 
 export interface DictionaryEntry {
@@ -29,12 +52,14 @@ export interface DictionaryEntry {
   word: string;
   /** Phiên âm quốc tế IPA chuẩn Oxford / Cambridge */
   ipa?: string;
+  /** Nguồn audio phát âm chuẩn US/UK */
+  audio?: DictionaryAudioSources;
   /** Danh sách các nhóm nghĩa phân chia theo từng từ loại */
   senses: DictionarySense[];
   /** Nét nghĩa phù hợp nhất trong câu ngữ cảnh đang xét (nếu có) */
   contextMeaning?: string;
   /** Nguồn gốc dữ liệu tra cứu */
-  source?: "module" | "local_dict" | "cache" | "ai_fallback";
+  source?: "module" | "local_dict" | "cache" | "ai_fallback" | "backend";
 }
 
 export interface DictionaryLookupRequest {

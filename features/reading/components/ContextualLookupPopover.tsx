@@ -16,6 +16,7 @@ import {
 import { LookupTarget } from "../types";
 import { DictionaryEntry, DictionarySense } from "@/lib/dictionary/types";
 import { extractSubWords, cleanWord } from "../utils/textTokenizer";
+import { lookupDictionary, playDictionaryAudio } from "@/services/dictionary.service";
 
 export interface ContextualLookupPopoverProps {
   selectedTarget: LookupTarget | null;
@@ -239,19 +240,10 @@ export function ContextualLookupPopover({
         .catch(() => {});
     }
 
-    fetch("/api/dictionary/lookup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        word: targetWord,
-        sentence: sentenceText || undefined,
-      }),
-    })
-      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
-      .then((data) => {
+    lookupDictionary(targetWord)
+      .then((entry) => {
         if (!isMounted) return;
-        if (data?.success && data?.entry) {
-          const entry: DictionaryEntry = data.entry;
+        if (entry) {
           setDictionaryEntry(entry);
 
           const moduleMatchesSense =
@@ -473,16 +465,9 @@ export function ContextualLookupPopover({
     ? resolvedIpa.replace(/^\/+|\/+$/g, "").trim()
     : null;
 
-  // Text-to-speech
+  // Text-to-speech & Native Audio Playback
   const handleSpeak = (textToSpeak: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(textToSpeak.trim());
-      utterance.lang = "en-US";
-      utterance.rate = 0.9;
-      window.speechSynthesis.speak(utterance);
-    } catch {}
+    playDictionaryAudio(textToSpeak, dictionaryEntry?.audio);
   };
 
   // Drilldown subword navigation
