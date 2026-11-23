@@ -16,6 +16,7 @@ import {
 } from "@/lib/chat";
 import { UserProfile, FriendRequest, Conversation, ChatMessage, FriendUser } from "@/types";
 import { socialService, FriendSuggestionItem } from "@/services/social.service";
+import { useChatSocket } from "@/hooks/useChatSocket";
 import {
   MessageSquare,
   Search,
@@ -212,6 +213,26 @@ export default function CommunityPage() {
     }
   }, [messages, activeConversation?.id, mobileView]);
 
+  // Lắng nghe Realtime Tin nhắn qua WebSocket Gateway (FE-15)
+  const handleIncomingSocketMessage = useCallback((newMsg: ChatMessage) => {
+    setMessages((prev) => {
+      if (prev.some((m) => m.id === newMsg.id)) return prev;
+      return [...prev, newMsg];
+    });
+  }, []);
+
+  const {
+    isConnected: isChatConnected,
+    sendMessage: sendSocketMessage,
+    sendTyping,
+    isOtherTyping,
+    typingUser,
+  } = useChatSocket({
+    conversationId: activeConversation?.id,
+    onNewMessage: handleIncomingSocketMessage,
+    enabled: !!activeConversation?.id && !!user,
+  });
+
   // Lắng nghe Realtime Tin nhắn
   useEffect(() => {
     if (!activeConversation) {
@@ -268,7 +289,7 @@ export default function CommunityPage() {
     if (!searchTerm.trim()) return;
 
     setIsSearching(true);
-    const results = await searchUsers(searchTerm);
+    const results = await searchUsers(searchTerm, user?.uid);
     setSearchResults(results);
     setIsSearching(false);
   };
@@ -277,8 +298,9 @@ export default function CommunityPage() {
   const handleSendRequest = async (targetUser: UserProfile) => {
     const success = await sendFriendRequest(targetUser);
     if (success) {
-      setSentRequestMap((prev) => ({ ...prev, [targetUser.uid]: true }));
-      setSuggestions((prev) => prev.filter((s) => s.uid !== targetUser.uid && s.id !== targetUser.uid));
+      const uId = targetUser.uid;
+      setSentRequestMap((prev) => ({ ...prev, [uId]: true }));
+      setSuggestions((prev) => prev.filter((s) => s.uid !== uId && s.id !== uId));
     }
   };
 
@@ -288,15 +310,37 @@ export default function CommunityPage() {
     setFriendRequests((prev) => prev.filter((r) => r.id !== requestId));
   };
 
-  // Gửi tin nhắn
+  // Gửi tin nhắn qua Socket.io Gateway
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeConversation || !inputMessage.trim()) return;
+    if (!activeConversation || !inputMessage.trim() || !user) return;
 
-    const textToSend = inputMessage;
+    const textToSend = inputMessage.trim();
     setInputMessage("");
+    sendTyping(false);
     isAutoScrollEnabledRef.current = true;
-    await sendMessage(activeConversation.id, textToSend);
+
+    const partnerId = activeConversation.participants.find((id) => id !== user.uid);
+
+    const sent = sendSocketMessage({
+      content: textToSend,
+      recipientId: partnerId,
+    });
+
+    if (!sent) {
+      await sendMessage(activeConversation.id, textToSend, partnerId);
+    }
+
+    const optimisticMsg: ChatMessage = {
+      id: `local_${Date.now()}`,
+      conversationId: activeConversation.id,
+      senderId: user.uid,
+      senderName: user.displayName || "Bạn",
+      text: textToSend,
+      createdAt: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, optimisticMsg]);
+
     setTimeout(scrollToLatest, 40);
   };
 
@@ -900,8 +944,28 @@ export default function CommunityPage() {
                                   <span className="hover:underline">{partner.displayName}</span>
                                 </h4>
                               </Link>
-                              <span style={{ fontSize: "0.75rem", color: "#777", display: "block" }}>
-                                @{partner.username} &bull; Trực tuyến
+                              <span style={{ fontSize: "0.75rem", color: "#777", display: "flex", alignItems: "center", gap: "6px" }}>
+                                <span>@{partner.username}</span>
+                                <span>&bull;</span>
+                                <span
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "4px",
+                                    color: isChatConnected ? "#16A34A" : "#9CA3AF",
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  <span
+                                    style={{
+                                      width: "6px",
+                                      height: "6px",
+                                      borderRadius: "50%",
+                                      backgroundColor: isChatConnected ? "#22C55E" : "#9CA3AF",
+                                    }}
+                                  />
+                                  {isChatConnected ? "Realtime" : "Kết nối lại..."}
+                                </span>
                               </span>
                             </>
                           );
@@ -1059,6 +1123,23 @@ export default function CommunityPage() {
                     <div ref={messagesEndRef} style={{ float: "left", clear: "both", height: "1px" }} />
                   </div>
 
+                  {/* TYPING INDICATOR */}
+                  {isOtherTyping && (
+                    <div
+                      style={{
+                        padding: "4px 14px",
+                        fontSize: "0.75rem",
+                        color: "#6B7280",
+                        fontStyle: "italic",
+                        background: "#F9FAFB",
+                        borderTop: "1px dashed #E5E7EB",
+                        flexShrink: 0
+                      }}
+                    >
+                      {typingUser || "Đối phương"} đang nhập tin nhắn...
+                    </div>
+                  )}
+
                   {/* CHAT INPUT BAR */}
                   <form
                     onSubmit={handleSendMessage}
@@ -1076,7 +1157,11 @@ export default function CommunityPage() {
                       required
                       placeholder="Nhập tin nhắn..."
                       value={inputMessage}
-                      onChange={(e) => setInputMessage(e.target.value)}
+                      onChange={(e) => {
+                        setInputMessage(e.target.value);
+                        sendTyping(true);
+                      }}
+                      onBlur={() => sendTyping(false)}
                       className="positivus-input"
                       style={{ flex: 1, padding: "8px 12px", fontSize: "0.88rem" }}
                     />

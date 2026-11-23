@@ -4,36 +4,21 @@ import {
   ChatMessage,
   Conversation
 } from "@/types";
-import { db, auth } from "./firebase";
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  setDoc,
-  deleteDoc,
-  addDoc,
-  query,
-  where,
-  orderBy,
-  limit,
-  onSnapshot
-} from "firebase/firestore";
-
 import { searchUsers as searchUsersApi } from "@/services/user.service";
 import { socialService } from "@/services/social.service";
+import { api } from "@/lib/api-client";
+import { connectSocket, joinConversation, emitChatMessage } from "@/lib/socket";
 
 /**
  * 1. TÌM KIẾM NGƯỜI DÙNG BẰNG USERNAME HOẶC TÊN HIỂN THỊ (REST API)
  */
-export async function searchUsers(searchTerm: string): Promise<UserProfile[]> {
-  const currentUser = auth.currentUser;
+export async function searchUsers(searchTerm: string, currentUserId?: string): Promise<UserProfile[]> {
   if (!searchTerm.trim()) return [];
 
   try {
     const list = await searchUsersApi(searchTerm);
-    if (!currentUser) return list;
-    return list.filter((u) => u.uid !== currentUser.uid);
+    if (!currentUserId) return list;
+    return list.filter((u) => u.uid !== currentUserId);
   } catch (err) {
     console.error("Error searching users:", err);
     return [];
@@ -45,9 +30,10 @@ export async function searchUsers(searchTerm: string): Promise<UserProfile[]> {
  */
 export async function sendFriendRequest(targetUser: UserProfile): Promise<boolean> {
   try {
+    const recipientId = targetUser.uid;
     await socialService.sendFriendRequest({
-      recipientId: targetUser.uid,
-      targetUserId: targetUser.uid,
+      recipientId,
+      targetUserId: recipientId,
     });
     return true;
   } catch (err) {
@@ -103,85 +89,154 @@ export function subscribeFriendRequests(
 }
 
 /**
- * 5. LẮNG NGHE DANH SÁCH CUỘC TRÒ CHUYỆN / BẠN BÈ (REALTIME)
+ * 5. LẮNG NGHE DANH SÁCH CUỘC TRÒ CHUYỆN (REST API & Realtime Socket)
  */
 export function subscribeConversations(
   callback: (conversations: Conversation[]) => void
 ): () => void {
-  const currentUser = auth.currentUser;
-  if (!currentUser) return () => {};
+  let isMounted = true;
 
-  const q = query(
-    collection(db, "conversations"),
-    where("participants", "array-contains", currentUser.uid)
-  );
+  const loadConversations = async () => {
+    try {
+      const res = await api.get<Conversation[] | { conversations: Conversation[] }>(
+        "/social/conversations"
+      );
+      if (!isMounted) return;
+      let list: Conversation[] = [];
+      if (Array.isArray(res)) {
+        list = res;
+      } else if (res && typeof res === "object" && Array.isArray((res as { conversations: Conversation[] }).conversations)) {
+        list = (res as { conversations: Conversation[] }).conversations;
+      }
+      list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+      callback(list);
+    } catch {
+      // Graceful ignore when no backend conversations exist yet
+    }
+  };
 
-  return onSnapshot(q, (snapshot) => {
-    const list: Conversation[] = [];
-    snapshot.forEach((d) => list.push(d.data() as Conversation));
-    // Sắp xếp theo tin nhắn mới nhất
-    list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-    callback(list);
-  });
+  void loadConversations();
+
+  const socket = connectSocket();
+  const onConversationUpdated = () => {
+    void loadConversations();
+  };
+
+  socket.on("conversation_updated", onConversationUpdated);
+  socket.on("new_message", onConversationUpdated);
+
+  const timer = setInterval(() => {
+    void loadConversations();
+  }, 15000);
+
+  return () => {
+    isMounted = false;
+    clearInterval(timer);
+    socket.off("conversation_updated", onConversationUpdated);
+    socket.off("new_message", onConversationUpdated);
+  };
 }
 
 /**
- * 6. LẮNG NGHE TIN NHẮN TRONG CUỘC TRÒ CHUYỆN (REALTIME HỖ TRỢ LAZY LOADING)
- * Lấy n tin nhắn mới nhất (mặc định 25 tin)
+ * 6. LẮNG NGHE TIN NHẮN TRONG CUỘC TRÒ CHUYỆN (REALTIME WEBSOCKET GATEWAY)
  */
 export function subscribeMessages(
   conversationId: string,
   messageLimit: number = 25,
   callback: (messages: ChatMessage[]) => void
 ): () => void {
-  const messagesCol = collection(db, "conversations", conversationId, "messages");
-  // Lấy các tin nhắn mới nhất bằng cách sắp xếp giảm dần theo thời gian và limit
-  const q = query(messagesCol, orderBy("createdAt", "desc"), limit(messageLimit));
+  let isMounted = true;
+  let currentMessages: ChatMessage[] = [];
 
-  return onSnapshot(q, (snapshot) => {
-    const msgs: ChatMessage[] = [];
-    snapshot.forEach((d) => msgs.push({ id: d.id, ...(d.data() as any) }));
-    // Đảo ngược lại theo thứ tự thời gian tăng dần để hiển thị từ trên xuống dưới
-    msgs.reverse();
-    callback(msgs);
-  });
+  const loadInitialMessages = async () => {
+    try {
+      const res = await api.get<ChatMessage[] | { messages: ChatMessage[] }>(
+        `/social/conversations/${encodeURIComponent(conversationId)}/messages`,
+        { params: { limit: messageLimit } }
+      );
+      if (!isMounted) return;
+      let msgs: ChatMessage[] = [];
+      if (Array.isArray(res)) {
+        msgs = res;
+      } else if (res && typeof res === "object" && Array.isArray((res as { messages: ChatMessage[] }).messages)) {
+        msgs = (res as { messages: ChatMessage[] }).messages;
+      }
+      currentMessages = msgs;
+      callback([...currentMessages]);
+    } catch {
+      // Graceful ignore
+    }
+  };
+
+  void loadInitialMessages();
+
+  const socket = connectSocket();
+  joinConversation(conversationId);
+
+  const onNewMessage = (raw: unknown) => {
+    if (!raw || typeof raw !== "object") return;
+    const data = raw as Record<string, unknown>;
+    const rawConvId = String(data.conversationId || data.convId || "");
+    if (rawConvId && rawConvId !== conversationId) return;
+
+    const normalized: ChatMessage = {
+      id: String(data.id || data._id || `msg_${Date.now()}`),
+      conversationId,
+      senderId: String(data.senderId || data.userId || ""),
+      senderName: String(
+        data.senderName ||
+        (data.sender as { displayName?: string })?.displayName ||
+        "Bạn bè"
+      ),
+      text: String(data.content || data.text || data.message || ""),
+      createdAt: String(data.createdAt || new Date().toISOString()),
+    };
+
+    if (!currentMessages.some((m) => m.id === normalized.id)) {
+      currentMessages = [...currentMessages, normalized];
+      if (isMounted) callback([...currentMessages]);
+    }
+  };
+
+  socket.on("new_message", onNewMessage);
+  socket.on("new-message", onNewMessage);
+
+  return () => {
+    isMounted = false;
+    socket.off("new_message", onNewMessage);
+    socket.off("new-message", onNewMessage);
+  };
 }
 
 /**
- * 7. GỬI TIN NHẮN
+ * 7. GỬI TIN NHẮN (WEBSOCKET GATEWAY & REST API)
  */
-export async function sendMessage(conversationId: string, text: string): Promise<boolean> {
-  const currentUser = auth.currentUser;
-  if (!currentUser || !text.trim()) return false;
+export async function sendMessage(
+  conversationId: string,
+  text: string,
+  recipientId?: string
+): Promise<boolean> {
+  if (!conversationId || !text.trim()) return false;
 
+  const content = text.trim();
+
+  // Emit qua WebSocket Gateway Socket.io
+  const emitted = emitChatMessage({
+    conversationId,
+    content,
+    recipientId,
+  });
+
+  // Đồng thời gọi REST API lưu tin nhắn (nếu backend hỗ trợ)
   try {
-    const messagesCol = collection(db, "conversations", conversationId, "messages");
-    const msgData = {
-      conversationId,
-      senderId: currentUser.uid,
-      senderName: currentUser.displayName || "Bạn",
-      text: text.trim(),
-      createdAt: new Date().toISOString()
-    };
-
-    await addDoc(messagesCol, msgData);
-
-    // Cập nhật lastMessage của Conversation
-    const convDocRef = doc(db, "conversations", conversationId);
-    await setDoc(
-      convDocRef,
-      {
-        lastMessage: text.trim(),
-        lastMessageTime: new Date().toISOString(),
-        lastSenderId: currentUser.uid,
-        updatedAt: new Date().toISOString()
-      },
-      { merge: true }
-    );
-
-    return true;
-  } catch (err) {
-    console.error("Error sending message:", err);
-    return false;
+    await api.post(`/social/conversations/${encodeURIComponent(conversationId)}/messages`, {
+      content,
+      text: content,
+      recipientId,
+    });
+  } catch {
+    // Socket emit là kênh chính realtime
   }
+
+  return emitted;
 }
