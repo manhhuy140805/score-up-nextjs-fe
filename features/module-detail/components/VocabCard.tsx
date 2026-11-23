@@ -3,7 +3,9 @@
 import React, { useState } from "react";
 import IpaBadge from "@/components/IpaBadge";
 import { VocabularyItem } from "@/types";
-import { speakWord } from "@/lib/ipa";
+import { playDictionaryAudio } from "@/services/dictionary.service";
+import { ContextualLookupPopover } from "@/features/reading/components/ContextualLookupPopover";
+import { LookupTarget } from "@/features/reading/types";
 import { Edit, Trash2, Volume2, Copy, Check } from "lucide-react";
 
 interface VocabCardProps {
@@ -27,14 +29,41 @@ export function VocabCard({
 }: VocabCardProps) {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
+  const [showLookup, setShowLookup] = useState(false);
+  const [lookupTarget, setLookupTarget] = useState<LookupTarget | null>(null);
 
-  const handlePlayAudio = (e: React.MouseEvent) => {
+  const handlePlayAudio = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (v.word) {
       setIsSpeaking(true);
-      speakWord(v.word);
-      setTimeout(() => setIsSpeaking(false), 1200);
+      await playDictionaryAudio(v.word);
+      setTimeout(() => setIsSpeaking(false), 800);
     }
+  };
+
+  const handleWordClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setLookupTarget({
+      word: v.word,
+      cleanWord: v.word.trim().toLowerCase(),
+      pos: v.pos,
+      meaning: v.meaning,
+      ipa: v.ipa,
+      isModuleVocab: true,
+      vocabData: v,
+      sentenceIndex: 0,
+      sentenceText: v.example || "",
+      boundingBox: {
+        top: rect.top,
+        left: rect.left,
+        bottom: rect.bottom,
+        right: rect.right,
+        width: rect.width,
+        height: rect.height,
+      },
+    });
+    setShowLookup(true);
   };
 
   const handleCopyWord = (e: React.MouseEvent) => {
@@ -112,10 +141,15 @@ export function VocabCard({
               <Volume2 size={15} />
             </button>
 
-            {/* TỪ TIẾNG ANH */}
-            <span className="text-base sm:text-lg font-black text-[var(--color-primary)] tracking-tight break-words">
+            {/* TỪ TIẾNG ANH (Click để tra từ điển chi tiết) */}
+            <button
+              type="button"
+              onClick={handleWordClick}
+              className="text-base sm:text-lg font-black text-[var(--color-primary)] tracking-tight break-words text-left cursor-pointer hover:underline hover:text-blue-600 transition-colors"
+              title="Nhấn để tra từ điển chi tiết"
+            >
               {v.word}
-            </span>
+            </button>
 
             {/* SAO CHÉP TỪ */}
             <button
@@ -195,6 +229,17 @@ export function VocabCard({
           )}
         </div>
       </div>
+      {/* POPUP TRA TỪ ĐIỂN THÔNG MINH */}
+      {showLookup && lookupTarget && (
+        <ContextualLookupPopover
+          selectedTarget={lookupTarget}
+          currentSentence={v.example}
+          onClose={() => {
+            setShowLookup(false);
+            setLookupTarget(null);
+          }}
+        />
+      )}
     </div>
   );
 }

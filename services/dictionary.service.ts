@@ -224,7 +224,23 @@ export async function playDictionaryAudio(
   const textToSpeak = word.trim();
   if (!textToSpeak) return;
 
-  const audioUrl = audioSources?.us || audioSources?.uk;
+  let audioUrl = audioSources?.us || audioSources?.uk;
+
+  // If no explicit audio sources were passed, check cache or retrieve via lookupDictionary
+  if (!audioUrl) {
+    const clean = cleanLookupWord(textToSpeak);
+    if (clean && !clean.includes(" ")) {
+      const cachedAudio = inMemoryCache.get(clean)?.entry?.audio;
+      if (cachedAudio?.us || cachedAudio?.uk) {
+        audioUrl = cachedAudio.us || cachedAudio.uk;
+      } else {
+        const entry = await lookupDictionary(clean);
+        if (entry?.audio?.us || entry?.audio?.uk) {
+          audioUrl = entry.audio.us || entry.audio.uk;
+        }
+      }
+    }
+  }
 
   // 1. Prefer native backend audio file URL
   if (audioUrl) {
