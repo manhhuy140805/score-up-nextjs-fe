@@ -6,7 +6,7 @@ import {
 } from "@/types";
 import { searchUsers as searchUsersApi } from "@/services/user.service";
 import { socialService } from "@/services/social.service";
-import { api } from "@/lib/api-client";
+import { chatService } from "@/services/chat.service";
 import { connectSocket, joinConversation, emitChatMessage } from "@/lib/socket";
 
 /**
@@ -89,7 +89,7 @@ export function subscribeFriendRequests(
 }
 
 /**
- * 5. LẮNG NGHE DANH SÁCH CUỘC TRÒ CHUYỆN (REST API & Realtime Socket)
+ * 5. LẮNG NGHE DANH SÁCH CUỘC TRÒ CHUYỆN (REST API qua chatService & Realtime Socket)
  */
 export function subscribeConversations(
   callback: (conversations: Conversation[]) => void
@@ -98,16 +98,8 @@ export function subscribeConversations(
 
   const loadConversations = async () => {
     try {
-      const res = await api.get<Conversation[] | { conversations: Conversation[] }>(
-        "/social/conversations"
-      );
+      const list = await chatService.getConversations();
       if (!isMounted) return;
-      let list: Conversation[] = [];
-      if (Array.isArray(res)) {
-        list = res;
-      } else if (res && typeof res === "object" && Array.isArray((res as { conversations: Conversation[] }).conversations)) {
-        list = (res as { conversations: Conversation[] }).conversations;
-      }
       list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
       callback(list);
     } catch {
@@ -138,7 +130,7 @@ export function subscribeConversations(
 }
 
 /**
- * 6. LẮNG NGHE TIN NHẮN TRONG CUỘC TRÒ CHUYỆN (REALTIME WEBSOCKET GATEWAY)
+ * 6. LẮNG NGHE TIN NHẮN TRONG CUỘC TRÒ CHUYỆN (REALTIME WEBSOCKET GATEWAY & REST API qua chatService)
  */
 export function subscribeMessages(
   conversationId: string,
@@ -150,17 +142,8 @@ export function subscribeMessages(
 
   const loadInitialMessages = async () => {
     try {
-      const res = await api.get<ChatMessage[] | { messages: ChatMessage[] }>(
-        `/social/conversations/${encodeURIComponent(conversationId)}/messages`,
-        { params: { limit: messageLimit } }
-      );
+      const msgs = await chatService.getMessages(conversationId, { limit: messageLimit });
       if (!isMounted) return;
-      let msgs: ChatMessage[] = [];
-      if (Array.isArray(res)) {
-        msgs = res;
-      } else if (res && typeof res === "object" && Array.isArray((res as { messages: ChatMessage[] }).messages)) {
-        msgs = (res as { messages: ChatMessage[] }).messages;
-      }
       currentMessages = msgs;
       callback([...currentMessages]);
     } catch {
@@ -179,18 +162,7 @@ export function subscribeMessages(
     const rawConvId = String(data.conversationId || data.convId || "");
     if (rawConvId && rawConvId !== conversationId) return;
 
-    const normalized: ChatMessage = {
-      id: String(data.id || data._id || `msg_${Date.now()}`),
-      conversationId,
-      senderId: String(data.senderId || data.userId || ""),
-      senderName: String(
-        data.senderName ||
-        (data.sender as { displayName?: string })?.displayName ||
-        "Bạn bè"
-      ),
-      text: String(data.content || data.text || data.message || ""),
-      createdAt: String(data.createdAt || new Date().toISOString()),
-    };
+    const normalized = chatService.normalizeChatMessage(data);
 
     if (!currentMessages.some((m) => m.id === normalized.id)) {
       currentMessages = [...currentMessages, normalized];
@@ -209,7 +181,7 @@ export function subscribeMessages(
 }
 
 /**
- * 7. GỬI TIN NHẮN (WEBSOCKET GATEWAY & REST API)
+ * 7. GỬI TIN NHẮN (WEBSOCKET GATEWAY & REST API qua chatService)
  */
 export async function sendMessage(
   conversationId: string,
@@ -220,18 +192,17 @@ export async function sendMessage(
 
   const content = text.trim();
 
-  // Emit qua WebSocket Gateway Socket.io
+  // 1. Emit qua WebSocket Gateway Socket.io
   const emitted = emitChatMessage({
     conversationId,
     content,
     recipientId,
   });
 
-  // Đồng thời gọi REST API lưu tin nhắn (nếu backend hỗ trợ)
+  // 2. Đồng thời gọi REST API lưu tin nhắn qua chatService
   try {
-    await api.post(`/social/conversations/${encodeURIComponent(conversationId)}/messages`, {
+    await chatService.sendMessage(conversationId, {
       content,
-      text: content,
       recipientId,
     });
   } catch {

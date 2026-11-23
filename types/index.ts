@@ -329,7 +329,9 @@ export interface ChatMessage {
   senderId: string;
   senderName: string;
   text: string;
+  content?: string;
   createdAt: string;
+  [key: string]: unknown;
 }
 
 export interface Conversation {
@@ -345,5 +347,6 @@ export interface Conversation {
   lastMessageTime?: string;
   lastSenderId?: string;
   updatedAt: string;
+  [key: string]: unknown;
 }
 

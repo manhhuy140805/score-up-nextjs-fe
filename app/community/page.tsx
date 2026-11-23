@@ -16,6 +16,7 @@ import {
 } from "@/lib/chat";
 import { UserProfile, FriendRequest, Conversation, ChatMessage, FriendUser } from "@/types";
 import { socialService, FriendSuggestionItem } from "@/services/social.service";
+import { chatService } from "@/services/chat.service";
 import { useChatSocket } from "@/hooks/useChatSocket";
 import {
   MessageSquare,
@@ -113,32 +114,42 @@ export default function CommunityPage() {
     }
   };
 
-  // Mở hội thoại với một bạn bè từ danh sách
-  const handleStartChatWithFriend = (friend: FriendUser) => {
+  // Mở hội thoại với một bạn bè từ danh sách qua chatService (FE-14)
+  const handleStartChatWithFriend = async (friend: FriendUser) => {
     if (!user) return;
     const partnerId = friend.id || friend.uid || friend.friendId || "";
     const existing = conversations.find((c) => c.participants.includes(partnerId));
     if (existing) {
       setActiveConversation(existing);
     } else {
-      const convId = [user.uid, partnerId].sort().join("_");
-      const syntheticConv: Conversation = {
-        id: convId,
-        participants: [user.uid, partnerId],
-        participantProfiles: {
-          [user.uid]: {
-            displayName: user.displayName || "Bạn",
-            username: user.email ? user.email.replace("@toeic.local", "") : "user",
+      try {
+        const created = await chatService.createConversation(partnerId);
+        if (created && created.id) {
+          setActiveConversation(created);
+          setConversations((prev) => [created, ...prev.filter((c) => c.id !== created.id)]);
+        } else {
+          throw new Error("No conversation id returned");
+        }
+      } catch {
+        const convId = [user.uid, partnerId].sort().join("_");
+        const syntheticConv: Conversation = {
+          id: convId,
+          participants: [user.uid, partnerId],
+          participantProfiles: {
+            [user.uid]: {
+              displayName: user.displayName || "Bạn",
+              username: user.email ? user.email.replace("@toeic.local", "") : "user",
+            },
+            [partnerId]: {
+              displayName: friend.displayName,
+              username: friend.username,
+            },
           },
-          [partnerId]: {
-            displayName: friend.displayName,
-            username: friend.username,
-          },
-        },
-        lastMessage: "",
-        updatedAt: new Date().toISOString(),
-      };
-      setActiveConversation(syntheticConv);
+          lastMessage: "",
+          updatedAt: new Date().toISOString(),
+        };
+        setActiveConversation(syntheticConv);
+      }
     }
     setMobileView("chat");
     isAutoScrollEnabledRef.current = true;
