@@ -361,7 +361,7 @@ Tích hợp gửi/nhận tin nhắn realtime tức thời trong `app/community/p
 
 # [FE-16: Admin] — Admin Route Guard & Dashboard Thống kê Hệ thống
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-16-admin-guard-dashboard-stats`
 - **Pull Request:** `[FE] FE-16 - Admin Route Guard & Dashboard Thống kê Hệ thống`
@@ -376,9 +376,9 @@ Bảo vệ phân quyền `app/admin/` chỉ cho role admin và hiển thị tổ
 - Thống kê tổng quan: `GET /api/v1/admin/dashboard` (users, tests, results, charts).
 
 ## Acceptance Criteria
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/admin/dashboard`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/admin/dashboard`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
