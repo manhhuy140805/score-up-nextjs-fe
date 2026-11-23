@@ -87,7 +87,7 @@ describe("translationService - FE-23 Bilingual Translation", () => {
       const longText = "a".repeat(2500);
       let capturedText = "";
 
-      api.post = async (url: string, data?: any) => {
+      api.post = (async (url: string, data?: any) => {
         capturedText = data?.text;
         return {
           originalText: data?.text,
@@ -95,7 +95,7 @@ describe("translationService - FE-23 Bilingual Translation", () => {
           from: "en",
           to: "vi",
         } as TranslateResponse;
-      };
+      }) as any;
 
       const res = await translateText(longText, "en", "vi");
       assert.equal(capturedText.length, 2000, "Should truncate to exactly 2000 chars");
@@ -106,7 +106,7 @@ describe("translationService - FE-23 Bilingual Translation", () => {
       let capturedUrl = "";
       let capturedBody: any = null;
 
-      api.post = async (url: string, body?: any) => {
+      api.post = (async (url: string, body?: any) => {
         capturedUrl = url;
         capturedBody = body;
         return {
@@ -115,7 +115,7 @@ describe("translationService - FE-23 Bilingual Translation", () => {
           from: "en",
           to: "vi",
         } as TranslateResponse;
-      };
+      }) as any;
 
       const result = await translateText("Hello world", "en", "vi");
       assert.equal(capturedUrl, "/tools/translate");
@@ -129,7 +129,7 @@ describe("translationService - FE-23 Bilingual Translation", () => {
 
     test("should return Tier 1 In-Memory cached result on second call (0 network calls)", async () => {
       let callCount = 0;
-      api.post = async (_url: string, body?: any) => {
+      api.post = (async (_url: string, body?: any) => {
         callCount++;
         return {
           originalText: body.text,
@@ -137,7 +137,7 @@ describe("translationService - FE-23 Bilingual Translation", () => {
           from: "en",
           to: "vi",
         } as TranslateResponse;
-      };
+      }) as any;
 
       const first = await translateText("This agreement is binding.", "en", "vi");
       assert.equal(callCount, 1);
@@ -151,7 +151,7 @@ describe("translationService - FE-23 Bilingual Translation", () => {
 
     test("should separate cache keys by language direction (en->vi vs vi->en)", async () => {
       let callCount = 0;
-      api.post = async (_url: string, body?: any) => {
+      api.post = (async (_url: string, body?: any) => {
         callCount++;
         if (body.from === "en" && body.to === "vi") {
           return {
@@ -168,7 +168,7 @@ describe("translationService - FE-23 Bilingual Translation", () => {
             to: "en",
           } as TranslateResponse;
         }
-      };
+      }) as any;
 
       const enToVi = await translateText("hello", "en", "vi");
       const viToEn = await translateText("hello", "vi", "en");
@@ -180,7 +180,7 @@ describe("translationService - FE-23 Bilingual Translation", () => {
 
     test("should retrieve from Tier 2 LocalStorage cache if memory cache is purged", async () => {
       let callCount = 0;
-      api.post = async (_url: string, body?: any) => {
+      api.post = (async (_url: string, body?: any) => {
         callCount++;
         return {
           originalText: body.text,
@@ -188,7 +188,7 @@ describe("translationService - FE-23 Bilingual Translation", () => {
           from: "en",
           to: "vi",
         } as TranslateResponse;
-      };
+      }) as any;
 
       await translateText("persistent text", "en", "vi");
       assert.equal(callCount, 1);
@@ -204,7 +204,7 @@ describe("translationService - FE-23 Bilingual Translation", () => {
 
     test("should evict expired LocalStorage cache and call API again when TTL expires", async () => {
       let callCount = 0;
-      api.post = async (_url: string, body?: any) => {
+      api.post = (async (_url: string, body?: any) => {
         callCount++;
         return {
           originalText: body.text,
@@ -212,7 +212,7 @@ describe("translationService - FE-23 Bilingual Translation", () => {
           from: "en",
           to: "vi",
         } as TranslateResponse;
-      };
+      }) as any;
 
       // Manually seed expired record in LocalStorage
       const key = "scoreup_trans_v1_en_vi_expired phrase";
@@ -230,9 +230,9 @@ describe("translationService - FE-23 Bilingual Translation", () => {
     });
 
     test("should handle backend error gracefully without crashing", async () => {
-      api.post = async () => {
-        throw new AppException("API Gateway Error", 500);
-      };
+      api.post = (async () => {
+        throw new AppException("API Gateway Error", { status: 500 });
+      }) as any;
 
       const result = await translateText("Error test phrase", "en", "vi");
       // Graceful fallback returns original text or empty string without throw
