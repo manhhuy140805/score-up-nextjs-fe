@@ -15,7 +15,7 @@ import {
   sendMessage
 } from "@/lib/chat";
 import { UserProfile, FriendRequest, Conversation, ChatMessage, FriendUser } from "@/types";
-import { socialService } from "@/services/social.service";
+import { socialService, FriendSuggestionItem } from "@/services/social.service";
 import {
   MessageSquare,
   Search,
@@ -48,6 +48,7 @@ export default function CommunityPage() {
   // 3. Tìm kiếm bạn bè
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
+  const [suggestions, setSuggestions] = useState<FriendSuggestionItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [sentRequestMap, setSentRequestMap] = useState<{ [uid: string]: boolean }>({});
 
@@ -149,6 +150,8 @@ export default function CommunityPage() {
     const unsubRequests = subscribeFriendRequests((reqs) => {
       setFriendRequests(reqs);
     });
+
+    void socialService.getFriendSuggestions(5).then(setSuggestions).catch(() => {});
 
     const unsubConvs = subscribeConversations((convs) => {
       setConversations(convs);
@@ -275,12 +278,14 @@ export default function CommunityPage() {
     const success = await sendFriendRequest(targetUser);
     if (success) {
       setSentRequestMap((prev) => ({ ...prev, [targetUser.uid]: true }));
+      setSuggestions((prev) => prev.filter((s) => s.uid !== targetUser.uid && s.id !== targetUser.uid));
     }
   };
 
   // Phản hồi lời mời kết bạn
   const handleRespond = async (requestId: string, accept: boolean) => {
     await respondFriendRequest(requestId, accept);
+    setFriendRequests((prev) => prev.filter((r) => r.id !== requestId));
   };
 
   // Gửi tin nhắn
@@ -534,6 +539,69 @@ export default function CommunityPage() {
                         </div>
                       </div>
                     ))}
+                  </div>
+                </div>
+              )}
+
+              {/* GỢI Ý KẾT BẠN */}
+              {suggestions.length > 0 && (
+                <div
+                  style={{
+                    background: "#F0FDF4",
+                    border: "1.5px solid var(--color-dark)",
+                    borderRadius: "10px",
+                    padding: "10px",
+                    boxShadow: "1.5px 1.5px 0 var(--color-dark)"
+                  }}
+                >
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontSize: "0.8rem", fontWeight: 800, color: "#166534", marginBottom: "6px" }}>
+                    <UserPlus size={14} />
+                    <span>Gợi ý kết bạn ({suggestions.length}):</span>
+                  </span>
+
+                  <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                    {suggestions.map((sug) => {
+                      const sugId = (sug.uid || sug.id) as string;
+                      const isSent = !!sentRequestMap[sugId];
+                      return (
+                        <div
+                          key={sugId}
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            background: "#FFF",
+                            padding: "6px 8px",
+                            borderRadius: "6px",
+                            border: "1px solid #BBF7D0"
+                          }}
+                        >
+                          <div>
+                            <strong style={{ fontSize: "0.82rem", display: "block" }}>
+                              {sug.displayName || sug.fullName || "Học viên"}
+                            </strong>
+                            {sug.reason && (
+                              <span style={{ fontSize: "0.68rem", color: "#16A34A" }}>{sug.reason}</span>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={isSent}
+                            onClick={() =>
+                              handleSendRequest({
+                                uid: sugId,
+                                displayName: sug.displayName || sug.fullName || "Học viên",
+                              } as UserProfile)
+                            }
+                            className="btn btn-lime"
+                            style={{ padding: "3px 8px", fontSize: "0.72rem", borderRadius: "4px" }}
+                          >
+                            {isSent ? "Đã gửi" : "Kết bạn"}
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}

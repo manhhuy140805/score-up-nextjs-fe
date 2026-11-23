@@ -21,6 +21,7 @@ import {
 } from "firebase/firestore";
 
 import { searchUsers as searchUsersApi } from "@/services/user.service";
+import { socialService } from "@/services/social.service";
 
 /**
  * 1. TÌM KIẾM NGƯỜI DÙNG BẰNG USERNAME HOẶC TÊN HIỂN THỊ (REST API)
@@ -40,28 +41,14 @@ export async function searchUsers(searchTerm: string): Promise<UserProfile[]> {
 }
 
 /**
- * 2. GỬI LỜI MỜI KẾT BẠN
+ * 2. GỬI LỜI MỜI KẾT BẠN (REST API qua socialService)
  */
 export async function sendFriendRequest(targetUser: UserProfile): Promise<boolean> {
-  const currentUser = auth.currentUser;
-  if (!currentUser) return false;
-
   try {
-    const requestId = `${currentUser.uid}_${targetUser.uid}`;
-    const requestDocRef = doc(db, "friend_requests", requestId);
-
-    const reqData: FriendRequest = {
-      id: requestId,
-      senderId: currentUser.uid,
-      senderName: currentUser.displayName || "Bạn học",
-      senderUsername: currentUser.email ? currentUser.email.replace("@toeic.local", "") : "user",
-      receiverId: targetUser.uid,
-      receiverName: targetUser.displayName,
-      status: "pending",
-      createdAt: new Date().toISOString()
-    };
-
-    await setDoc(requestDocRef, reqData, { merge: true });
+    await socialService.sendFriendRequest({
+      recipientId: targetUser.uid,
+      targetUserId: targetUser.uid,
+    });
     return true;
   } catch (err) {
     console.error("Error sending friend request:", err);
@@ -70,49 +57,14 @@ export async function sendFriendRequest(targetUser: UserProfile): Promise<boolea
 }
 
 /**
- * 3. CHẤP NHẬN / TỪ CHỐI LỜI MỜI KẾT BẠN
+ * 3. CHẤP NHẬN / TỪ CHỐI LỜI MỜI KẾT BẠN (REST API qua socialService)
  */
 export async function respondFriendRequest(requestId: string, accept: boolean): Promise<boolean> {
   try {
-    const requestDocRef = doc(db, "friend_requests", requestId);
-    const snap = await getDoc(requestDocRef);
-
-    if (!snap.exists()) return false;
-    const req = snap.data() as FriendRequest;
-
-    if (accept) {
-      // Cập nhật trạng thái lời mời
-      await setDoc(requestDocRef, { status: "accepted" }, { merge: true });
-
-      // Tạo Conversation giữa 2 người
-      const convId = [req.senderId, req.receiverId].sort().join("_");
-      const convDocRef = doc(db, "conversations", convId);
-
-      await setDoc(
-        convDocRef,
-        {
-          id: convId,
-          participants: [req.senderId, req.receiverId],
-          participantProfiles: {
-            [req.senderId]: {
-              displayName: req.senderName,
-              username: req.senderUsername
-            },
-            [req.receiverId]: {
-              displayName: req.receiverName,
-              username: req.receiverName
-            }
-          },
-          lastMessage: "Đã trở thành bạn bè! Hãy bắt đầu trò chuyện.",
-          lastMessageTime: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        },
-        { merge: true }
-      );
-    } else {
-      await deleteDoc(requestDocRef);
-    }
-
+    await socialService.respondFriendRequest(requestId, {
+      action: accept ? "ACCEPT" : "REJECT",
+      accept,
+    });
     return true;
   } catch (err) {
     console.error("Error responding to friend request:", err);
@@ -121,25 +73,33 @@ export async function respondFriendRequest(requestId: string, accept: boolean): 
 }
 
 /**
- * 4. LẮNG NGHE LỜI MỜI KẾT BẠN ĐẾN (REALTIME)
+ * 4. LẮNG NGHE LỜI MỜI KẾT BẠN ĐẾN (Poll REST API qua socialService)
  */
 export function subscribeFriendRequests(
   callback: (requests: FriendRequest[]) => void
 ): () => void {
-  const currentUser = auth.currentUser;
-  if (!currentUser) return () => {};
+  let isMounted = true;
+  const loadRequests = async () => {
+    try {
+      const list = await socialService.getFriendRequests({
+        type: "incoming",
+        status: "pending",
+      });
+      if (isMounted) callback(list);
+    } catch {
+      // Graceful error ignore
+    }
+  };
 
-  const q = query(
-    collection(db, "friend_requests"),
-    where("receiverId", "==", currentUser.uid),
-    where("status", "==", "pending")
-  );
+  void loadRequests();
+  const timer = setInterval(() => {
+    void loadRequests();
+  }, 10000);
 
-  return onSnapshot(q, (snapshot) => {
-    const list: FriendRequest[] = [];
-    snapshot.forEach((d) => list.push(d.data() as FriendRequest));
-    callback(list);
-  });
+  return () => {
+    isMounted = false;
+    clearInterval(timer);
+  };
 }
 
 /**

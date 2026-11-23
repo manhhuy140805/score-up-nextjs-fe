@@ -311,6 +311,18 @@ export interface FriendRequest {
   createdAt: string;
 }
 
+export interface FriendSuggestionItem {
+  id?: string;
+  uid?: string;
+  displayName?: string;
+  fullName?: string;
+  avatarUrl?: string;
+  photoURL?: string;
+  mutualFriendsCount?: number;
+  reason?: string;
+  [key: string]: unknown;
+}
+
 export interface ChatMessage {
   id: string;
   conversationId: string;
