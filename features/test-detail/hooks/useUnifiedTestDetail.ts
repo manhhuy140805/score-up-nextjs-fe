@@ -51,6 +51,7 @@ import { fetchAllCategoriesFromFirestore } from "@/services/category.service";
 import { isVocabularyTest } from "@/features/test-library";
 import { fetchWordIPA } from "@/lib/ipa";
 import { getIpaBatch, cleanWordForLookup } from "@/services/ipa.service";
+import { translateText } from "@/services/translation.service";
 import { ConfirmModalProps } from "@/components/ConfirmModal";
 import { AI_SMART_EXAM_PROMPT, AI_BATCH_VOCAB_PROMPT } from "@/lib/prompts";
 import { extractReadingArticlesMap } from "@/features/reading/types";
@@ -521,12 +522,9 @@ export function useUnifiedTestDetail(rawParamId: string) {
     let finalExampleVi = formData.exampleVi?.trim() || "";
     if (!finalExampleVi && formData.example?.trim()) {
       try {
-        const res = await fetch(`/api/translate?text=${encodeURIComponent(formData.example.trim())}`);
-        if (res.ok) {
-          const transData = await res.json();
-          if (transData?.translation) {
-            finalExampleVi = transData.translation.trim();
-          }
+        const trans = await translateText(formData.example.trim(), "en", "vi");
+        if (trans) {
+          finalExampleVi = trans.trim();
         }
       } catch (err) {
         console.warn("Auto-translating example failed:", err);
