@@ -50,6 +50,7 @@ import {
 import { fetchAllCategoriesFromFirestore } from "@/services/category.service";
 import { isVocabularyTest } from "@/features/test-library";
 import { fetchWordIPA } from "@/lib/ipa";
+import { getIpaBatch, cleanWordForLookup } from "@/services/ipa.service";
 import { ConfirmModalProps } from "@/components/ConfirmModal";
 import { AI_SMART_EXAM_PROMPT, AI_BATCH_VOCAB_PROMPT } from "@/lib/prompts";
 import { extractReadingArticlesMap } from "@/features/reading/types";
@@ -109,6 +110,7 @@ export function useUnifiedTestDetail(rawParamId: string) {
   // Parser state
   const [rawParserText, setRawParserText] = useState("");
   const [parserError, setParserError] = useState("");
+  const [isSmartParsing, setIsSmartParsing] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [isUpdatingPublic, setIsUpdatingPublic] = useState(false);
 
@@ -759,85 +761,110 @@ export function useUnifiedTestDetail(rawParamId: string) {
 
   const handleSmartParse = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rawParserText.trim() || !data || !data.canManage) return;
+    if (!rawParserText.trim() || !data || !data.canManage || isSmartParsing) return;
 
-    if (data.isVocab) {
-      const { items, error } = parseBatchVocabText(rawParserText);
-      if (error || items.length === 0) {
-        setParserError(error || "Không nhận diện được từ vựng từ văn bản dán.");
-        return;
-      }
+    setIsSmartParsing(true);
+    try {
+      if (data.isVocab) {
+        const { items, error } = parseBatchVocabText(rawParserText);
+        if (error || items.length === 0) {
+          setParserError(error || "Không nhận diện được từ vựng từ văn bản dán.");
+          return;
+        }
 
-      if (data.source === "module") {
-        await addMultipleVocabulariesToModule(data.id, items);
-      } else if (data.source === "test" && data.rawTestData) {
-        const currentQs = [...(data.rawTestData.questions || [])];
-        const currentMaxId = currentQs.reduce((max, q) => Math.max(max, q.id), 0);
-        const posNameMap: Record<string, string> = {
-          n: "Noun (Danh từ)",
-          v: "Verb (Động từ)",
-          adj: "Adjective (Tính từ)",
-          adv: "Adverb (Trạng từ)",
-        };
+        const missingIpaWords = items
+          .filter((it) => !it.ipa || !it.ipa.trim())
+          .map((it) => it.word);
 
-        const newQuestions: Question[] = items.map((item, idx) => {
-          const pos = item.pos || "n";
-          const posLabel = posNameMap[pos] || "Noun (Danh từ)";
-          const answerIdx = pos === "v" ? 1 : pos === "adj" ? 2 : pos === "adv" ? 3 : 0;
-          return {
+        if (missingIpaWords.length > 0) {
+          try {
+            const ipaMap = await getIpaBatch(missingIpaWords);
+            items.forEach((it) => {
+              if (!it.ipa || !it.ipa.trim()) {
+                const clean = cleanWordForLookup(it.word);
+                if (ipaMap[clean]) {
+                  it.ipa = ipaMap[clean]!;
+                }
+              }
+            });
+          } catch (ipaErr) {
+            console.warn("Auto-fetching batch IPA failed:", ipaErr);
+          }
+        }
+
+        if (data.source === "module") {
+          await addMultipleVocabulariesToModule(data.id, items);
+        } else if (data.source === "test" && data.rawTestData) {
+          const currentQs = [...(data.rawTestData.questions || [])];
+          const currentMaxId = currentQs.reduce((max, q) => Math.max(max, q.id), 0);
+          const posNameMap: Record<string, string> = {
+            n: "Noun (Danh từ)",
+            v: "Verb (Động từ)",
+            adj: "Adjective (Tính từ)",
+            adv: "Adverb (Trạng từ)",
+          };
+
+          const newQuestions: Question[] = items.map((item, idx) => {
+            const pos = item.pos || "n";
+            const posLabel = posNameMap[pos] || "Noun (Danh từ)";
+            const answerIdx = pos === "v" ? 1 : pos === "adj" ? 2 : pos === "adv" ? 3 : 0;
+            return {
+              id: currentMaxId + idx + 1,
+              part: 5,
+              partName: "Từ vựng / Vocabulary",
+              word: item.word,
+              pos: item.pos,
+              meaning: item.meaning,
+              example: item.example,
+              exampleVi: item.exampleVi,
+              distractors: item.distractors || [],
+              question: item.word,
+              options: [
+                "A. Noun (Danh từ)",
+                "B. Verb (Động từ)",
+                "C. Adjective (Tính từ)",
+                "D. Adverb (Trạng từ)",
+              ],
+              answer: answerIdx,
+              explanation: `Từ "${item.word}" có nghĩa là "${item.meaning}". Loại từ: ${posLabel}.${item.example ? ` Ví dụ: ${item.example}` : ""}${item.exampleVi ? ` (Dịch: ${item.exampleVi})` : ""}`,
+              ipa: item.ipa || "",
+            };
+          });
+          await updateToeicTestQuestionsInFirestore(data.id, [...currentQs, ...newQuestions]);
+        }
+      } else {
+        const { items, error } = parseRawExamText(rawParserText);
+        if (error || items.length === 0) {
+          setParserError(error || "Không nhận diện được câu hỏi trắc nghiệm từ văn bản dán.");
+          return;
+        }
+
+        if (data.source === "module") {
+          await addParsedQuestionsToModule(data.id, items);
+        } else if (data.source === "test" && data.rawTestData) {
+          const currentQs = [...(data.rawTestData.questions || [])];
+          const currentMaxId = currentQs.reduce((max, q) => Math.max(max, q.id), 0);
+
+          const newQuestions: Question[] = items.map((item, idx) => ({
             id: currentMaxId + idx + 1,
             part: 5,
-            partName: "Từ vựng / Vocabulary",
-            word: item.word,
-            pos: item.pos,
-            meaning: item.meaning,
-            example: item.example,
-            exampleVi: item.exampleVi,
-            distractors: item.distractors || [],
-            question: item.word,
-            options: [
-              "A. Noun (Danh từ)",
-              "B. Verb (Động từ)",
-              "C. Adjective (Tính từ)",
-              "D. Adverb (Trạng từ)",
-            ],
-            answer: answerIdx,
-            explanation: `Từ "${item.word}" có nghĩa là "${item.meaning}". Loại từ: ${posLabel}.${item.example ? ` Ví dụ: ${item.example}` : ""}${item.exampleVi ? ` (Dịch: ${item.exampleVi})` : ""}`,
-            ipa: item.ipa || "",
-          };
-        });
-        await updateToeicTestQuestionsInFirestore(data.id, [...currentQs, ...newQuestions]);
-      }
-    } else {
-      const { items, error } = parseRawExamText(rawParserText);
-      if (error || items.length === 0) {
-        setParserError(error || "Không nhận diện được câu hỏi trắc nghiệm từ văn bản dán.");
-        return;
+            partName: "Part 5",
+            question: item.question,
+            options: item.options,
+            answer: item.answer,
+            explanation: item.explanation || "",
+          }));
+          await updateToeicTestQuestionsInFirestore(data.id, [...currentQs, ...newQuestions]);
+        }
       }
 
-      if (data.source === "module") {
-        await addParsedQuestionsToModule(data.id, items);
-      } else if (data.source === "test" && data.rawTestData) {
-        const currentQs = [...(data.rawTestData.questions || [])];
-        const currentMaxId = currentQs.reduce((max, q) => Math.max(max, q.id), 0);
-
-        const newQuestions: Question[] = items.map((item, idx) => ({
-          id: currentMaxId + idx + 1,
-          part: 5,
-          partName: "Part 5",
-          question: item.question,
-          options: item.options,
-          answer: item.answer,
-          explanation: item.explanation || "",
-        }));
-        await updateToeicTestQuestionsInFirestore(data.id, [...currentQs, ...newQuestions]);
-      }
+      setRawParserText("");
+      setParserError("");
+      setIsSmartParserOpen(false);
+      await loadData();
+    } finally {
+      setIsSmartParsing(false);
     }
-
-    setRawParserText("");
-    setParserError("");
-    setIsSmartParserOpen(false);
-    await loadData();
   };
 
   return {
@@ -880,6 +907,7 @@ export function useUnifiedTestDetail(rawParamId: string) {
     setRawParserText,
     parserError,
     setParserError,
+    isSmartParsing,
     copiedPrompt,
     isUpdatingPublic,
     loadData,

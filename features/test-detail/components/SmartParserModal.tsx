@@ -13,6 +13,7 @@ interface SmartParserModalProps {
   rawParserText: string;
   setRawParserText: (v: string) => void;
   clearError: () => void;
+  isSubmitting?: boolean;
 }
 
 export default function SmartParserModal({
@@ -26,6 +27,7 @@ export default function SmartParserModal({
   rawParserText,
   setRawParserText,
   clearError,
+  isSubmitting = false,
 }: SmartParserModalProps) {
   useBodyScrollLock(isOpen);
 
@@ -189,7 +191,7 @@ export default function SmartParserModal({
 
             <button
               type="submit"
-              disabled={!rawParserText.trim()}
+              disabled={!rawParserText.trim() || isSubmitting}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -197,17 +199,23 @@ export default function SmartParserModal({
                 padding: "8px 18px",
                 fontSize: "0.82rem",
                 fontWeight: 700,
-                backgroundColor: rawParserText.trim() ? "var(--color-primary)" : "#94A3B8",
+                backgroundColor: rawParserText.trim() && !isSubmitting ? "var(--color-primary)" : "#94A3B8",
                 color: "#FFFFFF",
                 border: "none",
                 borderRadius: "8px",
-                cursor: rawParserText.trim() ? "pointer" : "not-allowed",
+                cursor: rawParserText.trim() && !isSubmitting ? "pointer" : "not-allowed",
                 boxShadow: "0 1px 2px rgba(0, 0, 0, 0.08)",
                 transition: "all 0.15s ease",
               }}
             >
-              <Sparkles size={14} />
-              <span>{isVocabTest ? "Thêm vào học phần" : "Thêm vào đề thi"}</span>
+              <Sparkles size={14} className={isSubmitting ? "animate-pulse" : ""} />
+              <span>
+                {isSubmitting
+                  ? "Đang nạp từ & lấy IPA..."
+                  : isVocabTest
+                  ? "Thêm vào học phần"
+                  : "Thêm vào đề thi"}
+              </span>
             </button>
           </div>
         </form>

@@ -690,6 +690,7 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
         }}
         onSubmit={detail.handleSmartParse}
         isVocabTest={item.isVocab}
+        isSubmitting={detail.isSmartParsing}
         copiedPrompt={detail.copiedPrompt}
         onCopyPrompt={detail.handleCopyPrompt}
         parserError={detail.parserError}

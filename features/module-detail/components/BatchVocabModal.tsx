@@ -11,6 +11,7 @@ interface BatchVocabModalProps {
   onChangeText: (text: string) => void;
   onCopyPrompt: () => void;
   onSubmit: (e: React.FormEvent) => void;
+  isSubmitting?: boolean;
 }
 
 export function BatchVocabModal({
@@ -21,7 +22,8 @@ export function BatchVocabModal({
   onClose,
   onChangeText,
   onCopyPrompt,
-  onSubmit
+  onSubmit,
+  isSubmitting = false,
 }: BatchVocabModalProps) {
   useBodyScrollLock(isOpen);
 
@@ -113,11 +115,22 @@ export function BatchVocabModal({
           {batchError && <p style={{ color: "#C00", fontSize: "0.78rem", margin: "4px 0 0" }}>{batchError}</p>}
           <button
             type="submit"
+            disabled={isSubmitting}
             className="btn btn-lime btn-modal-action"
-            style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", width: "100%", marginTop: "12px", padding: "8px" }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "6px",
+              width: "100%",
+              marginTop: "12px",
+              padding: "8px",
+              opacity: isSubmitting ? 0.7 : 1,
+              cursor: isSubmitting ? "not-allowed" : "pointer",
+            }}
           >
-            <Rocket size={16} />
-            <span>Lưu Vào Học Phần</span>
+            <Rocket size={16} className={isSubmitting ? "animate-pulse" : ""} />
+            <span>{isSubmitting ? "Đang nạp từ & lấy IPA..." : "Lưu Vào Học Phần"}</span>
           </button>
         </form>
       </div>
