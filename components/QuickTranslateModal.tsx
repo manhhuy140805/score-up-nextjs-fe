@@ -61,7 +61,7 @@ export function QuickTranslateModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Debounced translation effect (500ms delay)
+  // Debounced translation effect (500ms delay with subscription guard)
   useEffect(() => {
     if (!isOpen) return;
 
@@ -72,19 +72,29 @@ export function QuickTranslateModal({
       return;
     }
 
+    let isSubscribed = true;
     setIsLoading(true);
     const timer = setTimeout(async () => {
       try {
         const result = await translateText(trimmed, fromLang, toLang);
-        setTranslatedText(result);
+        if (isSubscribed) {
+          setTranslatedText(result);
+        }
       } catch {
-        setTranslatedText("");
+        if (isSubscribed) {
+          setTranslatedText("");
+        }
       } finally {
-        setIsLoading(false);
+        if (isSubscribed) {
+          setIsLoading(false);
+        }
       }
     }, 500);
 
-    return () => clearTimeout(timer);
+    return () => {
+      isSubscribed = false;
+      clearTimeout(timer);
+    };
   }, [inputText, fromLang, toLang, isOpen]);
 
   // Language swap handler
@@ -102,12 +112,18 @@ export function QuickTranslateModal({
     }
   };
 
-  // Copy to clipboard
-  const handleCopy = () => {
+  // Copy to clipboard with safety guard
+  const handleCopy = async () => {
     if (!translatedText.trim()) return;
-    navigator.clipboard.writeText(translatedText);
-    setIsCopied(true);
-    setTimeout(() => setIsCopied(false), 2000);
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(translatedText);
+        setIsCopied(true);
+        setTimeout(() => setIsCopied(false), 2000);
+      }
+    } catch {
+      // Fallback or ignore clipboard permissions error
+    }
   };
 
   // Text-to-speech handler

@@ -56,9 +56,9 @@ describe("translationService - FE-23 Bilingual Translation", () => {
   });
 
   describe("buildTranslationCacheKey", () => {
-    test("should normalize from, to and text into lowercase cache key", () => {
+    test("should normalize from and to into lowercase while preserving text casing", () => {
       const key = buildTranslationCacheKey("  Hello World!  ", "EN", "VI");
-      assert.equal(key, "en_vi_hello world!");
+      assert.equal(key, "en_vi_Hello World!");
     });
 
     test("should use default auto and vi when from or to are omitted", () => {

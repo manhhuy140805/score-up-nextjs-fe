@@ -31,6 +31,7 @@ const inMemoryTranslationCache = new Map<string, TranslationCacheItem>();
 
 /**
  * Xây dựng khóa định danh cache dựa trên cặp ngôn ngữ và văn bản chuẩn hóa
+ * Giữ nguyên hoa/thường của văn bản để phân biệt từ viết tắt / danh từ riêng (ví dụ: "IT" vs "it", "US" vs "us")
  */
 export function buildTranslationCacheKey(
   text: string,
@@ -39,7 +40,7 @@ export function buildTranslationCacheKey(
 ): string {
   const cleanFrom = (from || "auto").trim().toLowerCase();
   const cleanTo = (to || "vi").trim().toLowerCase();
-  const cleanText = (text || "").trim().toLowerCase();
+  const cleanText = (text || "").trim();
   return `${cleanFrom}_${cleanTo}_${cleanText}`;
 }
 
