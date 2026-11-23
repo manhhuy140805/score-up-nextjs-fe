@@ -312,7 +312,7 @@ Tích hợp các thao tác gửi lời mời kết bạn, danh sách lời mời
 
 # [FE-14: Social] — Cuộc Hội thoại & Lịch sử Tin nhắn REST Fallback
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-14-social-conversations-messages`
 - **Pull Request:** `[FE] FE-14 - Cuộc Hội thoại & Lịch sử Tin nhắn REST Fallback`
