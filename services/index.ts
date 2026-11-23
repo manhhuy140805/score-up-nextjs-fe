@@ -9,3 +9,4 @@ export * from "./auth.service";
 export * from "./dictionary.service";
 export * from "./ipa.service";
 export * from "./translation.service";
+export * from "./test.service";
