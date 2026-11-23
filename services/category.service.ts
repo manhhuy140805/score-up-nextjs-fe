@@ -1,16 +1,9 @@
-import { CategoryItem } from "@/types";
-import { db } from "@/lib/firebase";
-import {
-  collection,
-  doc,
-  getDocs,
-  setDoc,
-  deleteDoc
-} from "firebase/firestore";
+// ============================================================
+// SCORE UP TOEIC - CATEGORIES & TAXONOMY SERVICE (FE-24)
+// ============================================================
 
-// ============================================================
-// 🏷️ QUẢN LÝ DANH MỤC ĐỀ THI & BÀI HỌC (CATEGORIES)
-// ============================================================
+import { CategoryItem } from "@/types";
+import { api } from "@/lib/api-client";
 
 export const DEFAULT_CATEGORIES: CategoryItem[] = [
   { id: "word-form", name: "Word Form (Từ Loại)", icon: "🏷️", description: "Nhận diện danh từ, động từ, tính từ, trạng từ", order: 1 },
@@ -22,116 +15,130 @@ export const DEFAULT_CATEGORIES: CategoryItem[] = [
 ];
 
 /**
- * Lấy tất cả danh mục bài học từ Firestore (Tự động nạp danh mục mặc định nếu chưa có)
+ * Lấy toàn bộ danh sách danh mục đề thi từ Backend
+ * - Endpoint: GET /api/v1/categories
+ * - Tự động sắp xếp tăng dần theo trường order
+ * - Graceful Fallback: Trả về DEFAULT_CATEGORIES nếu lỗi mạng hoặc backend chưa có dữ liệu
  */
-export async function fetchAllCategoriesFromFirestore(): Promise<CategoryItem[]> {
+export async function fetchCategories(): Promise<CategoryItem[]> {
   try {
-    const categoriesCol = collection(db, "categories");
-    const snapshot = await getDocs(categoriesCol);
+    const list = await api.get<CategoryItem[]>("/categories");
 
-    if (snapshot.empty) {
-      for (const cat of DEFAULT_CATEGORIES) {
-        await setDoc(doc(db, "categories", cat.id), {
-          ...cat,
-          createdAt: new Date().toISOString()
-        });
-      }
-      return DEFAULT_CATEGORIES;
+    if (Array.isArray(list) && list.length > 0) {
+      return [...list].sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
     }
 
-    const list: CategoryItem[] = [];
-    snapshot.forEach((d) => {
-      list.push({ id: d.id, ...(d.data() as any) });
-    });
-
-    return list.sort((a, b) => (a.order || 99) - (b.order || 99));
+    return DEFAULT_CATEGORIES;
   } catch (err) {
-    console.error("Error fetching categories from Firestore:", err);
+    console.warn("Failed to fetch categories from backend, using default fallback:", err);
     return DEFAULT_CATEGORIES;
   }
 }
 
 /**
- * Tạo mới danh mục trong Firestore
+ * Lấy chi tiết một danh mục theo ID
+ * - Endpoint: GET /api/v1/categories/:id
  */
-export async function createCategoryInFirestore(category: Omit<CategoryItem, "id"> & { id?: string }): Promise<CategoryItem | null> {
+export async function fetchCategoryById(id: string): Promise<CategoryItem | null> {
+  const cleanId = (id || "").trim();
+  if (!cleanId) return null;
+
   try {
-    const slug = (category.name || "danh-muc")
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-
-    const catId = category.id?.trim() || (slug ? slug : `cat_${Date.now()}`);
-
-    const newCategory: CategoryItem = {
-      ...category,
-      id: catId,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-
-    const docRef = doc(db, "categories", catId);
-    await setDoc(docRef, newCategory);
-    return newCategory;
+    const category = await api.get<CategoryItem>(`/categories/${encodeURIComponent(cleanId)}`);
+    return category || null;
   } catch (err) {
-    console.error("Error creating category in Firestore:", err);
+    console.warn(`Failed to fetch category by id "${cleanId}":`, err);
     return null;
   }
 }
 
 /**
- * Cập nhật thông tin danh mục
+ * Tạo mới một danh mục đề thi (Dành cho Quản trị viên)
+ * - Endpoint: POST /api/v1/categories
  */
-export async function updateCategoryInFirestore(id: string, data: Partial<CategoryItem>): Promise<boolean> {
+export async function createCategory(
+  category: Omit<CategoryItem, "id"> & { id?: string }
+): Promise<CategoryItem | null> {
   try {
-    const docRef = doc(db, "categories", id);
-    await setDoc(
-      docRef,
-      {
-        ...data,
-        updatedAt: new Date().toISOString()
-      },
-      { merge: true }
-    );
+    const result = await api.post<CategoryItem>("/categories", category);
+    return result || null;
+  } catch (err) {
+    console.error("Failed to create category via backend:", err);
+    return null;
+  }
+}
+
+/**
+ * Cập nhật thông tin danh mục đề thi (Dành cho Quản trị viên)
+ * - Endpoint: PUT /api/v1/categories/:id
+ */
+export async function updateCategory(
+  id: string,
+  data: Partial<CategoryItem>
+): Promise<boolean> {
+  const cleanId = (id || "").trim();
+  if (!cleanId) return false;
+
+  try {
+    await api.put<CategoryItem>(`/categories/${encodeURIComponent(cleanId)}`, data);
     return true;
   } catch (err) {
-    console.error("Error updating category in Firestore:", err);
+    console.error(`Failed to update category "${cleanId}":`, err);
     return false;
   }
 }
 
 /**
- * Xóa danh mục khỏi Firestore
+ * Xóa danh mục đề thi (Dành cho Quản trị viên)
+ * - Endpoint: DELETE /api/v1/categories/:id
  */
-export async function deleteCategoryFromFirestore(id: string): Promise<boolean> {
+export async function deleteCategory(id: string): Promise<boolean> {
+  const cleanId = (id || "").trim();
+  if (!cleanId) return false;
+
   try {
-    const docRef = doc(db, "categories", id);
-    await deleteDoc(docRef);
+    await api.delete(`/categories/${encodeURIComponent(cleanId)}`);
     return true;
   } catch (err) {
-    console.error("Error deleting category from Firestore:", err);
+    console.error(`Failed to delete category "${cleanId}":`, err);
     return false;
   }
 }
 
 /**
- * Đồng bộ danh mục mặc định lên Firestore
+ * Đồng bộ danh mục mặc định chuẩn TOEIC lên Backend (Dành cho Quản trị viên)
+ * - Endpoint: POST /api/v1/categories/sync-defaults
  */
-export async function syncDefaultCategoriesToFirestore(): Promise<{ success: number; total: number }> {
+export async function syncDefaultCategories(): Promise<{ success: number; total: number }> {
   try {
-    let success = 0;
-    for (const cat of DEFAULT_CATEGORIES) {
-      await setDoc(doc(db, "categories", cat.id), {
-        ...cat,
-        createdAt: new Date().toISOString()
-      });
-      success++;
-    }
-    return { success, total: DEFAULT_CATEGORIES.length };
+    const result = await api.post<CategoryItem[]>("/categories/sync-defaults");
+    const count = Array.isArray(result) ? result.length : DEFAULT_CATEGORIES.length;
+    return { success: count, total: DEFAULT_CATEGORIES.length };
   } catch (err) {
-    console.error("Error syncing default categories:", err);
+    console.error("Failed to sync default categories via backend:", err);
     return { success: 0, total: DEFAULT_CATEGORIES.length };
   }
 }
+
+// ============================================================
+// 🔄 BACKWARD-COMPATIBLE ALIASES FOR EXISTING HOOKS
+// ============================================================
+export const fetchAllCategoriesFromFirestore = fetchCategories;
+export const createCategoryInFirestore = createCategory;
+export const updateCategoryInFirestore = updateCategory;
+export const deleteCategoryFromFirestore = deleteCategory;
+export const syncDefaultCategoriesToFirestore = syncDefaultCategories;
+
+export const categoryService = {
+  fetchCategories,
+  fetchCategoryById,
+  createCategory,
+  updateCategory,
+  deleteCategory,
+  syncDefaultCategories,
+  fetchAllCategoriesFromFirestore,
+  createCategoryInFirestore,
+  updateCategoryInFirestore,
+  deleteCategoryFromFirestore,
+  syncDefaultCategoriesToFirestore,
+};
