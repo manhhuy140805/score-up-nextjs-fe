@@ -68,11 +68,11 @@ export default function OverviewTab({
 }: OverviewTabProps) {
   const [activeTableTab, setActiveTableTab] = useState<"users" | "results">("users");
 
-  const totalUsersCount = users.length > 0 ? users.length : (stats?.totalUsersCount || 0);
+  const totalUsersCount = stats?.totalUsersCount ?? (users.length > 0 ? users.length : 0);
   const totalTestsCount = stats?.totalTestsCount || 0;
   const totalVocabCount = stats?.totalVocabCount || 0;
-  const totalSubmissions = results.length > 0 ? results.length : (stats?.totalSubmissions || 0);
-  const avgAccuracy = stats?.avgAccuracy || (results.length > 0 ? Math.round(results.reduce((acc, r) => acc + (r.accuracyPct || 0), 0) / results.length) : 0);
+  const totalSubmissions = stats?.totalSubmissions ?? (results.length > 0 ? results.length : 0);
+  const avgAccuracy = stats?.avgAccuracy ?? (results.length > 0 ? Math.round(results.reduce((acc, r) => acc + (r.accuracyPct || 0), 0) / results.length) : 0);
   const adminUsersCount = users.filter((u) => u.role === "admin").length;
 
   // Real Leaderboard: aggregate from actual submission results

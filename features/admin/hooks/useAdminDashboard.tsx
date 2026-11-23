@@ -3,25 +3,11 @@ import { Tag, RefreshCw, Zap, User } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { AI_SMART_EXAM_PROMPT, AI_BATCH_VOCAB_PROMPT } from "@/lib/prompts";
 import {
-  fetchAllTestsFromFirebase,
-  createToeicTestInFirestore,
-  deleteToeicTestFromFirestore,
-  updateToeicTestMetadataInFirestore,
-  syncAllDefaultTestsToFirestore,
-  syncAllVocabularyIpaInFirestore,
-  fetchAllUsersFromFirestore,
-  updateUserRoleInFirestore,
-  lockUserAccountInFirestore,
-  unlockUserAccountInFirestore,
-  sendNotificationToFirestore,
+  adminService,
+  categoryService,
+  notificationService,
   SendNotificationPayload,
-  fetchAllExamResultsFromFirestore,
-  fetchAllCategoriesFromFirestore,
-  createCategoryInFirestore,
-  updateCategoryInFirestore,
-  deleteCategoryFromFirestore,
-  syncDefaultCategoriesToFirestore,
-} from "@/lib/storage";
+} from "@/services";
 import {
   ToeicTest,
   UserStudyModule,
@@ -68,6 +54,7 @@ export function useAdminDashboard() {
   const [modules, setModules] = useState<UserStudyModule[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [results, setResults] = useState<ExamResultHistory[]>([]);
+  const [serverStats, setServerStats] = useState<AdminStats | null>(null);
 
   // Search & Filter States
   const [categorySearch, setCategorySearch] = useState("");
@@ -126,29 +113,25 @@ export function useAdminDashboard() {
     }, 4500);
   };
 
-  // Load All Admin Data
+  // Load All Admin Data via Backend REST API
   const loadAdminData = useCallback(async () => {
     try {
-      const [categoriesData, testsData, usersData, resultsData] =
-        await Promise.all([
-          fetchAllCategoriesFromFirestore(),
-          fetchAllTestsFromFirebase(true),
-          fetchAllUsersFromFirestore(),
-          fetchAllExamResultsFromFirestore(80),
-        ]);
+      setLoading(true);
+      const dashboard = await adminService.getDashboard();
 
-      setCategories(categoriesData || []);
-      setTests(testsData || []);
-      setModules([]); // Admin không quản lý học phần cá nhân của user
-      setUsers(usersData || []);
-      setResults(resultsData || []);
+      setCategories(dashboard.categories || []);
+      setTests(dashboard.tests || []);
+      setModules(dashboard.modules || []);
+      setUsers(dashboard.users || []);
+      setResults(dashboard.results || []);
+      setServerStats(dashboard.stats || null);
 
-      if (categoriesData && categoriesData.length > 0) {
-        setNewTestCategory(categoriesData[0].name);
+      if (dashboard.categories && dashboard.categories.length > 0) {
+        setNewTestCategory(dashboard.categories[0].name);
       }
     } catch (err) {
       console.error("Lỗi khi tải dữ liệu quản trị:", err);
-      showNotification("error", "Không thể tải dữ liệu từ Firestore");
+      showNotification("error", "Không thể tải dữ liệu quản trị từ Backend");
     } finally {
       setLoading(false);
     }
@@ -230,7 +213,7 @@ export function useAdminDashboard() {
     try {
       if (editingCategory) {
         // Update
-        const ok = await updateCategoryInFirestore(editingCategory.id, {
+        const ok = await categoryService.updateCategory(editingCategory.id, {
           name: categoryName.trim(),
           description: categoryDesc.trim(),
         });
@@ -246,7 +229,7 @@ export function useAdminDashboard() {
         }
       } else {
         // Create
-        const created = await createCategoryInFirestore({
+        const created = await categoryService.createCategory({
           name: categoryName.trim(),
           description: categoryDesc.trim(),
           id: categoryIdCustom.trim() || undefined,
@@ -271,7 +254,7 @@ export function useAdminDashboard() {
       isOpen: true,
       title: "Nạp danh mục chuẩn?",
       message:
-        "Bạn có muốn đồng bộ 6 danh mục TOEIC mặc định (Word Form, Ngữ pháp, Bị động, Đuôi từ, Từ vựng, Full Test) lên Firestore không?",
+        "Bạn có muốn đồng bộ 6 danh mục TOEIC mặc định (Word Form, Ngữ pháp, Bị động, Đuôi từ, Từ vựng, Full Test) lên máy chủ Backend không?",
       confirmText: "Đồng bộ ngay",
       cancelText: "Hủy bỏ",
       type: "info",
@@ -281,10 +264,10 @@ export function useAdminDashboard() {
         setConfirmModalConfig(null);
         setLoading(true);
         try {
-          const res = await syncDefaultCategoriesToFirestore();
+          const res = await categoryService.syncDefaultCategories();
           showNotification(
             "success",
-            `Đã đồng bộ ${res.success} danh mục mặc định lên Firestore!`,
+            `Đã đồng bộ ${res.success} danh mục mặc định lên Backend!`,
           );
           await loadAdminData();
         } catch {
@@ -337,7 +320,7 @@ export function useAdminDashboard() {
           return;
         }
 
-        const created = await createCategoryInFirestore({
+        const created = await categoryService.createCategory({
           name: options.newCategoryName.trim(),
           description: options.newCategoryDesc?.trim() || "",
         });
@@ -371,7 +354,7 @@ export function useAdminDashboard() {
       if (affected.length > 0) {
         await Promise.all(
           affected.map((t) =>
-            updateToeicTestMetadataInFirestore(t.id, {
+            adminService.updateTestMetadata(t.id, {
               category: destCategory!.name,
               categoryType: destCategory!.id,
             })
@@ -380,7 +363,7 @@ export function useAdminDashboard() {
       }
 
       // Delete old category
-      const deleted = await deleteCategoryFromFirestore(deleteCategoryTarget.id);
+      const deleted = await categoryService.deleteCategory(deleteCategoryTarget.id);
       if (deleted) {
         showNotification(
           "success",
@@ -461,7 +444,7 @@ export function useAdminDashboard() {
         questions: parsedQuestions,
       };
 
-      const created = await createToeicTestInFirestore(newTestPayload);
+      const created = await adminService.createTest(newTestPayload);
       if (created) {
         showNotification(
           "success",
@@ -474,7 +457,7 @@ export function useAdminDashboard() {
         setParsedPreviewQuestions([]);
         await loadAdminData();
       } else {
-        showNotification("error", "Không thể tạo bài thi lên Firestore!");
+        showNotification("error", "Không thể tạo bài thi lên máy chủ!");
       }
     } catch {
       showNotification("error", "Lỗi khi tạo đề thi mới!");
@@ -489,7 +472,7 @@ export function useAdminDashboard() {
       isOpen: true,
       title: "Đồng bộ Đề mẫu?",
       message:
-        "Bạn có chắc chắn muốn đồng bộ lại 4 bộ đề mặc định lên Firebase Firestore không?",
+        "Bạn có chắc chắn muốn đồng bộ lại 4 bộ đề mặc định lên máy chủ Backend không?",
       confirmText: "Bắt đầu Đồng bộ",
       cancelText: "Hủy bỏ",
       type: "warning",
@@ -499,10 +482,10 @@ export function useAdminDashboard() {
         setConfirmModalConfig(null);
         setLoading(true);
         try {
-          const res = await syncAllDefaultTestsToFirestore();
+          const res = await adminService.syncDefaultTests();
           showNotification(
             "success",
-            `Đã đồng bộ thành công ${res.success} đề mặc định lên Firestore!`,
+            `Đã đồng bộ thành công ${res.success} đề mặc định lên Backend!`,
           );
           await loadAdminData();
         } catch {
@@ -514,13 +497,13 @@ export function useAdminDashboard() {
     });
   };
 
-  // Sync All Vocabulary IPA In Firestore
+  // Sync All Vocabulary IPA In System
   const handleSyncAllIpa = () => {
     setConfirmModalConfig({
       isOpen: true,
       title: "Cập nhật IPA Toàn bộ?",
       message:
-        "Hệ thống sẽ tự động quét toàn bộ Học phần & Đề thi trên Firestore để tra cứu và cập nhật phiên âm chuẩn quốc tế (IPA) cho các từ vựng chưa có. Bạn có muốn bắt đầu không?",
+        "Hệ thống sẽ tự động quét toàn bộ Học phần & Đề thi trên hệ thống để tra cứu và cập nhật phiên âm chuẩn quốc tế (IPA) cho các từ vựng chưa có. Bạn có muốn bắt đầu không?",
       confirmText: "Bắt đầu Cập nhật",
       cancelText: "Hủy bỏ",
       type: "info",
@@ -534,9 +517,7 @@ export function useAdminDashboard() {
           "Đang quét và cập nhật phiên âm IPA từ các từ điển quốc tế...",
         );
         try {
-          const res = await syncAllVocabularyIpaInFirestore((msg) => {
-            showNotification("info", msg);
-          });
+          const res = await adminService.syncVocabularyIpa();
           showNotification(
             "success",
             `Đã cập nhật IPA thành công cho ${res.updatedVocabsCount} từ vựng (${res.updatedModules} học phần & ${res.updatedTests} đề thi)!`,
@@ -574,7 +555,7 @@ export function useAdminDashboard() {
     e.preventDefault();
     if (!editingTest || !editTitle.trim() || !isAdminTest(editingTest)) return;
 
-    const ok = await updateToeicTestMetadataInFirestore(editingTest.id, {
+    const ok = await adminService.updateTestMetadata(editingTest.id, {
       title: editTitle.trim(),
       description: editDesc.trim(),
       category: editCategory,
@@ -599,7 +580,7 @@ export function useAdminDashboard() {
     setDeleteModalData(null);
 
     if (type === "category") {
-      const ok = await deleteCategoryFromFirestore(id);
+      const ok = await categoryService.deleteCategory(id);
       if (ok) {
         showNotification("success", `Đã xóa danh mục "${title}"!`);
         loadAdminData();
@@ -615,7 +596,7 @@ export function useAdminDashboard() {
         );
         return;
       }
-      const ok = await deleteToeicTestFromFirestore(id);
+      const ok = await adminService.deleteTest(id);
       if (ok) {
         showNotification(
           "success",
@@ -658,7 +639,7 @@ export function useAdminDashboard() {
       onClose: () => setConfirmModalConfig(null),
       onConfirm: async () => {
         setConfirmModalConfig(null);
-        const ok = await updateUserRoleInFirestore(targetUser.uid, newRole);
+        const ok = await adminService.updateUserRole(targetUser.uid, newRole);
         if (ok) {
           showNotification(
             "success",
@@ -679,7 +660,7 @@ export function useAdminDashboard() {
       user: "Học viên (User)",
     };
 
-    const ok = await updateUserRoleInFirestore(targetUser.uid, newRole);
+    const ok = await adminService.updateUserRole(targetUser.uid, newRole);
     if (ok) {
       showNotification(
         "success",
@@ -699,7 +680,7 @@ export function useAdminDashboard() {
   };
 
   const handleLockUser = async (targetUser: UserProfile, reason: string): Promise<boolean> => {
-    const ok = await lockUserAccountInFirestore(targetUser.uid, reason, user?.uid);
+    const ok = await adminService.lockUser(targetUser.uid, reason);
     if (ok) {
       showNotification(
         "success",
@@ -714,7 +695,7 @@ export function useAdminDashboard() {
   };
 
   const handleUnlockUser = async (targetUser: UserProfile): Promise<boolean> => {
-    const ok = await unlockUserAccountInFirestore(targetUser.uid);
+    const ok = await adminService.unlockUser(targetUser.uid);
     if (ok) {
       showNotification(
         "success",
@@ -729,7 +710,7 @@ export function useAdminDashboard() {
   };
 
   const handleSendNotification = async (payload: SendNotificationPayload): Promise<boolean> => {
-    const ok = await sendNotificationToFirestore({
+    const ok = await notificationService.sendNotification({
       ...payload,
       senderId: user?.uid,
       senderName: user?.displayName || "Ban Quản trị ScoreUp",
@@ -757,26 +738,29 @@ export function useAdminDashboard() {
     return tests.filter((t) => isAdminTest(t) && isVocabularyTest(t));
   }, [tests]);
 
-  // Computed Stats
+  // Computed Stats (merged with Backend REST API dashboard stats)
   const stats: AdminStats = useMemo(() => {
-    const totalCategoriesCount = categories.length;
-    const totalTestsCount = examTests.length;
-    const totalVocabCount = vocabularyTests.length;
-    const totalQuestionsCount = examTests.reduce(
-      (acc, t) => acc + (t.questions?.length || 0),
-      0,
-    );
-    const totalUsersCount = users.length;
-    const totalModulesCount = 0; // Admin không quản lý học phần cá nhân của user
-    const totalSubmissions = results.length;
+    const totalCategoriesCount =
+      serverStats?.totalCategoriesCount ?? categories.length;
+    const totalTestsCount = serverStats?.totalTestsCount ?? examTests.length;
+    const totalVocabCount =
+      serverStats?.totalVocabCount ?? vocabularyTests.length;
+    const totalQuestionsCount =
+      serverStats?.totalQuestionsCount ??
+      examTests.reduce((acc, t) => acc + (t.questions?.length || 0), 0);
+    const totalUsersCount = serverStats?.totalUsersCount ?? users.length;
+    const totalModulesCount =
+      serverStats?.totalModulesCount ?? modules.length;
+    const totalSubmissions = serverStats?.totalSubmissions ?? results.length;
 
     const avgAccuracy =
-      results.length > 0
+      serverStats?.avgAccuracy ??
+      (results.length > 0
         ? Math.round(
             results.reduce((acc, r) => acc + (r.accuracyPct || 0), 0) /
               results.length,
           )
-        : 0;
+        : 0);
 
     return {
       totalCategoriesCount,
@@ -788,7 +772,15 @@ export function useAdminDashboard() {
       totalSubmissions,
       avgAccuracy,
     };
-  }, [categories, examTests, vocabularyTests, users, results]);
+  }, [
+    serverStats,
+    categories,
+    examTests,
+    vocabularyTests,
+    users,
+    results,
+    modules,
+  ]);
 
   // Filtered Lists
   const filteredCategories = useMemo(() => {

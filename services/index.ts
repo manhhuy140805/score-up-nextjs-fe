@@ -11,3 +11,4 @@ export * from "./ipa.service";
 export * from "./translation.service";
 export * from "./test.service";
 export * from "./social.service";
+export * from "./admin.service";
