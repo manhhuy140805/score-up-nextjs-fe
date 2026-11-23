@@ -337,7 +337,7 @@ Quản lý danh sách các cuộc trò chuyện 1-1 và tải lịch sử tin nh
 
 # [FE-15: Social] — Phòng Chat Thời gian Thực qua WebSocket & Firebase BE
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-15-social-realtime-chat-socket`
 - **Pull Request:** `[FE] FE-15 - Phòng Chat Thời gian Thực qua WebSocket & Firebase BE`
