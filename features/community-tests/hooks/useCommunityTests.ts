@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
-  fetchAllTestsFromFirebase,
+  fetchAllTestsMetadata,
   getLocalCachedTests,
   fetchCommunityFolders,
   fetchCommunityModules,
@@ -69,7 +69,7 @@ export function useCommunityTests(): UseCommunityTestsReturn {
 
       try {
         const [testsData, communityModulesData, foldersData] = await Promise.all([
-          fetchAllTestsFromFirebase(true),
+          fetchAllTestsMetadata(true),
           fetchCommunityModules(),
           fetchCommunityFolders(),
         ]);

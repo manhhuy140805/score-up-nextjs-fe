@@ -3,11 +3,11 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  fetchAllTestsFromFirebase,
+  fetchAllTestsMetadata,
   getLocalCachedTests,
   fetchAllCategoriesFromFirestore,
   DEFAULT_CATEGORIES,
-} from "@/lib/storage";
+} from "@/services";
 import { DEFAULT_TOEIC_TESTS } from "@/data";
 import { ToeicTest, CategoryItem } from "@/types";
 import { CategoryTab, UseTestLibraryReturn } from "../types";
@@ -63,10 +63,10 @@ export function useTestLibrary(): UseTestLibraryReturn {
         setTests(cached);
       }
 
-      // 2. Fetch dữ liệu mới nhất từ Firebase trong background
+      // 2. Fetch dữ liệu mới nhất từ Backend trong background
       try {
         const [testsData, catsData] = await Promise.all([
-          fetchAllTestsFromFirebase(true),
+          fetchAllTestsMetadata(true),
           fetchAllCategoriesFromFirestore(),
         ]);
 
