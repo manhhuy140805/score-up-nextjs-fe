@@ -90,7 +90,7 @@ describe("testService - FE-25 Tests Library Pagination & Search", () => {
 
     test("should return empty list and hasNextPage false when API throws AppException or network error", async () => {
       api.get = (async () => {
-        throw new AppException("Failed to fetch tests", 500, "ERR_NETWORK");
+        throw new AppException("Failed to fetch tests", { status: 500, code: "ERR_NETWORK" });
       }) as any;
 
       const result = await fetchTests();
@@ -107,9 +107,8 @@ describe("testService - FE-25 Tests Library Pagination & Search", () => {
         title: "TOEIC Full Simulation Test 2026",
         category: "ETS TOEIC",
         difficulty: "Khó",
-        moduleType: "real_exam",
         timeLimit: 120,
-        totalQuestions: 200,
+        questions: [],
       };
 
       api.get = (async (url: string, config?: any) => {
@@ -138,6 +137,7 @@ describe("testService - FE-25 Tests Library Pagination & Search", () => {
         id: "cached-test-id",
         title: "Cached In-Memory Test",
         category: "ETS TOEIC",
+        questions: [],
       };
       setToMemoryCache("all_tests", [cachedTest]);
 
