@@ -99,12 +99,47 @@ export async function patchUserProfile(
   return api.patch<UserProfile>(`/users/${encodeURIComponent(userId)}`, payload);
 }
 
+/**
+ * Tìm kiếm người dùng trong hệ thống theo username hoặc họ tên
+ * GET /api/v1/users/search?q=...
+ */
+export async function searchUsers(query: string): Promise<UserProfile[]> {
+  const trimmed = query ? query.trim() : "";
+  if (!trimmed) {
+    return [];
+  }
+
+  const res = await api.get<UserProfile[] | { users: UserProfile[] }>(
+    `/users/search?q=${encodeURIComponent(trimmed)}`
+  );
+
+  if (Array.isArray(res)) {
+    return res;
+  }
+
+  if (res && typeof res === "object" && Array.isArray((res as { users: UserProfile[] }).users)) {
+    return (res as { users: UserProfile[] }).users;
+  }
+
+  return [];
+}
+
+/**
+ * Xem hồ sơ công khai của người dùng khác
+ * GET /api/v1/users/:id/profile
+ */
+export async function fetchPublicProfile(userId: string): Promise<UserProfile> {
+  return api.get<UserProfile>(`/users/${encodeURIComponent(userId)}/profile`);
+}
+
 export const userService = {
   getLearningStats: fetchUserLearningStats,
   getUserStats: fetchUserLearningStats,
   getProfile: fetchUserProfile,
   updateProfile: updateUserProfile,
   patchProfile: patchUserProfile,
+  searchUsers,
+  getPublicProfile: fetchPublicProfile,
 };
 
 // ============================================================

@@ -195,7 +195,7 @@ Tích hợp số liệu phân tích học tập từ endpoint `BE-21` vào trang
 
 # [FE-09: Profile] — Xem Hồ sơ Người dùng Khác & Tìm kiếm Bạn bè
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-09-users-search-public-profile`
 - **Pull Request:** `[FE] FE-09 - Xem Hồ sơ Người dùng Khác & Tìm kiếm Bạn bè`
@@ -210,9 +210,9 @@ Cho phép tìm kiếm người dùng trong hệ thống theo username/họ tên 
 - Xem hồ sơ công khai của người khác: `GET /api/v1/users/:id/profile`.
 
 ## Acceptance Criteria
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/users/search, GET /api/v1/users/:id/profile`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/users/search, GET /api/v1/users/:id/profile`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
