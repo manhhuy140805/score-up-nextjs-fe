@@ -3,6 +3,8 @@ import {
   fetchUserProfile,
   updateUserProfile as updateProfileApi,
   patchUserProfile as patchProfileApi,
+  searchUsers as searchUsersApi,
+  fetchPublicProfile as fetchPublicProfileApi,
 } from "@/services/user.service";
 import { UserLearningStats, UserProfile } from "@/types";
 
@@ -77,5 +79,21 @@ export const profileService = {
     );
 
     return updated;
+  },
+
+  /**
+   * Tìm kiếm người dùng trong hệ thống
+   * GET /api/v1/users/search?q=...
+   */
+  searchUsers: async (query: string): Promise<UserProfile[]> => {
+    return await searchUsersApi(query);
+  },
+
+  /**
+   * Xem hồ sơ công khai của người dùng khác
+   * GET /api/v1/users/:id/profile
+   */
+  fetchPublicProfile: async (userId: string): Promise<UserProfile> => {
+    return await fetchPublicProfileApi(userId);
   },
 };

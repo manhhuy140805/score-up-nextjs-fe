@@ -7,6 +7,8 @@ import {
   fetchUserProfile,
   updateUserProfile,
   patchUserProfile,
+  searchUsers,
+  fetchPublicProfile,
 } from "../services/user.service";
 import { api, AppException } from "../lib/api-client";
 import { UserLearningStats, UserProfile } from "../types";
@@ -312,6 +314,150 @@ describe("userService - User Profile Management (FE-07)", () => {
         (err: unknown) => {
           assert.ok(err instanceof AppException);
           assert.strictEqual(err.status, 400);
+          return true;
+        }
+      );
+    });
+  });
+});
+
+describe("userService - Search Users & Public Profile (FE-09)", () => {
+  let originalGet: typeof api.get;
+
+  beforeEach(() => {
+    originalGet = api.get;
+  });
+
+  afterEach(() => {
+    api.get = originalGet;
+  });
+
+  describe("searchUsers", () => {
+    test("should search users via GET /users/search?q=...", async () => {
+      let calledUrl = "";
+
+      const mockUsers: UserProfile[] = [
+        {
+          uid: "user_1",
+          username: "huy_master",
+          displayName: "Mạnh Huy",
+          fullName: "Nguyễn Mạnh Huy",
+          role: "user",
+        },
+        {
+          uid: "user_2",
+          username: "huy_toeic",
+          displayName: "Huy TOEIC",
+          role: "user",
+        },
+      ];
+
+      api.get = (async (url: string) => {
+        calledUrl = url;
+        return mockUsers;
+      }) as unknown as typeof api.get;
+
+      const result = await searchUsers("huy");
+
+      assert.strictEqual(calledUrl, "/users/search?q=huy");
+      assert.strictEqual(result.length, 2);
+      assert.strictEqual(result[0].username, "huy_master");
+    });
+
+    test("should return empty array immediately without network call for blank query", async () => {
+      let apiCalled = false;
+
+      api.get = (async () => {
+        apiCalled = true;
+        return [];
+      }) as unknown as typeof api.get;
+
+      const result = await searchUsers("   ");
+
+      assert.strictEqual(apiCalled, false);
+      assert.deepStrictEqual(result, []);
+    });
+
+    test("should handle envelope containing users array", async () => {
+      const mockUsers: UserProfile[] = [
+        {
+          uid: "user_envelope",
+          username: "test_user",
+          displayName: "Test User",
+        },
+      ];
+
+      api.get = (async () => {
+        return { users: mockUsers };
+      }) as unknown as typeof api.get;
+
+      const result = await userService.searchUsers("test");
+      assert.deepStrictEqual(result, mockUsers);
+    });
+
+    test("should propagate AppException when search fails", async () => {
+      api.get = (async () => {
+        throw new AppException("Search service unavailable", {
+          status: 503,
+          code: "SERVICE_UNAVAILABLE",
+        });
+      }) as unknown as typeof api.get;
+
+      await assert.rejects(
+        async () => {
+          await searchUsers("error");
+        },
+        (err: unknown) => {
+          assert.ok(err instanceof AppException);
+          assert.strictEqual(err.status, 503);
+          return true;
+        }
+      );
+    });
+  });
+
+  describe("fetchPublicProfile", () => {
+    test("should fetch public profile via GET /users/:id/profile", async () => {
+      let calledUrl = "";
+
+      const mockPublicProfile: UserProfile = {
+        uid: "user_public_789",
+        username: "learner_expert",
+        displayName: "Expert Learner",
+        fullName: "Lê Hoàng Nam",
+        bio: "Chinh phục TOEIC 990",
+        photoURL: "https://scoreup.local/avatars/boy-3.png",
+        role: "user",
+      };
+
+      api.get = (async (url: string) => {
+        calledUrl = url;
+        return mockPublicProfile;
+      }) as unknown as typeof api.get;
+
+      const result = await fetchPublicProfile("user_public_789");
+
+      assert.strictEqual(calledUrl, "/users/user_public_789/profile");
+      assert.strictEqual(result.uid, "user_public_789");
+      assert.strictEqual(result.username, "learner_expert");
+      assert.strictEqual(result.bio, "Chinh phục TOEIC 990");
+    });
+
+    test("should propagate AppException when user profile is not found (404)", async () => {
+      api.get = (async () => {
+        throw new AppException("User not found", {
+          status: 404,
+          code: "USER_NOT_FOUND",
+        });
+      }) as unknown as typeof api.get;
+
+      await assert.rejects(
+        async () => {
+          await userService.getPublicProfile("non_existent_id");
+        },
+        (err: unknown) => {
+          assert.ok(err instanceof AppException);
+          assert.strictEqual(err.status, 404);
           return true;
         }
       );

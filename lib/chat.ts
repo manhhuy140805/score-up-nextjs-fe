@@ -20,32 +20,19 @@ import {
   onSnapshot
 } from "firebase/firestore";
 
+import { searchUsers as searchUsersApi } from "@/services/user.service";
+
 /**
- * 1. TÌM KIẾM NGƯỜI DÙNG BẰNG USERNAME HOẶC TÊN HIỂN THỊ
+ * 1. TÌM KIẾM NGƯỜI DÙNG BẰNG USERNAME HOẶC TÊN HIỂN THỊ (REST API)
  */
 export async function searchUsers(searchTerm: string): Promise<UserProfile[]> {
   const currentUser = auth.currentUser;
-  if (!currentUser || !searchTerm.trim()) return [];
-
-  const clean = searchTerm.trim().toLowerCase();
+  if (!searchTerm.trim()) return [];
 
   try {
-    const usersCol = collection(db, "users");
-    const snapshot = await getDocs(usersCol);
-
-    const results: UserProfile[] = [];
-    snapshot.forEach((d) => {
-      const data = d.data() as UserProfile;
-      if (
-        data.uid !== currentUser.uid &&
-        ((data.username && data.username.toLowerCase().includes(clean)) ||
-          (data.displayName && data.displayName.toLowerCase().includes(clean)))
-      ) {
-        results.push(data);
-      }
-    });
-
-    return results;
+    const list = await searchUsersApi(searchTerm);
+    if (!currentUser) return list;
+    return list.filter((u) => u.uid !== currentUser.uid);
   } catch (err) {
     console.error("Error searching users:", err);
     return [];

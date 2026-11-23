@@ -352,10 +352,15 @@ export default function CommunityPage() {
                               border: "1px solid #EEE"
                             }}
                           >
-                            <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            <Link
+                              href={`/profile/${u.uid}`}
+                              className="hover:underline"
+                              style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 0, textDecoration: "none", color: "inherit" }}
+                              title="Xem hồ sơ cá nhân"
+                            >
                               <strong style={{ fontSize: "0.82rem", display: "block" }}>{u.displayName}</strong>
                               <span style={{ fontSize: "0.72rem", color: "#777" }}>@{u.username}</span>
-                            </div>
+                            </Link>
 
                             <button
                               type="button"
