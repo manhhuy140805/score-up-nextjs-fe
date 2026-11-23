@@ -276,6 +276,18 @@ export async function getIpaBatch(rawWords: string[]): Promise<Record<string, st
           saveToLocalStorage(clean, normalized, IPA_CACHE_TTL_MS);
         }
       }
+
+      // Negative-cache any words in chunk that backend omitted from response
+      for (const w of chunk) {
+        if (!(w in resultMap)) {
+          resultMap[w] = null;
+          inMemoryIpaCache.set(w, {
+            ipa: null,
+            expiresAt: Date.now() + IPA_CACHE_TTL_MS,
+          });
+          saveToLocalStorage(w, null, IPA_CACHE_TTL_MS);
+        }
+      }
     } catch {
       for (const w of chunk) {
         if (!(w in resultMap)) {

@@ -3,7 +3,13 @@
 // ============================================================
 
 import { useState, useEffect } from "react";
-import { getIpaForWord } from "@/services/ipa.service";
+import {
+  getIpaForWord,
+  cleanWordForLookup,
+  normalizeIpaSymbols,
+} from "@/services/ipa.service";
+
+export { cleanWordForLookup, normalizeIpaSymbols };
 
 // In-memory runtime cache for ultrafast 0ms re-lookups
 const ipaMemoryCache: Record<string, string> = {
@@ -12,83 +18,12 @@ const ipaMemoryCache: Record<string, string> = {
   "variable": "ˈveə.ri.ə.bl",
   "variation": "ˌveə.riˈeɪ.ʃn",
   "variety": "vəˈraɪ.ə.ti",
-  "vary": "ˈveə.ri"
+  "vary": "ˈveə.ri",
 };
 
 // Cache key prefix for localStorage
-const CACHE_PREFIX = "toeic_ipa_v5_";
-
-/**
- * Intelligent clean word extractor for any raw vocabulary string
- */
-export function cleanWordForLookup(raw: string): string {
-  if (!raw) return "";
-  let str = raw.trim();
-
-  // 1. Strip choice prefix e.g. "A. postpone", "(B) delay", "1. postpone", "Câu 1: postpone"
-  str = str.replace(/^(?:[A-D][\.\)]|\([A-D]\))\s*/i, "");
-  str = str.replace(/^(?:(?:\d+[\.\)]|(?:câu|question)\s*\d+[:\.]?))\s*/i, "");
-
-  // 2. Strip Vietnamese notes e.g. "postpone - trì hoãn", "postpone: trì hoãn", "postpone ➔ hoãn"
-  str = str.replace(/[\-–—:➔=>].*$/, "");
-
-  // 3. Strip part-of-speech annotations e.g. "(v)", "(noun)", "(adj)", "/n/", "[v]"
-  str = str.replace(/\s*[\(\[\/][a-z\s,\.\/]+[\)\]\/]\s*$/i, "");
-
-  // 4. Strip multiple choices separated by comma or slash e.g. "applicant/candidate" -> "applicant"
-  if (str.includes("/")) {
-    str = str.split("/")[0].trim();
-  }
-  if (str.includes(",")) {
-    str = str.split(",")[0].trim();
-  }
-
-  // 5. Clean punctuation & lowercase
-  str = str.toLowerCase().trim();
-  str = str.replace(/^[^a-z0-9]+/i, "").replace(/[^a-z0-9\-]+$/i, "");
-
-  return str;
-}
-
-/**
- * Clean & standardize raw phonetic IPA string while preserving syllable break dots
- */
-export function normalizeIpaSymbols(rawIpa: string): string {
-  if (!rawIpa) return "";
-  let s = rawIpa.trim();
-
-  // Strip outer slashes, brackets, whitespace
-  s = s.replace(/^[\/\[\s]+|[\/\]\s]+$/g, "");
-
-  // Convert non-standard / dialect symbols to standard learner IPA
-  s = s.replace(/ɹ/g, "r");
-  s = s.replace(/ɛə/g, "eə");
-  s = s.replace(/eɪə/g, "eɪ.ə");
-  s = s.replace(/eəri/g, "eə.ri");
-  s = s.replace(/ɫ/g, "l");
-
-  // Fix misplaced stress mark after initial consonants e.g. v'ɛ or vˈe -> ˈve
-  s = s.replace(/^([bcdfghjklmnpqrstvwxyz]+)['ˈ]/i, "ˈ$1");
-  s = s.replace(/([aeiouəɪʊeəaɪɔɪaʊəʊ])([bcdfghjklmnpqrstvwxyz]+)['ˈ]/gi, "$1.ˈ$2");
-  s = s.replace(/'/g, "ˈ");
-
-  // Fix unstressed endings that should use schwa /ə/
-  s = s.replace(/iʌnt$/g, "i.ənt");
-  s = s.replace(/ʌnt$/g, "ənt");
-  s = s.replace(/ʌn$/g, "ən");
-  s = s.replace(/ʌs$/g, "əs");
-  s = s.replace(/ʌl$/g, "əl");
-  s = s.replace(/ʌm$/g, "əm");
-
-  // Clean up formatting of syllable dots and stress marks
-  s = s.replace(/\.+/g, ".");
-  s = s.replace(/^\.|\.$/g, "");
-  s = s.replace(/\.ˈ/g, ".ˈ");
-  s = s.replace(/ˈ\./g, "ˈ");
-  s = s.replace(/ˈ+/g, "ˈ").trim();
-
-  return s;
-}
+const CACHE_PREFIX = "scoreup_ipa_v2_";
+const LEGACY_CACHE_PREFIX = "toeic_ipa_v5_";
 
 /**
  * Synchronous / instant IPA retrieval from cache (0ms)
@@ -105,10 +40,18 @@ export function getInstantIPA(word: string): string | null {
   // 2. LocalStorage cache
   if (typeof window !== "undefined") {
     try {
-      const cached = localStorage.getItem(`${CACHE_PREFIX}${clean}`);
-      if (cached !== null) {
-        ipaMemoryCache[clean] = cached;
-        return cached || null;
+      const raw = localStorage.getItem(`${CACHE_PREFIX}${clean}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && Date.now() <= parsed.expiresAt) {
+          ipaMemoryCache[clean] = parsed.ipa || "";
+          return parsed.ipa || null;
+        }
+      }
+      const legacyCached = localStorage.getItem(`${LEGACY_CACHE_PREFIX}${clean}`);
+      if (legacyCached !== null) {
+        ipaMemoryCache[clean] = legacyCached;
+        return legacyCached || null;
       }
     } catch {}
   }
