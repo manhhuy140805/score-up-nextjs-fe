@@ -17,6 +17,7 @@ import { LookupTarget } from "../types";
 import { DictionaryEntry, DictionarySense } from "@/lib/dictionary/types";
 import { extractSubWords, cleanWord } from "../utils/textTokenizer";
 import { lookupDictionary, playDictionaryAudio } from "@/services/dictionary.service";
+import { translateText } from "@/services/translation.service";
 
 export interface ContextualLookupPopoverProps {
   selectedTarget: LookupTarget | null;
@@ -229,12 +230,11 @@ export function ContextualLookupPopover({
     const isMulti = targetWord.split(/\s+/).length > 1;
 
     if (isMulti && !activeTarget.meaning) {
-      fetch(`/api/translate?text=${encodeURIComponent(targetWord)}`)
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
+      translateText(targetWord, "en", "vi")
+        .then((trans) => {
           if (!isMounted) return;
-          if (data?.translation) {
-            setPhraseTranslation(data.translation);
+          if (trans) {
+            setPhraseTranslation(trans);
           }
         })
         .catch(() => {});
@@ -317,12 +317,11 @@ export function ContextualLookupPopover({
     setIsLoadingSentence(true);
     setSentenceTranslation("");
 
-    fetch(`/api/translate?text=${encodeURIComponent(rawSentence)}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
+    translateText(rawSentence, "en", "vi")
+      .then((trans) => {
         if (!isMounted) return;
-        if (data?.translation) {
-          setSentenceTranslation(data.translation);
+        if (trans) {
+          setSentenceTranslation(trans);
         } else {
           setSentenceTranslation("Không thể tải bản dịch câu lúc này.");
         }

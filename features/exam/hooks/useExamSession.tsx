@@ -22,6 +22,7 @@ import { gradeTestSubmission } from "../utils/smartGrading";
 import { getCompletedQuestion, getQuestionTranslation } from "../utils/textHelpers";
 import { playSpeechAudio } from "../utils/speech";
 import { scrollToTopInstant } from "../utils/scrollHelpers";
+import { translateText } from "@/services/translation.service";
 
 const VALID_MODES: StudyMode[] = [
   "pos",
@@ -791,12 +792,8 @@ export function useExamSession(testId: string) {
     ) {
       setTranslatingQuestionIds((prev) => new Set(prev).add(currentQ.id));
 
-      void fetch(`/api/translate?text=${encodeURIComponent(completedQuestion)}`)
-        .then(async (response) => {
-          if (!response.ok) return;
-          const data: { translation?: unknown } = await response.json();
-          const translatedText =
-            typeof data.translation === "string" ? data.translation.trim() : "";
+      void translateText(completedQuestion, "en", "vi")
+        .then((translatedText) => {
           if (translatedText) {
             setAutoTranslations((prev) => ({
               ...prev,

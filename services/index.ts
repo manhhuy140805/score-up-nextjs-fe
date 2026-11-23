@@ -8,3 +8,4 @@ export * from "./notification.service";
 export * from "./auth.service";
 export * from "./dictionary.service";
 export * from "./ipa.service";
+export * from "./translation.service";
