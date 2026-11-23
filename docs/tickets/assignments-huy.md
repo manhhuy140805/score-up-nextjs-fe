@@ -242,7 +242,7 @@ Viết lại `services/notification.service.ts` và `app/notifications/page.tsx`
 
 # [FE-11: Notifications] — Thông báo Đẩy Realtime qua WebSocket Gateway
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-11-notifications-realtime-socket`
 - **Pull Request:** `[FE] FE-11 - Thông báo Đẩy Realtime qua WebSocket Gateway`

@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { useNotificationSocket } from "@/hooks/useNotificationSocket";
 import {
   BookOpen,
   Sparkles,
@@ -53,6 +54,16 @@ export default function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const { unreadCount, latestNotification, clearLatestNotification } = useNotificationSocket(!!user);
+
+  // Tự động đóng toast thông báo sau 5 giây
+  useEffect(() => {
+    if (!latestNotification) return;
+    const timer = setTimeout(() => {
+      clearLatestNotification();
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [latestNotification, clearLatestNotification]);
 
 
   // Handle click outside to close user submenu
@@ -211,7 +222,21 @@ export default function Navbar() {
               {loading ? (
                 <div className="w-28 sm:w-36 h-10 rounded-full bg-white/10 animate-pulse shrink-0" />
               ) : user ? (
-                <div className="relative shrink-0" ref={userMenuRef}>
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  <Link
+                    href="/notifications"
+                    className="relative p-2 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+                    title="Thông báo"
+                  >
+                    <Bell size={18} />
+                    {unreadCount > 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center animate-pulse shadow-xs">
+                        {unreadCount > 99 ? "99+" : unreadCount}
+                      </span>
+                    )}
+                  </Link>
+
+                  <div className="relative shrink-0" ref={userMenuRef}>
                   {/* TRIGGER: AVATAR + NICKNAME */}
                   <button
                     type="button"
@@ -341,7 +366,14 @@ export default function Navbar() {
                             <Bell size={16} className="text-slate-400 group-hover:text-[var(--color-primary)] transition-colors shrink-0" />
                             <span className="truncate">Thông báo</span>
                           </div>
-                          <ChevronRight size={14} className="text-slate-300 group-hover:text-slate-500 group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
+                          <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                            {unreadCount > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold">
+                                {unreadCount > 99 ? "99+" : unreadCount}
+                              </span>
+                            )}
+                            <ChevronRight size={14} className="text-slate-300 group-hover:text-slate-500 group-hover:translate-x-0.5 transition-all shrink-0" />
+                          </div>
                         </Link>
 
                         <Link
@@ -388,7 +420,8 @@ export default function Navbar() {
                     </div>
                   )}
                 </div>
-              ) : (
+              </div>
+            ) : (
                 /* GUEST ACTIONS: 1 NÚT BẮT ĐẦU NGAY DUY NHẤT */
                 <Link
                   href={loginHref}
@@ -586,7 +619,14 @@ export default function Navbar() {
                         <Bell size={15} />
                         Thông báo
                       </span>
-                      <ChevronRight size={14} className="text-white/40" />
+                      <div className="flex items-center gap-1.5">
+                        {unreadCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold">
+                            {unreadCount > 99 ? "99+" : unreadCount}
+                          </span>
+                        )}
+                        <ChevronRight size={14} className="text-white/40" />
+                      </div>
                     </Link>
                     <Link
                       href="/settings"
@@ -622,6 +662,43 @@ export default function Navbar() {
           </div>
         )}
       </header>
+
+      {/* REALTIME TOAST NOTIFICATION POPUP */}
+      {latestNotification && (
+        <div className="fixed bottom-5 right-5 z-50 max-w-sm w-full bg-white rounded-2xl shadow-2xl border border-slate-200/80 p-4 flex items-start gap-3 animate-fadeIn">
+          <div className="p-2 rounded-xl bg-amber-500/10 text-amber-600 shrink-0 mt-0.5">
+            <Bell size={18} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-1">
+              <h4 className="text-xs font-bold text-slate-900 truncate">
+                {latestNotification.title}
+              </h4>
+              <span className="text-[10px] text-slate-400 shrink-0">vừa xong</span>
+            </div>
+            <p className="text-xs text-slate-600 line-clamp-2 mt-1">
+              {latestNotification.message}
+            </p>
+            {latestNotification.actionUrl && (
+              <Link
+                href={latestNotification.actionUrl}
+                onClick={clearLatestNotification}
+                className="inline-block mt-2 text-[11px] font-semibold text-[var(--color-primary)] hover:underline"
+              >
+                {latestNotification.actionLabel || "Xem chi tiết →"}
+              </Link>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={clearLatestNotification}
+            className="text-slate-400 hover:text-slate-600 p-1 shrink-0 -mr-1 -mt-1 cursor-pointer"
+            title="Đóng thông báo"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
     </>
   );
 }
