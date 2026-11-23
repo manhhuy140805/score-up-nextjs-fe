@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -14,11 +14,14 @@ import {
   subscribeMessages,
   sendMessage
 } from "@/lib/chat";
-import { UserProfile, FriendRequest, Conversation, ChatMessage } from "@/types";
+import { UserProfile, FriendRequest, Conversation, ChatMessage, FriendUser } from "@/types";
+import { socialService } from "@/services/social.service";
 import {
   MessageSquare,
   Search,
   UserPlus,
+  UserMinus,
+  UserCheck,
   Bell,
   Users,
   ArrowLeft,
@@ -55,10 +58,89 @@ export default function CommunityPage() {
   const [loadingOlder, setLoadingOlder] = useState<boolean>(false);
   const [inputMessage, setInputMessage] = useState("");
 
+  // 5. Danh sách bạn bè REST API (FE-12)
+  const [friends, setFriends] = useState<FriendUser[]>([]);
+  const [friendsLoading, setFriendsLoading] = useState<boolean>(true);
+  const [sidebarTab, setSidebarTab] = useState<"conversations" | "friends">("conversations");
+  const [unfriendingId, setUnfriendingId] = useState<string | null>(null);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const isAutoScrollEnabledRef = useRef<boolean>(true);
   const prevScrollHeightRef = useRef<number>(0);
+
+  // Tải danh sách bạn bè qua GET /api/v1/social/friends
+  const loadFriends = useCallback(async () => {
+    if (!user) return;
+    setFriendsLoading(true);
+    try {
+      const list = await socialService.getFriends();
+      setFriends(list);
+    } catch (err) {
+      console.error("Failed to load friends list:", err);
+    } finally {
+      setFriendsLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    loadFriends();
+  }, [loadFriends]);
+
+  // Hủy kết bạn qua DELETE /api/v1/social/friends/:friendId
+  const handleUnfriend = async (friendId: string, displayName?: string) => {
+    const name = displayName || "người dùng này";
+    if (typeof window !== "undefined") {
+      const ok = window.confirm(`Bạn có chắc chắn muốn hủy kết bạn với ${name}?`);
+      if (!ok) return;
+    }
+
+    setUnfriendingId(friendId);
+    try {
+      await socialService.unfriend(friendId);
+      setFriends((prev) =>
+        prev.filter((f) => f.id !== friendId && f.uid !== friendId && f.friendId !== friendId)
+      );
+    } catch (err) {
+      console.error("Failed to unfriend:", err);
+      if (typeof window !== "undefined") {
+        alert("Không thể hủy kết bạn lúc này. Vui lòng thử lại!");
+      }
+    } finally {
+      setUnfriendingId(null);
+    }
+  };
+
+  // Mở hội thoại với một bạn bè từ danh sách
+  const handleStartChatWithFriend = (friend: FriendUser) => {
+    if (!user) return;
+    const partnerId = friend.id || friend.uid || friend.friendId || "";
+    const existing = conversations.find((c) => c.participants.includes(partnerId));
+    if (existing) {
+      setActiveConversation(existing);
+    } else {
+      const convId = [user.uid, partnerId].sort().join("_");
+      const syntheticConv: Conversation = {
+        id: convId,
+        participants: [user.uid, partnerId],
+        participantProfiles: {
+          [user.uid]: {
+            displayName: user.displayName || "Bạn",
+            username: user.email ? user.email.replace("@toeic.local", "") : "user",
+          },
+          [partnerId]: {
+            displayName: friend.displayName,
+            username: friend.username,
+          },
+        },
+        lastMessage: "",
+        updatedAt: new Date().toISOString(),
+      };
+      setActiveConversation(syntheticConv);
+    }
+    setMobileView("chat");
+    isAutoScrollEnabledRef.current = true;
+  };
 
   // Lắng nghe Realtime Lời mời kết bạn và Danh sách hội thoại
   useEffect(() => {
@@ -456,68 +538,243 @@ export default function CommunityPage() {
                 </div>
               )}
 
-              {/* DANH SÁCH HỘI THOẠI / BẠN BÈ */}
+              {/* TABS CHỌN GIỮA HỘI THOẠI VÀ BẠN BÈ */}
               <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "0.85rem", fontWeight: 800, marginBottom: "8px" }}>
-                  <Users size={16} />
-                  <span>Bạn bè ({conversations.length}):</span>
-                </span>
+                <div style={{ display: "flex", gap: "6px", marginBottom: "8px" }}>
+                  <button
+                    type="button"
+                    onClick={() => setSidebarTab("conversations")}
+                    style={{
+                      flex: 1,
+                      padding: "6px 8px",
+                      borderRadius: "6px",
+                      fontSize: "0.8rem",
+                      fontWeight: 800,
+                      cursor: "pointer",
+                      border: "1.5px solid var(--color-dark)",
+                      backgroundColor: sidebarTab === "conversations" ? "var(--color-lime)" : "#FFF",
+                      boxShadow: sidebarTab === "conversations" ? "1.5px 1.5px 0 var(--color-dark)" : "none",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "4px"
+                    }}
+                  >
+                    <MessageSquare size={13} />
+                    <span>Hội thoại ({conversations.length})</span>
+                  </button>
 
-                {conversations.length === 0 ? (
-                  <div style={{ textAlign: "center", padding: "24px 10px", color: "#777", fontSize: "0.82rem" }}>
-                    <p style={{ margin: "0 0 6px" }}>Chưa có bạn bè nào.</p>
-                    <p style={{ margin: 0, fontSize: "0.75rem" }}>Tìm kiếm bạn học ở trên để gửi lời mời kết bạn!</p>
-                  </div>
-                ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "6px", overflowY: "auto", flex: 1 }}>
-                    {conversations.map((conv) => {
-                      const isSelected = activeConversation?.id === conv.id;
-                      const partner = getPartnerProfile(conv);
+                  <button
+                    type="button"
+                    onClick={() => setSidebarTab("friends")}
+                    style={{
+                      flex: 1,
+                      padding: "6px 8px",
+                      borderRadius: "6px",
+                      fontSize: "0.8rem",
+                      fontWeight: 800,
+                      cursor: "pointer",
+                      border: "1.5px solid var(--color-dark)",
+                      backgroundColor: sidebarTab === "friends" ? "var(--color-lime)" : "#FFF",
+                      boxShadow: sidebarTab === "friends" ? "1.5px 1.5px 0 var(--color-dark)" : "none",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "4px"
+                    }}
+                  >
+                    <Users size={13} />
+                    <span>Bạn bè ({friends.length})</span>
+                  </button>
+                </div>
 
-                      return (
-                        <div
-                          key={conv.id}
-                          onClick={() => {
-                            setActiveConversation(conv);
-                            setMobileView("chat");
-                            isAutoScrollEnabledRef.current = true;
-                          }}
-                          style={{
-                            padding: "10px 12px",
-                            borderRadius: "8px",
-                            border: "1.5px solid var(--color-dark)",
-                            backgroundColor: isSelected ? "var(--color-lime)" : "#FFF",
-                            boxShadow: isSelected ? "1.5px 1.5px 0 var(--color-dark)" : "none",
-                            cursor: "pointer",
-                            transition: "all 0.15s ease"
-                          }}
-                        >
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <span style={{ fontWeight: 800, fontSize: "0.88rem" }}>
-                              {partner.displayName}
-                            </span>
-                            <span style={{ fontSize: "0.72rem", color: "#666" }}>
-                              @{partner.username}
-                            </span>
+                {/* NỘI DUNG TAB 1: DANH SÁCH HỘI THOẠI */}
+                {sidebarTab === "conversations" ? (
+                  conversations.length === 0 ? (
+                    <div style={{ textAlign: "center", padding: "24px 10px", color: "#777", fontSize: "0.82rem" }}>
+                      <p style={{ margin: "0 0 6px" }}>Chưa có hội thoại nào.</p>
+                      <p style={{ margin: 0, fontSize: "0.75rem" }}>Tìm kiếm bạn học hoặc vào tab Bạn bè để nhắn tin!</p>
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "6px", overflowY: "auto", flex: 1 }}>
+                      {conversations.map((conv) => {
+                        const isSelected = activeConversation?.id === conv.id;
+                        const partner = getPartnerProfile(conv);
+
+                        return (
+                          <div
+                            key={conv.id}
+                            onClick={() => {
+                              setActiveConversation(conv);
+                              setMobileView("chat");
+                              isAutoScrollEnabledRef.current = true;
+                            }}
+                            style={{
+                              padding: "10px 12px",
+                              borderRadius: "8px",
+                              border: "1.5px solid var(--color-dark)",
+                              backgroundColor: isSelected ? "var(--color-lime)" : "#FFF",
+                              boxShadow: isSelected ? "1.5px 1.5px 0 var(--color-dark)" : "none",
+                              cursor: "pointer",
+                              transition: "all 0.15s ease"
+                            }}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                              <span style={{ fontWeight: 800, fontSize: "0.88rem" }}>
+                                {partner.displayName}
+                              </span>
+                              <span style={{ fontSize: "0.72rem", color: "#666" }}>
+                                @{partner.username}
+                              </span>
+                            </div>
+                            {conv.lastMessage && (
+                              <p
+                                style={{
+                                  margin: "3px 0 0",
+                                  fontSize: "0.78rem",
+                                  color: "#555",
+                                  whiteSpace: "nowrap",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis"
+                                }}
+                              >
+                                {conv.lastMessage}
+                              </p>
+                            )}
                           </div>
-                          {conv.lastMessage && (
-                            <p
-                              style={{
-                                margin: "3px 0 0",
-                                fontSize: "0.78rem",
-                                color: "#555",
-                                whiteSpace: "nowrap",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis"
-                              }}
-                            >
-                              {conv.lastMessage}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+                  )
+                ) : (
+                  /* NỘI DUNG TAB 2: DANH SÁCH BẠN BÈ REST API (FE-12) */
+                  friendsLoading ? (
+                    <div style={{ textAlign: "center", padding: "24px 10px", color: "#777", fontSize: "0.82rem" }}>
+                      <Loader2 size={20} className="animate-spin" style={{ margin: "0 auto 6px" }} />
+                      <p style={{ margin: 0 }}>Đang tải danh sách bạn bè...</p>
+                    </div>
+                  ) : friends.length === 0 ? (
+                    <div style={{ textAlign: "center", padding: "24px 10px", color: "#777", fontSize: "0.82rem" }}>
+                      <p style={{ margin: "0 0 6px" }}>Chưa có bạn bè nào trong danh sách.</p>
+                      <p style={{ margin: 0, fontSize: "0.75rem" }}>Tìm kiếm bạn học ở trên để kết nối và học tập cùng nhau!</p>
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "6px", overflowY: "auto", flex: 1 }}>
+                      {friends.map((friend) => {
+                        const fId = friend.id || friend.uid || friend.friendId || "";
+                        const isOnline = friend.status === "online";
+                        const isUnfriending = unfriendingId === fId;
+
+                        return (
+                          <div
+                            key={fId}
+                            style={{
+                              padding: "8px 10px",
+                              borderRadius: "8px",
+                              border: "1.5px solid var(--color-dark)",
+                              backgroundColor: "#FFF",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: "8px"
+                            }}
+                          >
+                            <div style={{ display: "flex", alignItems: "center", gap: "8px", overflow: "hidden", minWidth: 0, flex: 1 }}>
+                              <div style={{ position: "relative", width: "32px", height: "32px", flexShrink: 0 }}>
+                                <div
+                                  style={{
+                                    width: "32px",
+                                    height: "32px",
+                                    borderRadius: "50%",
+                                    backgroundColor: "#E2E8F0",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    fontSize: "0.85rem",
+                                    fontWeight: 800,
+                                    color: "#0F172A",
+                                    overflow: "hidden"
+                                  }}
+                                >
+                                  {friend.displayName.charAt(0).toUpperCase()}
+                                </div>
+                                <span
+                                  style={{
+                                    position: "absolute",
+                                    bottom: 0,
+                                    right: 0,
+                                    width: "9px",
+                                    height: "9px",
+                                    borderRadius: "50%",
+                                    backgroundColor: isOnline ? "#10B981" : "#94A3B8",
+                                    border: "1.5px solid #FFF"
+                                  }}
+                                  title={isOnline ? "Trực tuyến" : "Ngoại tuyến"}
+                                />
+                              </div>
+                              <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                <Link
+                                  href={`/profile/${fId}`}
+                                  style={{ textDecoration: "none", color: "inherit", fontWeight: 800, fontSize: "0.84rem", display: "block" }}
+                                  className="hover:underline"
+                                  title="Xem hồ sơ"
+                                >
+                                  {friend.displayName}
+                                </Link>
+                                <span style={{ fontSize: "0.72rem", color: "#666", display: "block" }}>
+                                  @{friend.username} &bull; {isOnline ? "Online" : "Offline"}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div style={{ display: "flex", alignItems: "center", gap: "4px", flexShrink: 0 }}>
+                              <button
+                                type="button"
+                                onClick={() => handleStartChatWithFriend(friend)}
+                                className="btn btn-lime"
+                                style={{
+                                  padding: "4px 8px",
+                                  fontSize: "0.72rem",
+                                  borderRadius: "6px",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "3px"
+                                }}
+                                title="Nhắn tin"
+                              >
+                                <MessageSquare size={12} />
+                                <span>Chat</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleUnfriend(fId, friend.displayName)}
+                                disabled={isUnfriending}
+                                style={{
+                                  background: "none",
+                                  border: "1px solid #E2E8F0",
+                                  borderRadius: "6px",
+                                  padding: "4px 6px",
+                                  fontSize: "0.72rem",
+                                  color: "#EF4444",
+                                  cursor: "pointer",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  opacity: isUnfriending ? 0.5 : 1
+                                }}
+                                title="Hủy kết bạn"
+                              >
+                                {isUnfriending ? (
+                                  <Loader2 size={12} className="animate-spin" />
+                                ) : (
+                                  <UserMinus size={12} />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )
                 )}
               </div>
             </div>
@@ -560,15 +817,82 @@ export default function CommunityPage() {
                         <span>Danh sách</span>
                       </button>
                       <div>
-                        <h4 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 800, display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                          <MessageSquare size={16} />
-                          <span>{getPartnerProfile(activeConversation).displayName}</span>
-                        </h4>
-                        <span style={{ fontSize: "0.75rem", color: "#777", display: "block" }}>
-                          @{getPartnerProfile(activeConversation).username} &bull; Trực tuyến
-                        </span>
+                        {(() => {
+                          const partnerId = activeConversation.participants.find((id) => id !== user.uid) || "";
+                          const partner = getPartnerProfile(activeConversation);
+                          return (
+                            <>
+                              <Link
+                                href={partnerId ? `/profile/${partnerId}` : "#"}
+                                style={{ textDecoration: "none", color: "inherit" }}
+                                title="Xem hồ sơ cá nhân"
+                              >
+                                <h4 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 800, display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                                  <MessageSquare size={16} />
+                                  <span className="hover:underline">{partner.displayName}</span>
+                                </h4>
+                              </Link>
+                              <span style={{ fontSize: "0.75rem", color: "#777", display: "block" }}>
+                                @{partner.username} &bull; Trực tuyến
+                              </span>
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
+
+                    {(() => {
+                      const partnerId = activeConversation.participants.find((id) => id !== user.uid) || "";
+                      const partner = getPartnerProfile(activeConversation);
+                      if (!partnerId) return null;
+
+                      return (
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                          <Link
+                            href={`/profile/${partnerId}`}
+                            className="btn btn-outline"
+                            style={{
+                              padding: "4px 8px",
+                              fontSize: "0.75rem",
+                              textDecoration: "none",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "4px"
+                            }}
+                            title="Xem hồ sơ"
+                          >
+                            <UserCheck size={13} />
+                            <span>Hồ sơ</span>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleUnfriend(partnerId, partner.displayName)}
+                            disabled={unfriendingId === partnerId}
+                            style={{
+                              background: "none",
+                              border: "1px solid #FCA5A5",
+                              borderRadius: "6px",
+                              padding: "4px 8px",
+                              fontSize: "0.75rem",
+                              color: "#DC2626",
+                              cursor: "pointer",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "4px",
+                              opacity: unfriendingId === partnerId ? 0.6 : 1
+                            }}
+                            title="Hủy kết bạn"
+                          >
+                            {unfriendingId === partnerId ? (
+                              <Loader2 size={13} className="animate-spin" />
+                            ) : (
+                              <UserMinus size={13} />
+                            )}
+                            <span>Hủy kết bạn</span>
+                          </button>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* MESSAGES SCROLL AREA VỚI LAZY LOADING */}

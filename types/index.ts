@@ -285,6 +285,21 @@ export interface NotificationItem {
   senderName?: string;
 }
 
+export interface FriendUser {
+  id: string;
+  uid?: string;
+  friendId?: string;
+  username: string;
+  displayName: string;
+  fullName?: string;
+  photoURL?: string;
+  avatarUrl?: string;
+  bio?: string;
+  status?: "online" | "offline" | "idle" | string;
+  lastActive?: string;
+  createdAt?: string;
+}
+
 export interface FriendRequest {
   id: string;
   senderId: string;

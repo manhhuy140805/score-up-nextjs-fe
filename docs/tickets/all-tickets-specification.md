@@ -265,7 +265,7 @@ Kết nối Socket.io client lắng nghe sự kiện thông báo đẩy khi ngư
 
 # [FE-12: Social] — Quản lý Danh sách Bạn bè & Hủy Kết bạn
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-12-social-friends-management`
 - **Pull Request:** `[FE] FE-12 - Quản lý Danh sách Bạn bè & Hủy Kết bạn`
@@ -280,9 +280,9 @@ Hiển thị danh sách bạn bè học tập trong `app/community/page.tsx` và
 - Hủy kết bạn: `DELETE /api/v1/social/friends/:friendId`.
 
 ## Acceptance Criteria
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/social/friends, DELETE /api/v1/social/friends/:friendId`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/social/friends, DELETE /api/v1/social/friends/:friendId`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
