@@ -63,6 +63,54 @@ export function disconnectSocket(): void {
 }
 
 /**
+ * Tham gia phòng chat conversation
+ */
+export function joinConversation(conversationId: string): void {
+  if (!conversationId) return;
+  const socket = getSocket();
+  socket.emit("join_conversation", { conversationId });
+}
+
+/**
+ * Rời phòng chat conversation
+ */
+export function leaveConversation(conversationId: string): void {
+  if (!conversationId) return;
+  const socket = getSocket();
+  socket.emit("leave_conversation", { conversationId });
+}
+
+/**
+ * Gửi tin nhắn realtime qua Socket.io
+ */
+export function emitChatMessage(data: {
+  conversationId: string;
+  content: string;
+  recipientId?: string;
+  [key: string]: unknown;
+}): boolean {
+  if (!data.conversationId || !data.content?.trim()) return false;
+  const socket = getSocket();
+  socket.emit("send_message", {
+    ...data,
+    conversationId: data.conversationId,
+    content: data.content.trim(),
+    text: data.content.trim(),
+    recipientId: data.recipientId,
+  });
+  return true;
+}
+
+/**
+ * Gửi trạng thái đang soạn thảo (typing / stop_typing)
+ */
+export function emitChatTyping(conversationId: string, isTyping: boolean = true): void {
+  if (!conversationId) return;
+  const socket = getSocket();
+  socket.emit(isTyping ? "typing" : "stop_typing", { conversationId });
+}
+
+/**
  * Hook cho unit test tiêm mock socket instance
  */
 export function setSocketInstanceForTesting(mockSocket: Socket | null): void {
