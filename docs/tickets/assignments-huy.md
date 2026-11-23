@@ -288,7 +288,7 @@ Hiển thị danh sách bạn bè học tập trong `app/community/page.tsx` và
 
 # [FE-13: Social] — Gửi, Nhận & Phản hồi Lời mời Kết bạn
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-13-social-friend-requests`
 - **Pull Request:** `[FE] FE-13 - Gửi, Nhận & Phản hồi Lời mời Kết bạn`
