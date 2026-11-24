@@ -42,7 +42,7 @@
 - Produces:
   - Unit tests validating all behaviors of `fetchCommunityModules` and backward delegation
 
-- [ ] **Step 1: Write failing unit tests for `fetchCommunityModules`**
+- [x] **Step 1: Write failing unit tests for `fetchCommunityModules`**
 
 Tạo file `tests/community-study-modules.test.ts` kiểm thử các trường hợp:
 1. `fetchCommunityModules` gọi `GET /community/study-modules` kèm đúng query params `{ search, author, minVocab }`.
@@ -52,7 +52,7 @@ Tạo file `tests/community-study-modules.test.ts` kiểm thử các trường h
 5. Fallback về danh sách học phần mẫu (seed modules) khi cả backend và cache đều rỗng.
 6. `fetchCommunityModules` trong `services/module.service.ts` chuyển tiếp chính xác sang `study-module.service.ts`.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npx tsx --test tests/community-study-modules.test.ts`
 Expected: FAIL với lỗi import hoặc hàm chưa hỗ trợ query params / cache key.
@@ -76,7 +76,7 @@ Expected: FAIL với lỗi import hoặc hàm chưa hỗ trợ query params / ca
   - `export async function fetchCommunityModules(params?: CommunityStudyModulesQueryParams): Promise<UserStudyModule[]>`
   - Re-exported in `services/module.service.ts` and `services/index.ts`
 
-- [ ] **Step 1: Implement `fetchCommunityModules` in `services/study-module.service.ts`**
+- [x] **Step 1: Implement `fetchCommunityModules` in `services/study-module.service.ts`**
 
 1. Khai báo interface `CommunityStudyModulesQueryParams`.
 2. Khai báo hàm lưu/đọc `localStorage`: `LOCAL_COMMUNITY_MODULES_KEY = "scoreup_community_study_modules"`.
@@ -89,7 +89,7 @@ Expected: FAIL với lỗi import hoặc hàm chưa hỗ trợ query params / ca
    - Nếu cache rỗng, nạp học phần seed mẫu từ `getSampleModulesForSeedFolder("community_folder_part5")` và `getSampleModulesForSeedFolder("community_folder_vocab600")`.
 4. Thêm `fetchCommunityModules` vào `studyModuleService` object export.
 
-- [ ] **Step 2: Update `services/module.service.ts` & re-export**
+- [x] **Step 2: Update `services/module.service.ts` & re-export**
 
 1. Import `fetchCommunityModules as fetchCommunityModulesApi` và `CommunityStudyModulesQueryParams` từ `./study-module.service`.
 2. Thay thế toàn bộ hàm `fetchCommunityModules` cũ (hơn 150 dòng Firestore queries) bằng việc chuyển tiếp:
@@ -104,12 +104,12 @@ Expected: FAIL với lỗi import hoặc hàm chưa hỗ trợ query params / ca
 4. Re-export `fetchCommunityModules` và `type CommunityStudyModulesQueryParams`.
 5. Re-export trong `services/index.ts`.
 
-- [ ] **Step 3: Run unit tests to verify they pass**
+- [x] **Step 3: Run unit tests to verify they pass**
 
 Run: `npx tsx --test tests/community-study-modules.test.ts`
 Expected: PASS toàn bộ các test cases.
 
-- [ ] **Step 4: Commit Task 2 changes**
+- [x] **Step 4: Commit Task 2 changes**
 
 ```bash
 git add tests/community-study-modules.test.ts services/study-module.service.ts services/module.service.ts services/index.ts
@@ -129,7 +129,7 @@ git commit -m "feat(studymodules): implement fetchCommunityModules REST service 
 - Produces:
   - Enhanced client-side filter matching title, author, and vocabulary count (`(\d+)\s*(từ|câu)?` or count `>= qNum`)
 
-- [ ] **Step 1: Update `filteredTests` in `useCommunityTests.ts`**
+- [x] **Step 1: Update `filteredTests` in `useCommunityTests.ts`**
 
 Trong `filteredTests`, nâng cấp đoạn so khớp từ khóa tìm kiếm:
 ```typescript
@@ -164,12 +164,12 @@ Trong `filteredTests`, nâng cấp đoạn so khớp từ khóa tìm kiếm:
     });
 ```
 
-- [ ] **Step 2: Verify TypeScript compilation**
+- [x] **Step 2: Verify TypeScript compilation**
 
 Run: `npx tsc --noEmit`
 Expected: 0 errors.
 
-- [ ] **Step 3: Commit Task 3 changes**
+- [x] **Step 3: Commit Task 3 changes**
 
 ```bash
 git add features/community-tests/hooks/useCommunityTests.ts
@@ -183,22 +183,22 @@ git commit -m "feat(studymodules): enhance community instant filter to support v
 **Files:**
 - Modify: `docs/superpowers/plans/2026-11-24-fe-37-community-study-modules.md`
 
-- [ ] **Step 1: Run complete test suite and TypeScript check**
+- [x] **Step 1: Run complete test suite and TypeScript check**
 
 Run: `npm test ; npx tsc --noEmit`
 Expected: 100% tests pass, 0 type errors.
 
-- [ ] **Step 2: Verify zero Firestore queries remain in community study modules flow**
+- [x] **Step 2: Verify zero Firestore queries remain in community study modules flow**
 
 Run: `git grep -n "fetchCommunityModules"`
 Expected: 0 Firestore collection/document calls remain.
 
-- [ ] **Step 3: Verify PR size limits**
+- [x] **Step 3: Verify PR size limits**
 
 Run: `git diff --stat origin/main...HEAD`
 Expected: $\le 15$ files, product code diff $\le 400$ lines.
 
-- [ ] **Step 4: Push branch and create Pull Request**
+- [x] **Step 4: Push branch and create Pull Request**
 
 1. Đẩy branch lên GitHub: `git push -u origin feat/FE-37-community-study-modules-discovery`.
 2. Tạo file nội dung PR `temp_pr_body.md` và chạy `gh pr create --title "[FE] FE-37 - Khám phá Học phần Flashcard Cộng đồng" --body-file temp_pr_body.md`.
