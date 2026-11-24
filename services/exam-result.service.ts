@@ -165,6 +165,54 @@ export async function fetchUserExamResults(userId?: string): Promise<ExamResultH
 }
 
 /**
+ * 3. LẤY CHI TIẾT BÁO CÁO KẾT QUẢ BÀI THI (FE-30)
+ * Endpoint: GET /api/v1/exam-results/:id
+ */
+export async function fetchExamResultById(id: string): Promise<ExamResultResponse | null> {
+  if (!id || !id.trim()) {
+    return null;
+  }
+
+  const cleanId = id.trim();
+
+  try {
+    const encodedId = encodeURIComponent(cleanId);
+    const res = await api.get<any>(`/exam-results/${encodedId}`);
+    const data: ExamResultResponse = res && res.data ? res.data : res;
+
+    if (data && (typeof data.totalScore === "number" || typeof data.score === "number")) {
+      saveLocalResult(data);
+      return data;
+    }
+  } catch (err) {
+    console.warn(`Failed to fetch exam result ${cleanId} from backend, checking local cache:`, err);
+  }
+
+  // Fallback từ LocalStorage
+  const localList = getLocalResults();
+  const found = localList.find((item) => item.id === cleanId || item.testId === cleanId);
+  if (found) {
+    return {
+      id: found.id || cleanId,
+      testId: found.testId,
+      testTitle: found.testTitle,
+      listeningScore: found.listeningScore ?? Math.min(495, Math.max(5, Math.round(5 + (found.accuracyPct / 100) * 490 * 0.5))),
+      readingScore: found.readingScore ?? Math.min(495, Math.max(5, Math.round(5 + (found.accuracyPct / 100) * 490 * 0.5))),
+      totalScore: found.totalScore ?? 10,
+      score: found.score,
+      totalQuestions: found.totalQuestions,
+      accuracyPct: found.accuracyPct,
+      timeSpentSeconds: found.timeSpentSeconds || 0,
+      completedAt: found.completedAt || new Date().toISOString(),
+      studyMode: found.studyMode,
+      userAnswers: found.userAnswers,
+    };
+  }
+
+  return null;
+}
+
+/**
  * Hàm tương thích ngược với callers cũ
  */
 export async function saveExamResult(result: ExamResultHistory): Promise<void> {
@@ -184,6 +232,7 @@ export async function saveExamResult(result: ExamResultHistory): Promise<void> {
 export const examResultService = {
   submitExamResult,
   fetchUserExamResults,
+  fetchExamResultById,
   saveExamResult,
   calculateToeicScoreFallback,
 };

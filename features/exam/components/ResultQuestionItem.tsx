@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import IpaBadge from "@/components/IpaBadge";
 import { StudyMode } from "@/types";
 import { TransformedQuestion } from "../types";
@@ -7,7 +7,8 @@ import {
   getQuestionDisplayExample,
   getQuestionDisplayExampleVi
 } from "../utils/textHelpers";
-import { Clock, RotateCcw, CheckCircle2, XCircle, ArrowRight } from "lucide-react";
+import { playSpeechAudio } from "../utils/speech";
+import { Clock, RotateCcw, CheckCircle2, XCircle, ArrowRight, Volume2, FileText, ChevronDown, ChevronUp } from "lucide-react";
 
 interface ResultQuestionItemProps {
   q: TransformedQuestion;
@@ -65,6 +66,40 @@ export function ResultQuestionItem({
   const exampleSentence = getQuestionDisplayExample(q);
   const exampleViSentence = getQuestionDisplayExampleVi(q);
 
+  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [showTranscript, setShowTranscript] = useState(false);
+
+  const hasAudio =
+    Boolean(q.audioUrl) ||
+    Boolean(q.audioText) ||
+    Boolean(q.part && q.part >= 1 && q.part <= 4) ||
+    Boolean(q.partLabel && /part\s*[1-4]/i.test(q.partLabel));
+
+  const handlePlayAudio = () => {
+    if (isPlayingAudio) {
+      if (typeof window !== "undefined" && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+      setIsPlayingAudio(false);
+      return;
+    }
+
+    if (q.audioUrl) {
+      const audio = new Audio(q.audioUrl);
+      setIsPlayingAudio(true);
+      audio.onended = () => setIsPlayingAudio(false);
+      audio.onerror = () => setIsPlayingAudio(false);
+      audio.play().catch(() => setIsPlayingAudio(false));
+    } else {
+      const textToSpeak = q.audioText || q.targetWord || q.word || q.question;
+      if (textToSpeak) {
+        setIsPlayingAudio(true);
+        playSpeechAudio(textToSpeak, 1.0);
+        setTimeout(() => setIsPlayingAudio(false), 2500);
+      }
+    }
+  };
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-6 transition-all hover:border-slate-300">
       {/* Top Card Bar */}
@@ -82,9 +117,27 @@ export function ResultQuestionItem({
           </span>
         </div>
 
-        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/60">
-          {q.partLabel || q.partName || "Từ vựng"}
-        </span>
+        <div className="flex items-center gap-2">
+          {hasAudio && (
+            <button
+              type="button"
+              onClick={handlePlayAudio}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer border ${
+                isPlayingAudio
+                  ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                  : "bg-blue-50 text-blue-700 hover:bg-blue-100 border-blue-200/80"
+              }`}
+              title="Nghe lại âm thanh câu hỏi"
+            >
+              <Volume2 size={13} className={isPlayingAudio ? "animate-pulse" : ""} />
+              <span>{isPlayingAudio ? "Đang phát..." : "Nghe audio"}</span>
+            </button>
+          )}
+
+          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/60">
+            {q.partLabel || q.partName || "Từ vựng"}
+          </span>
+        </div>
       </div>
 
       {/* Question / Word Title & Audio */}
@@ -214,6 +267,31 @@ export function ResultQuestionItem({
           </div>
         </div>
       ) : null}
+
+      {/* Transcript Box */}
+      {q.transcript && (
+        <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-3.5 sm:p-4 text-xs sm:text-sm text-slate-700 leading-relaxed mt-3.5">
+          <button
+            type="button"
+            onClick={() => setShowTranscript((prev) => !prev)}
+            className="w-full flex items-center justify-between text-left cursor-pointer group"
+          >
+            <div className="font-bold text-[#0B2F64] flex items-center gap-1.5">
+              <FileText size={14} className="text-blue-600 shrink-0" />
+              <span>Lời thoại bài nghe (Transcript):</span>
+            </div>
+            <span className="text-xs text-blue-600 font-semibold group-hover:underline flex items-center gap-1">
+              {showTranscript ? "Thu gọn" : "Xem lời thoại"}
+              {showTranscript ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            </span>
+          </button>
+          {showTranscript && (
+            <div className="mt-2.5 pt-2.5 border-t border-slate-200/60 text-slate-800 italic bg-white p-3 rounded-lg border border-slate-200/50 leading-relaxed font-sans">
+              {q.transcript}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
