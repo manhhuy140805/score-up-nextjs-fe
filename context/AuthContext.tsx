@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { UserRole, UserProfile } from "@/types";
 import { authService, AuthResponseData } from "@/services/auth.service";
+import { userService } from "@/services/user.service";
 import { hasToken, clearTokens } from "@/lib/auth-tokens";
 
 // Chuyển username thành email ảo (giữ helper cho tương thích ngược)
@@ -36,7 +37,8 @@ interface AuthContextType {
     emailOrIdentifier: string,
     pass: string,
     photoURL?: string,
-    explicitUsername?: string
+    explicitUsername?: string,
+    otp?: string
   ) => Promise<void>;
   updateUserProfile: (
     displayName: string,
@@ -220,13 +222,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     emailOrIdentifier: string,
     pass: string,
     photoURL?: string,
-    _explicitUsername?: string
+    _explicitUsername?: string,
+    otp?: string
   ) => {
     const cleanEmail = emailOrIdentifier.trim().toLowerCase();
     const res = await authService.register({
       email: cleanEmail,
       password: pass,
       fullName: name.trim(),
+      otp,
     });
 
     const userProfile = res.user;
@@ -248,8 +252,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     realEmail?: string,
     bio?: string
   ) => {
+    try {
+      await userService.updateProfile({
+        displayName: displayName.trim(),
+        nickname: displayName.trim(),
+        ...(photoURL ? { photoURL, avatarUrl: photoURL } : {}),
+        ...(fullName ? { fullName: fullName.trim() } : {}),
+        ...(realEmail ? { realEmail: realEmail.trim().toLowerCase() } : {}),
+        ...(bio !== undefined ? { bio: bio.trim() } : {}),
+      });
+    } catch (err) {
+      console.warn("Could not sync profile to backend:", err);
+    }
+
     setProfile((prev) => {
-      if (!prev) return null;
+      if (!prev) {
+        return {
+          uid: user?.uid || `user_${Date.now()}`,
+          email: user?.email || realEmail || "",
+          displayName: displayName.trim(),
+          nickname: displayName.trim(),
+          fullName: fullName?.trim(),
+          photoURL: photoURL || null,
+          role: role || "user",
+        } as UserProfile;
+      }
       return {
         ...prev,
         displayName: displayName.trim() || prev.displayName,
@@ -262,7 +289,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     setUser((prev) => {
-      if (!prev) return null;
+      if (!prev) {
+        return {
+          uid: profile?.uid || `user_${Date.now()}`,
+          email: profile?.email || realEmail || null,
+          displayName: displayName.trim(),
+          photoURL: photoURL || null,
+        } as unknown as User;
+      }
       return {
         ...prev,
         displayName: displayName.trim() || prev.displayName,
