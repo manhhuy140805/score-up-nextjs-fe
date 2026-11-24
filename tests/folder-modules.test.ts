@@ -99,7 +99,7 @@ describe("FE-33: fetchFolderModules - GET /folders/:id/study-modules & Resilienc
     mockStorage.set("scoreup_folder_modules_folder-cached", JSON.stringify(cachedModules));
 
     api.get = (async () => {
-      throw new AppException("Network connection failed", 500);
+      throw new AppException("Network connection failed", { status: 500 });
     }) as any;
 
     const result = await fetchFolderModules("folder-cached");
@@ -110,7 +110,7 @@ describe("FE-33: fetchFolderModules - GET /folders/:id/study-modules & Resilienc
 
   test("5. Falls back to seed modules for community_folder_* when API fails and cache is empty", async () => {
     api.get = (async () => {
-      throw new AppException("Backend offline", 503);
+      throw new AppException("Backend offline", { status: 503 });
     }) as any;
 
     const result = await fetchFolderModules("community_folder_part5");
@@ -121,7 +121,7 @@ describe("FE-33: fetchFolderModules - GET /folders/:id/study-modules & Resilienc
 
   test("6. Returns [] for regular folder when API fails and no cache exists", async () => {
     api.get = (async () => {
-      throw new AppException("Not found", 404);
+      throw new AppException("Not found", { status: 404 });
     }) as any;
 
     const result = await fetchFolderModules("non_existent_folder");
