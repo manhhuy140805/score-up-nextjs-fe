@@ -119,10 +119,19 @@ export function useAdminDashboard() {
       setLoading(true);
       const dashboard = await adminService.getDashboard();
 
+      let userList = dashboard.users || [];
+      if (userList.length === 0) {
+        try {
+          userList = await adminService.getUsers();
+        } catch {
+          // Keep empty if separate fetch also fails
+        }
+      }
+
       setCategories(dashboard.categories || []);
       setTests(dashboard.tests || []);
       setModules(dashboard.modules || []);
-      setUsers(dashboard.users || []);
+      setUsers(userList);
       setResults(dashboard.results || []);
       setServerStats(dashboard.stats || null);
 
@@ -645,6 +654,9 @@ export function useAdminDashboard() {
             "success",
             `Đã chuyển vai trò của ${targetUser.displayName} thành ${roleNameMap[newRole]}!`,
           );
+          setUsers((prev) =>
+            prev.map((u) => (u.uid === targetUser.uid ? { ...u, role: newRole } : u))
+          );
           loadAdminData();
         } else {
           showNotification("error", "Không thể cập nhật quyền người dùng!");
@@ -666,6 +678,9 @@ export function useAdminDashboard() {
         "success",
         `Đã phân quyền tài khoản ${targetUser.displayName} thành ${roleNameMap[newRole]}!`,
       );
+      setUsers((prev) =>
+        prev.map((u) => (u.uid === targetUser.uid ? { ...u, role: newRole } : u))
+      );
       loadAdminData();
       return true;
     } else {
@@ -686,6 +701,19 @@ export function useAdminDashboard() {
         "success",
         `Đã khóa tài khoản của ${targetUser.displayName || targetUser.username}!`,
       );
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.uid === targetUser.uid
+            ? {
+                ...u,
+                isLocked: true,
+                lockReason: reason,
+                lockedAt: new Date().toISOString(),
+                lockedBy: user?.uid,
+              }
+            : u
+        )
+      );
       loadAdminData();
       return true;
     } else {
@@ -700,6 +728,19 @@ export function useAdminDashboard() {
       showNotification(
         "success",
         `Đã mở khóa tài khoản cho ${targetUser.displayName || targetUser.username}!`,
+      );
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.uid === targetUser.uid
+            ? {
+                ...u,
+                isLocked: false,
+                lockReason: undefined,
+                lockedAt: undefined,
+                lockedBy: undefined,
+              }
+            : u
+        )
       );
       loadAdminData();
       return true;

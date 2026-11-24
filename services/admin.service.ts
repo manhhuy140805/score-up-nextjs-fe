@@ -174,13 +174,120 @@ export async function getAdminDashboard(): Promise<NormalizedAdminDashboardData>
   return normalizeAdminDashboardData(data);
 }
 
+export interface QueryAdminUsersParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  q?: string;
+  role?: string;
+  status?: string;
+  isLocked?: boolean;
+}
+
+export interface PaginatedAdminUsersResponse {
+  data: UserProfile[];
+  total: number;
+  page: number;
+  limit: number;
+  hasNextPage: boolean;
+}
+
 /**
- * Lấy danh sách toàn bộ người dùng cho Admin Portal
+ * Lấy danh sách toàn bộ người dùng cho Admin Portal (hỗ trợ tìm kiếm, lọc vai trò & phân trang)
  * Endpoint: GET /api/v1/admin/users
  */
-export async function getAdminUsers(): Promise<UserProfile[]> {
-  const users = await api.get<UserProfile[]>("/admin/users");
-  return Array.isArray(users) ? users : [];
+export async function getAdminUsers(
+  params?: QueryAdminUsersParams
+): Promise<UserProfile[]> {
+  const queryParams: Record<string, unknown> = {};
+  if (params?.page) queryParams.page = params.page;
+  if (params?.limit) queryParams.limit = params.limit;
+  if (params?.search || params?.q) queryParams.search = params?.search || params?.q;
+  if (params?.role && params.role !== "all") queryParams.role = params.role;
+  if (params?.status && params.status !== "all") queryParams.status = params.status;
+  if (params?.isLocked !== undefined) queryParams.isLocked = params.isLocked;
+
+  const res = await api.get<UserProfile[] | PaginatedAdminUsersResponse | { users?: UserProfile[] }>(
+    "/admin/users",
+    Object.keys(queryParams).length > 0 ? { params: queryParams } : undefined
+  );
+
+  if (Array.isArray(res)) {
+    return res;
+  }
+  if (res && typeof res === "object") {
+    if (Array.isArray((res as PaginatedAdminUsersResponse).data)) {
+      return (res as PaginatedAdminUsersResponse).data;
+    }
+    if (Array.isArray((res as { users?: UserProfile[] }).users)) {
+      return (res as { users: UserProfile[] }).users;
+    }
+  }
+  return [];
+}
+
+/**
+ * Lấy danh sách người dùng phân trang chi tiết cho Admin Portal
+ * Endpoint: GET /api/v1/admin/users
+ */
+export async function getAdminUsersPaginated(
+  params?: QueryAdminUsersParams
+): Promise<PaginatedAdminUsersResponse> {
+  const queryParams: Record<string, unknown> = {};
+  if (params?.page) queryParams.page = params.page;
+  if (params?.limit) queryParams.limit = params.limit;
+  if (params?.search || params?.q) queryParams.search = params?.search || params?.q;
+  if (params?.role && params.role !== "all") queryParams.role = params.role;
+  if (params?.status && params.status !== "all") queryParams.status = params.status;
+  if (params?.isLocked !== undefined) queryParams.isLocked = params.isLocked;
+
+  const res = await api.get<UserProfile[] | PaginatedAdminUsersResponse | { users?: UserProfile[]; total?: number }>(
+    "/admin/users",
+    Object.keys(queryParams).length > 0 ? { params: queryParams } : undefined
+  );
+
+  if (Array.isArray(res)) {
+    return {
+      data: res,
+      total: res.length,
+      page: params?.page ?? 1,
+      limit: params?.limit ?? res.length,
+      hasNextPage: false,
+    };
+  }
+
+  if (res && typeof res === "object") {
+    const dataList = Array.isArray((res as PaginatedAdminUsersResponse).data)
+      ? (res as PaginatedAdminUsersResponse).data
+      : Array.isArray((res as { users?: UserProfile[] }).users)
+      ? (res as { users: UserProfile[] }).users
+      : [];
+
+    const total =
+      (res as PaginatedAdminUsersResponse).total ??
+      (res as { total?: number }).total ??
+      dataList.length;
+
+    const page = (res as PaginatedAdminUsersResponse).page ?? params?.page ?? 1;
+    const limit = (res as PaginatedAdminUsersResponse).limit ?? params?.limit ?? 20;
+    const hasNextPage = Boolean((res as PaginatedAdminUsersResponse).hasNextPage) || page * limit < total;
+
+    return {
+      data: dataList,
+      total,
+      page,
+      limit,
+      hasNextPage,
+    };
+  }
+
+  return {
+    data: [],
+    total: 0,
+    page: params?.page ?? 1,
+    limit: params?.limit ?? 20,
+    hasNextPage: false,
+  };
 }
 
 /**
@@ -203,8 +310,9 @@ export async function lockAdminUser(
   userId: string,
   reason?: string
 ): Promise<boolean> {
+  const cleanReason = (reason || "").trim();
   await api.post(`/admin/users/${encodeURIComponent(userId)}/lock`, {
-    reason: reason || "Vi phạm tiêu chuẩn cộng đồng",
+    reason: cleanReason || "Vi phạm tiêu chuẩn cộng đồng",
   });
   return true;
 }
@@ -321,6 +429,7 @@ export async function syncAdminVocabularyIpa(): Promise<{
 export const adminService = {
   getDashboard: getAdminDashboard,
   getUsers: getAdminUsers,
+  getUsersPaginated: getAdminUsersPaginated,
   updateUserRole: updateAdminUserRole,
   lockUser: lockAdminUser,
   unlockUser: unlockAdminUser,
