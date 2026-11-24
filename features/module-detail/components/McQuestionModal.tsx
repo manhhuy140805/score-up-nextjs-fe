@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
-import { Plus, Edit, X, Check } from "lucide-react";
+import { Plus, Edit, X, Check, Sparkles } from "lucide-react";
 import { McQuestionItem } from "@/types";
 import { McFormData } from "../types";
+import { generateDistractorsViaAi } from "@/services/ai.service";
 
 interface McQuestionModalProps {
   editingMc: McQuestionItem | null;
@@ -23,6 +24,7 @@ export function McQuestionModal({
   const [optD, setOptD] = useState("");
   const [answer, setAnswer] = useState<number>(0);
   const [explanation, setExplanation] = useState("");
+  const [isGeneratingAi, setIsGeneratingAi] = useState(false);
 
   const [prevEditingMc, setPrevEditingMc] = useState<McQuestionItem | null>(editingMc);
 
@@ -58,6 +60,39 @@ export function McQuestionModal({
 
   const isNew = editingMc.id === "new";
 
+  const handleGenerateAiDistractors = async () => {
+    const currentOptions = [optA.trim(), optB.trim(), optC.trim(), optD.trim()];
+    const correctWord = currentOptions[answer] || optA.trim();
+    if (!correctWord || isGeneratingAi) return;
+
+    setIsGeneratingAi(true);
+    try {
+      const distractors = await generateDistractorsViaAi({
+        word: correctWord,
+        exampleSentence: questionText.trim(),
+      });
+
+      if (distractors && distractors.length > 0) {
+        let distractorIdx = 0;
+        const newOptions = [...currentOptions];
+        for (let i = 0; i < 4; i++) {
+          if (i !== answer) {
+            newOptions[i] = distractors[distractorIdx] || newOptions[i];
+            distractorIdx++;
+          }
+        }
+        setOptA(newOptions[0]);
+        setOptB(newOptions[1]);
+        setOptC(newOptions[2]);
+        setOptD(newOptions[3]);
+      }
+    } catch (err) {
+      console.error("Lỗi tạo đáp án bằng AI:", err);
+    } finally {
+      setIsGeneratingAi(false);
+    }
+  };
+
   return (
     <div className="positivus-modal-backdrop">
       <div className="positivus-modal-card" style={{ maxWidth: "520px" }}>
@@ -87,6 +122,33 @@ export function McQuestionModal({
               className="positivus-input"
               style={{ width: "100%", padding: "8px", boxSizing: "border-box" }}
             />
+          </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "6px" }}>
+            <label style={{ fontSize: "0.82rem", fontWeight: 700 }}>4 lựa chọn đáp án:</label>
+            <button
+              type="button"
+              onClick={handleGenerateAiDistractors}
+              disabled={(!optA.trim() && !optB.trim() && !questionText.trim()) || isGeneratingAi}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+                fontSize: "0.74rem",
+                fontWeight: 700,
+                color: "#059669",
+                backgroundColor: "#ECFDF5",
+                border: "1px solid #A7F3D0",
+                borderRadius: "6px",
+                padding: "3px 8px",
+                cursor: (optA.trim() || optB.trim() || questionText.trim()) && !isGeneratingAi ? "pointer" : "not-allowed",
+                opacity: (optA.trim() || optB.trim() || questionText.trim()) && !isGeneratingAi ? 1 : 0.6,
+                transition: "all 0.15s ease",
+              }}
+              title="Tự động sinh 3 đáp án gây nhiễu cho câu hỏi dựa vào đáp án đúng và ngữ cảnh"
+            >
+              <Sparkles size={12} className={isGeneratingAi ? "animate-spin" : ""} />
+              <span>{isGeneratingAi ? "Đang tạo AI..." : "Tạo đáp án bằng AI"}</span>
+            </button>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "10px" }}>
             <div>
