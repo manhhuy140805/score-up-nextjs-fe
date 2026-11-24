@@ -534,6 +534,43 @@ export async function deleteVocabularyFromModuleApi(
 }
 
 /**
+ * THÊM HÀNG LOẠT THẺ TỪ VỰNG VÀO HỌC PHẦN QUA REST API
+ * POST /api/v1/study-modules/:id/vocabularies/batch
+ */
+export async function addBatchVocabulariesToModuleApi(
+  moduleId: string,
+  vocabularies: CreateVocabularyPayload[]
+): Promise<boolean> {
+  const cleanId = moduleId?.trim();
+  if (!cleanId || !Array.isArray(vocabularies) || vocabularies.length === 0) return false;
+
+  const cleanList = vocabularies
+    .map((v) => ({
+      word: v.word?.trim() || "",
+      pos: v.pos?.trim() || "n.",
+      meaning: v.meaning?.trim() || "",
+      example: v.example?.trim() || "",
+      exampleVi: v.exampleVi?.trim() || "",
+      note: v.note?.trim() || "",
+      ipa: v.ipa?.trim() || "",
+      distractors: Array.isArray(v.distractors) && v.distractors.length > 0 ? v.distractors : [],
+    }))
+    .filter((v) => v.word.length > 0);
+
+  if (cleanList.length === 0) return false;
+
+  try {
+    await api.post(`/study-modules/${encodeURIComponent(cleanId)}/vocabularies/batch`, {
+      vocabularies: cleanList,
+    });
+    return true;
+  } catch (err) {
+    console.warn("Backend addBatchVocabulariesToModuleApi failed:", err);
+    return false;
+  }
+}
+
+/**
  * Namespace export
  */
 export const studyModuleService = {
@@ -549,4 +586,5 @@ export const studyModuleService = {
   addVocabularyToModuleApi,
   updateVocabularyInModuleApi,
   deleteVocabularyFromModuleApi,
+  addBatchVocabulariesToModuleApi,
 };
