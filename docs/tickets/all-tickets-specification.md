@@ -1363,7 +1363,7 @@ Xây dựng biểu đồ xu hướng điểm số TOEIC hai kỹ năng Listening
 
 # [FE-58: Social] — Trạng thái Trực tuyến (Online/Offline) & Soạn tin nhắn (Typing Indicator)
 
-- [ ]
+- [x]
 - **Phụ trách:** Han
 - **Branch:** `feat/FE-58-social-presence-typing-indicator`
 - **Pull Request:** `[FE] FE-58 - Trạng thái Trực tuyến (Online/Offline) & Soạn tin nhắn (Typing Indicator)`
@@ -1379,9 +1379,9 @@ Bổ sung chấm tròn xanh hiển thị trạng thái trực tuyến của bạ
 - Hiển thị hiệu ứng ba chấm động (`...`) trong khung chat khi người đối diện đang soạn tin.
 
 ## Acceptance Criteria
-- [ ] Trạng thái online/offline cập nhật tức thời khi bạn bè kết nối hoặc ngắt kết nối.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Trạng thái online/offline cập nhật tức thời khi bạn bè kết nối hoặc ngắt kết nối.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 

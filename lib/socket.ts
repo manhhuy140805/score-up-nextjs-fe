@@ -13,6 +13,12 @@ export interface SocketOptions {
   autoConnect?: boolean;
 }
 
+export interface UserStatusChangedData {
+  userId: string;
+  isOnline: boolean;
+  lastActiveAt?: string | Date;
+}
+
 /**
  * Lấy hoặc tạo mới socket client singleton kết nối WebSocket Gateway
  */
@@ -102,12 +108,36 @@ export function emitChatMessage(data: {
 }
 
 /**
- * Gửi trạng thái đang soạn thảo (typing / stop_typing)
+ * Gửi sự kiện bắt đầu soạn tin nhắn (typing_start) - FE-58
+ */
+export function emitTypingStart(conversationId: string): void {
+  if (!conversationId) return;
+  const socket = getSocket();
+  socket.emit("typing_start", { conversationId });
+}
+
+/**
+ * Gửi sự kiện dừng soạn tin nhắn (typing_stop) - FE-58
+ */
+export function emitTypingStop(conversationId: string): void {
+  if (!conversationId) return;
+  const socket = getSocket();
+  socket.emit("typing_stop", { conversationId });
+}
+
+/**
+ * Gửi trạng thái đang soạn thảo (hỗ trợ cả typing_start/stop và legacy typing/stop_typing)
  */
 export function emitChatTyping(conversationId: string, isTyping: boolean = true): void {
   if (!conversationId) return;
   const socket = getSocket();
-  socket.emit(isTyping ? "typing" : "stop_typing", { conversationId });
+  if (isTyping) {
+    socket.emit("typing_start", { conversationId });
+    socket.emit("typing", { conversationId });
+  } else {
+    socket.emit("typing_stop", { conversationId });
+    socket.emit("stop_typing", { conversationId });
+  }
 }
 
 /**
