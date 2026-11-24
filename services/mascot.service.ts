@@ -1,4 +1,5 @@
 import { api, AppException } from "@/lib/api-client";
+import { getAccessToken } from "@/lib/auth-tokens";
 import { ScoryEmotion } from "@/features/mascot/types";
 import {
   MascotStatsResponseDto,
@@ -93,11 +94,16 @@ function broadcastMascotUpdate(data: MascotStatsResponse | MascotXpResponse): vo
  * Lấy thông tin linh vật và chuỗi streak học tập (GET /api/v1/users/me/mascot-stats)
  */
 export async function fetchMascotStats(): Promise<MascotStatsResponseDto | null> {
+  if (typeof window !== "undefined" && !getAccessToken()) {
+    return null;
+  }
   try {
     const res = await api.get<MascotStatsResponseDto>("/users/me/mascot-stats");
     return res;
-  } catch (err) {
-    console.warn("Failed to fetch mascot stats:", err);
+  } catch (err: any) {
+    if (err?.status !== 401 && err?.code !== "UNAUTHORIZED") {
+      console.warn("Failed to fetch mascot stats:", err);
+    }
     return null;
   }
 }
@@ -107,6 +113,24 @@ export async function fetchMascotStats(): Promise<MascotStatsResponseDto | null>
  * Endpoint: GET /api/v1/users/me/mascot-stats
  */
 export async function getMascotStats(): Promise<MascotStatsResponse> {
+  const defaultStats: MascotStatsResponse = {
+    currentStreak: 1,
+    maxStreak: 1,
+    lastActiveDate: new Date().toISOString(),
+    companionLevel: 1,
+    currentXp: 50,
+    nextLevelXp: 100,
+    companionMood: "happy",
+  };
+
+  // Khách/chưa đăng nhập: không gọi API yêu cầu JWT
+  if (typeof window !== "undefined" && !getAccessToken()) {
+    const cached = getLocalMascotStats();
+    if (cached) return cached;
+    saveLocalMascotStats(defaultStats);
+    return defaultStats;
+  }
+
   try {
     const res = await api.get<any>("/users/me/mascot-stats");
     const data: Partial<MascotStatsResponse> =
@@ -119,22 +143,15 @@ export async function getMascotStats(): Promise<MascotStatsResponse> {
       return normalized;
     }
   } catch (err: any) {
-    console.warn("Backend getMascotStats failed, using local/cached stats:", err);
+    if (err?.status !== 401 && err?.code !== "UNAUTHORIZED") {
+      console.warn("Backend getMascotStats failed, using local/cached stats:", err);
+    }
   }
 
   // Fallback lấy dữ liệu cache từ localStorage nếu offline hoặc API lỗi
   const cached = getLocalMascotStats();
   if (cached) return cached;
 
-  const defaultStats: MascotStatsResponse = {
-    currentStreak: 1,
-    maxStreak: 1,
-    lastActiveDate: new Date().toISOString(),
-    companionLevel: 1,
-    currentXp: 50,
-    nextLevelXp: 100,
-    companionMood: "happy",
-  };
   saveLocalMascotStats(defaultStats);
   return defaultStats;
 }

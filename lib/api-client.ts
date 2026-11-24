@@ -85,12 +85,29 @@ const processQueue = (error: unknown, token: string | null = null): void => {
   failedQueue = [];
 };
 
+export const AUTH_ROUTES = [
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/verify-otp",
+  "/setup-profile",
+];
+
+export const isAuthRoute = (path?: string): boolean => {
+  if (!path) return false;
+  return AUTH_ROUTES.some((authPath) => path.startsWith(authPath));
+};
+
 /**
  * Logout redirect helper
  */
-const handleAuthFailure = (): void => {
+export const handleAuthFailure = (): void => {
   clearTokens();
   if (typeof window !== "undefined" && window.location) {
+    const currentPath = window.location.pathname || "";
+    if (isAuthRoute(currentPath)) {
+      return;
+    }
     window.location.href = "/login";
   }
 };
