@@ -238,11 +238,19 @@ export default function CommunityPage() {
     sendTyping,
     isOtherTyping,
     typingUser,
+    onlineUsers,
   } = useChatSocket({
     conversationId: activeConversation?.id,
     onNewMessage: handleIncomingSocketMessage,
     enabled: !!activeConversation?.id && !!user,
   });
+
+  // Khi người đối diện đang soạn tin nhắn -> cuộn xuống để người dùng thấy ngay
+  useEffect(() => {
+    if (isOtherTyping && isAutoScrollEnabledRef.current) {
+      scrollToLatest();
+    }
+  }, [isOtherTyping]);
 
   // Lắng nghe Realtime Tin nhắn
   useEffect(() => {
@@ -722,7 +730,9 @@ export default function CommunityPage() {
                     <div style={{ display: "flex", flexDirection: "column", gap: "6px", overflowY: "auto", flex: 1 }}>
                       {conversations.map((conv) => {
                         const isSelected = activeConversation?.id === conv.id;
+                        const partnerId = conv.participants.find((id) => id !== user.uid) || "";
                         const partner = getPartnerProfile(conv);
+                        const isPartnerOnline = Boolean(onlineUsers[partnerId]);
 
                         return (
                           <div
@@ -743,8 +753,19 @@ export default function CommunityPage() {
                             }}
                           >
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                              <span style={{ fontWeight: 800, fontSize: "0.88rem" }}>
-                                {partner.displayName}
+                              <span style={{ fontWeight: 800, fontSize: "0.88rem", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                                <span
+                                  style={{
+                                    width: "8px",
+                                    height: "8px",
+                                    borderRadius: "50%",
+                                    backgroundColor: isPartnerOnline ? "#10B981" : "#CBD5E1",
+                                    display: "inline-block",
+                                    flexShrink: 0,
+                                  }}
+                                  title={isPartnerOnline ? "Trực tuyến" : "Ngoại tuyến"}
+                                />
+                                <span>{partner.displayName}</span>
                               </span>
                               <span style={{ fontSize: "0.72rem", color: "#666" }}>
                                 @{partner.username}
@@ -785,7 +806,7 @@ export default function CommunityPage() {
                     <div style={{ display: "flex", flexDirection: "column", gap: "6px", overflowY: "auto", flex: 1 }}>
                       {friends.map((friend) => {
                         const fId = friend.id || friend.uid || friend.friendId || "";
-                        const isOnline = friend.status === "online";
+                        const isOnline = onlineUsers[fId] !== undefined ? Boolean(onlineUsers[fId]) : friend.status === "online";
                         const isUnfriending = unfriendingId === fId;
 
                         return (
@@ -943,6 +964,7 @@ export default function CommunityPage() {
                         {(() => {
                           const partnerId = activeConversation.participants.find((id) => id !== user.uid) || "";
                           const partner = getPartnerProfile(activeConversation);
+                          const isPartnerOnline = Boolean(onlineUsers[partnerId]);
                           return (
                             <>
                               <Link
@@ -957,6 +979,27 @@ export default function CommunityPage() {
                               </Link>
                               <span style={{ fontSize: "0.75rem", color: "#777", display: "flex", alignItems: "center", gap: "6px" }}>
                                 <span>@{partner.username}</span>
+                                <span>&bull;</span>
+                                <span
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "4px",
+                                    color: isPartnerOnline ? "#16A34A" : "#64748B",
+                                    fontWeight: 700,
+                                  }}
+                                  title={isPartnerOnline ? "Đang trực tuyến" : "Ngoại tuyến"}
+                                >
+                                  <span
+                                    style={{
+                                      width: "7px",
+                                      height: "7px",
+                                      borderRadius: "50%",
+                                      backgroundColor: isPartnerOnline ? "#22C55E" : "#94A3B8",
+                                    }}
+                                  />
+                                  {isPartnerOnline ? "Trực tuyến" : "Ngoại tuyến"}
+                                </span>
                                 <span>&bull;</span>
                                 <span
                                   style={{
@@ -1138,16 +1181,25 @@ export default function CommunityPage() {
                   {isOtherTyping && (
                     <div
                       style={{
-                        padding: "4px 14px",
-                        fontSize: "0.75rem",
-                        color: "#6B7280",
-                        fontStyle: "italic",
-                        background: "#F9FAFB",
-                        borderTop: "1px dashed #E5E7EB",
+                        padding: "6px 14px",
+                        fontSize: "0.78rem",
+                        color: "#475569",
+                        background: "#F8FAFC",
+                        borderTop: "1px dashed #E2E8F0",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
                         flexShrink: 0
                       }}
                     >
-                      {typingUser || "Đối phương"} đang nhập tin nhắn...
+                      <div style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}>
+                        <span className="chat-typing-dot" />
+                        <span className="chat-typing-dot" />
+                        <span className="chat-typing-dot" />
+                      </div>
+                      <span>
+                        <strong style={{ fontWeight: 700 }}>{typingUser || "Bạn học"}</strong> đang soạn tin nhắn...
+                      </span>
                     </div>
                   )}
 
