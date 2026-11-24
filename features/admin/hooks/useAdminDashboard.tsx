@@ -14,6 +14,8 @@ import {
   UserProfile,
   ExamResultHistory,
   Question,
+  ReadingArticle,
+  ReadingLevel,
   CategoryItem,
   ALL_VOCAB_STUDY_MODES,
   ALL_REAL_EXAM_STUDY_MODES,
@@ -667,6 +669,40 @@ export function useAdminDashboard() {
     }
   };
 
+  // Update Questions in Admin Test (FE-20)
+  const handleUpdateTestQuestions = async (testId: string, questions: Question[]) => {
+    try {
+      const ok = await adminService.updateTestQuestions(testId, questions);
+      if (ok) {
+        showNotification("success", "Đã cập nhật danh sách câu hỏi đề thi!");
+        await loadAdminData();
+      }
+      return ok;
+    } catch {
+      showNotification("error", "Lỗi khi cập nhật câu hỏi đề thi!");
+      return false;
+    }
+  };
+
+  // Update Reading Passage in Admin Test (FE-20)
+  const handleUpdateTestReading = async (
+    testId: string,
+    reading: ReadingArticle | Record<string, unknown>,
+    level?: ReadingLevel
+  ) => {
+    try {
+      const ok = await adminService.updateTestReading(testId, reading, level);
+      if (ok) {
+        showNotification("success", "Đã cập nhật bài đọc hiểu đề thi!");
+        await loadAdminData();
+      }
+      return ok;
+    } catch {
+      showNotification("error", "Lỗi khi cập nhật bài đọc hiểu!");
+      return false;
+    }
+  };
+
   // Handle User Role Change
   const handleUpdateUserRole = (targetUser: UserProfile, newRole: UserRole) => {
     if (targetUser.role === newRole) return;
@@ -1077,6 +1113,10 @@ export function useAdminDashboard() {
     deleteModalData,
     setDeleteModalData,
     executeDelete,
+
+    // Test questions & reading updates (FE-20)
+    handleUpdateTestQuestions,
+    handleUpdateTestReading,
 
     // Confirm modal & roles
     confirmModalConfig,

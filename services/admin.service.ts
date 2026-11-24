@@ -10,10 +10,20 @@ import {
   CategoryItem,
   UserStudyModule,
   UserRole,
+  Question,
+  ReadingArticle,
+  ReadingLevel,
 } from "@/types";
 import { AdminStats } from "@/features/admin/types";
 import { isVocabularyTest } from "@/features/test-library/utils/filterTests";
 import { categoryService } from "@/services/category.service";
+import {
+  createTest,
+  updateTest,
+  deleteTest,
+  updateTestQuestions,
+  updateTestReading,
+} from "./test.service";
 
 export interface AdminActivityChartPoint {
   label: string;
@@ -406,36 +416,34 @@ export async function deleteAdminStudyModule(moduleId: string): Promise<boolean>
 }
 
 /**
- * Tạo mới đề thi hoặc bộ từ vựng hệ thống
+ * Tạo mới đề thi hoặc bộ từ vựng hệ thống (FE-20)
  * Endpoint: POST /api/v1/tests
  */
-export async function createAdminTest(
-  payload: Omit<ToeicTest, "id">
-): Promise<ToeicTest | null> {
-  const res = await api.post<ToeicTest>("/tests", payload);
-  return res || null;
-}
+export const createAdminTest = createTest;
 
 /**
- * Cập nhật thông tin đề thi hệ thống
+ * Cập nhật thông tin đề thi hệ thống (FE-20)
  * Endpoint: PUT /api/v1/tests/:id
  */
-export async function updateAdminTestMetadata(
-  testId: string,
-  payload: Partial<ToeicTest>
-): Promise<boolean> {
-  await api.put(`/tests/${encodeURIComponent(testId)}`, payload);
-  return true;
-}
+export const updateAdminTestMetadata = updateTest;
 
 /**
- * Xóa đề thi hệ thống
+ * Xóa đề thi hệ thống (FE-20)
  * Endpoint: DELETE /api/v1/tests/:id
  */
-export async function deleteAdminTest(testId: string): Promise<boolean> {
-  await api.delete(`/tests/${encodeURIComponent(testId)}`);
-  return true;
-}
+export const deleteAdminTest = deleteTest;
+
+/**
+ * Cập nhật ngân hàng câu hỏi Part 1-7 của đề thi (FE-20)
+ * Endpoint: PUT /api/v1/tests/:id/questions
+ */
+export const updateAdminTestQuestions = updateTestQuestions;
+
+/**
+ * Cập nhật nội dung bài đọc hiểu của đề thi (FE-20)
+ * Endpoint: PUT /api/v1/tests/:id/reading
+ */
+export const updateAdminTestReading = updateTestReading;
 
 /**
  * Đồng bộ danh sách đề thi mặc định
@@ -496,6 +504,8 @@ export const adminService = {
   createTest: createAdminTest,
   updateTestMetadata: updateAdminTestMetadata,
   deleteTest: deleteAdminTest,
+  updateTestQuestions: updateAdminTestQuestions,
+  updateTestReading: updateAdminTestReading,
   syncDefaultTests: syncAdminDefaultTests,
   syncVocabularyIpa: syncAdminVocabularyIpa,
 
