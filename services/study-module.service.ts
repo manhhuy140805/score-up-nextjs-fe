@@ -1,5 +1,6 @@
 import { api, AppException } from "@/lib/api-client";
 import { auth } from "@/lib/local-db";
+import { getSampleModulesForSeedFolder } from "./folder.service";
 import {
   UserStudyModule,
   StudyMode,
@@ -62,6 +63,37 @@ export interface CloneTestToStudyModulePayload {
   testId: string;
   targetFolderId?: string;
   customTitle?: string;
+}
+
+export interface CommunityStudyModulesQueryParams {
+  search?: string;
+  author?: string;
+  minVocab?: number;
+}
+
+const LOCAL_COMMUNITY_MODULES_KEY = "scoreup_community_study_modules";
+
+function saveLocalCommunityModules(list: UserStudyModule[]): void {
+  if (typeof window === "undefined" && typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(LOCAL_COMMUNITY_MODULES_KEY, JSON.stringify(list));
+  } catch (err) {
+    console.warn("Failed to cache community study modules in localStorage:", err);
+  }
+}
+
+function getLocalCommunityModules(): UserStudyModule[] {
+  if (typeof window === "undefined" && typeof localStorage === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(LOCAL_COMMUNITY_MODULES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (err) {
+    console.warn("Failed to read community study modules from localStorage:", err);
+  }
+  return [];
 }
 
 /**
@@ -311,6 +343,51 @@ export async function cloneTestToStudyModule(
 }
 
 /**
+ * 7. NẠP DANH SÁCH HỌC PHẦN CỘNG ĐỒNG (FE-37)
+ * Endpoint: GET /api/v1/community/study-modules
+ */
+export async function fetchCommunityModules(
+  params?: CommunityStudyModulesQueryParams
+): Promise<UserStudyModule[]> {
+  try {
+    const queryParams: Record<string, any> = {};
+    if (params?.search?.trim()) queryParams.search = params.search.trim();
+    if (params?.author?.trim()) queryParams.author = params.author.trim();
+    if (params?.minVocab !== undefined && params.minVocab > 0) queryParams.minVocab = params.minVocab;
+
+    const res = await api.get<any>("/community/study-modules", {
+      params: Object.keys(queryParams).length > 0 ? queryParams : undefined,
+    });
+
+    const list: UserStudyModule[] = Array.isArray(res) ? res : res?.data;
+
+    if (Array.isArray(list) && list.length > 0) {
+      saveLocalCommunityModules(list);
+      return list;
+    }
+  } catch (err) {
+    console.warn("Backend fetchCommunityModules failed, falling back to cache/seed:", err);
+  }
+
+  // Fallback 1: LocalStorage Cache
+  const cached = getLocalCommunityModules();
+  if (cached.length > 0) return cached;
+
+  // Fallback 2: Default seed modules
+  const seed1 = getSampleModulesForSeedFolder("community_folder_part5").map((m) => ({
+    ...m,
+    authorName: "ScoreUp Teacher",
+    isPublic: true,
+  }));
+  const seed2 = getSampleModulesForSeedFolder("community_folder_vocab600").map((m) => ({
+    ...m,
+    authorName: "Alex Nguyễn",
+    isPublic: true,
+  }));
+  return [...seed1, ...seed2];
+}
+
+/**
  * Namespace export
  */
 export const studyModuleService = {
@@ -321,4 +398,5 @@ export const studyModuleService = {
   deleteStudyModule,
   updateModulePublicStatus,
   cloneTestToStudyModule,
+  fetchCommunityModules,
 };

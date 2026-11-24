@@ -156,6 +156,10 @@ export function useCommunityTests(): UseCommunityTestsReturn {
     if (!searchQuery.trim()) return result;
     const q = searchQuery.toLowerCase().trim();
 
+    // Nhận diện số lượng từ vựng nếu người dùng gõ số hoặc cụm từ như "50 từ", "20 câu"
+    const parsedNum = parseInt(q.replace(/\D/g, ""), 10);
+    const hasVocabKeyword = q.includes("từ") || q.includes("câu") || q.includes("vocab");
+
     return result.filter((t) => {
       const title = (t.title || "").toLowerCase();
       const author = (t.authorName || "").toLowerCase();
@@ -163,12 +167,19 @@ export function useCommunityTests(): UseCommunityTestsReturn {
       const lesson = (t.lesson || t.category || "").toLowerCase();
       const typeLabel = isVocabularyTest(t) ? "từ vựng" : "đề thi";
 
+      const questionCount = (t.questions || []).length;
+      const matchesVocabCount =
+        !isNaN(parsedNum) &&
+        parsedNum > 0 &&
+        (hasVocabKeyword ? questionCount >= parsedNum : questionCount === parsedNum);
+
       return (
         title.includes(q) ||
         author.includes(q) ||
         subtopic.includes(q) ||
         lesson.includes(q) ||
-        typeLabel.includes(q)
+        typeLabel.includes(q) ||
+        matchesVocabCount
       );
     });
   }, [communityTests, typeFilter, searchQuery]);
