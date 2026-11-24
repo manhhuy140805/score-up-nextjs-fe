@@ -8,3 +8,6 @@ export * from "./LearnQuestionCard";
 export * from "./LearnCorrectionView";
 export * from "./LearnRoundSummary";
 export * from "./LearnCompleteView";
+export * from "./ScoryStreakBadge";
+export * from "./ScoryEmberCanvas";
+

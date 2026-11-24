@@ -1233,7 +1233,7 @@ Khôi phục route `/test/[id]` thành trang chi tiết bài thi / học phần 
 
 # [FE-53: Learn] — Hiệu ứng Hạt lửa & Chuỗi Streak Linh vật Scory trong Chế độ Học
 
-- [ ]
+- [x]
 - **Phụ trách:** Han
 - **Branch:** `feat/FE-53-learn-gamification-streak`
 - **Pull Request:** `[FE] FE-53 - Hiệu ứng Hạt lửa & Chuỗi Streak Linh vật Scory trong Chế độ Học`
@@ -1250,12 +1250,12 @@ Tích hợp cơ chế Gamification vào Chế độ Học với huy hiệu chu�
 - Nâng cấp `LearnRoundSummary` hiển thị đầy đủ từ loại tiếng Việt, phiên âm IPA, câu ví dụ kèm dịch.
 
 ## Acceptance Criteria
-- [ ] Tích hợp `ScoryStreakBadge`, `ScoryEmberCanvas` hạt lửa bay khi streak >= 3.
-- [ ] Phát âm thanh milestone 5/10/15 đúng thời điểm với khả năng bật/tắt linh hoạt.
-- [ ] Nâng cấp `LearnRoundSummary` hiển thị đầy đủ từ loại tiếng Việt, phiên âm IPA, câu ví dụ kèm dịch.
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/tests/:id, GET /api/v1/study-modules/:id`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tích hợp `ScoryStreakBadge`, `ScoryEmberCanvas` hạt lửa bay khi streak >= 3.
+- [x] Phát âm thanh milestone 5/10/15 đúng thời điểm với khả năng bật/tắt linh hoạt.
+- [x] Nâng cấp `LearnRoundSummary` hiển thị đầy đủ từ loại tiếng Việt, phiên âm IPA, câu ví dụ kèm dịch.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/tests/:id, GET /api/v1/study-modules/:id`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 

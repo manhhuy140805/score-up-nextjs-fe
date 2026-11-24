@@ -1,6 +1,6 @@
-// ============================================================
+// ====
 // POSITIVUS TOEIC - TypeScript Types
-// ============================================================
+// ====
 
 export type UserRole = 'admin' | 'teacher' | 'user';
 
@@ -273,9 +273,9 @@ export interface UserBookmarks {
   updatedAt?: string;
 }
 
-// ============================================================
+// ====
 // 💬 CHAT & KẾT BẠN (FRIENDSHIP & MESSAGING)
-// ============================================================
+// ====
 
 export interface UserProfile {
   uid: string;
@@ -308,9 +308,9 @@ export interface UpdateUserProfilePayload {
   avatarBg?: string;
 }
 
-// ============================================================
+// ====
 // 🔔 THÔNG BÁO HỆ THỐNG & NGƯỜI DÙNG (NOTIFICATIONS)
-// ============================================================
+// ====
 
 export type NotificationType = 'system' | 'study' | 'achievement' | 'news';
 
@@ -395,9 +395,9 @@ export interface Conversation {
   [key: string]: unknown;
 }
 
-// ============================================================
+// ====
 // TOEIC Analytics & Score Trends (FE-57)
-// ============================================================
+// ====
 
 export type TimeRangeFilter = "7d" | "30d" | "all";
 
@@ -444,9 +444,9 @@ export interface ExamAnalyticsTrendsResponse {
   };
 }
 
-// ============================================================
+// ====
 // 🎯 FE-54 / BE-23 RETAKE WRONG QUESTIONS DTOs
-// ============================================================
+// ====
 
 export interface WrongQuestionDto {
   id: number;
@@ -476,9 +476,9 @@ export interface WrongQuestionsResponseDto {
   data: WrongQuestionsDataDto;
 }
 
-// ============================================================
+// ====
 // 🎯 FE-55 / BE-24 STUDY MODULE MASTERY DTOs
-// ============================================================
+// ====
 
 export type WordMasteryBackendStatus = "not_learned" | "learning" | "mastered";
 export type WordMasteryFrontendStage = "not_studied" | "familiar" | "mastered";
@@ -528,6 +528,42 @@ export type {
   MascotXpPayload,
   MascotXpResponse,
 } from "@/features/mascot/types";
+// ====
+// 🎯 FE-53 / FE-56 MASCOT GAMIFICATION & STREAKS DTOs
+// ====
+
+export interface AddMascotXpDto {
+  amount: number;
+  action: string;
+}
+
+export interface MascotStatsDataDto {
+  currentStreak: number;
+  maxStreak: number;
+  lastActiveDate: string | Date | null;
+  companionLevel: number;
+  currentXp: number;
+  nextLevelXp: number;
+  companionMood: string;
+}
+
+export interface MascotXpDataDto extends MascotStatsDataDto {
+  leveledUp: boolean;
+  earnedXp?: number;
+  action?: string;
+}
+
+export interface MascotStatsResponseDto {
+  statusCode: number;
+  message: string;
+  data: MascotStatsDataDto;
+}
+
+export interface MascotXpResponseDto {
+  statusCode: number;
+  message: string;
+  data: MascotXpDataDto;
+}
 
 
 

@@ -22,12 +22,17 @@ import {
   buildQueueItem,
   shuffleArray,
 } from "../utils/learnRoundHelper";
-import { playCorrectSound, playIncorrectSound } from "../utils/soundEffects";
+import {
+  playCorrectSound,
+  playIncorrectSound,
+  playStreakMilestoneSound,
+} from "../utils/soundEffects";
 import {
   fetchTestById,
   saveExamResult,
   getModuleMastery,
   updateModuleMastery,
+  addMascotXp,
 } from "@/services";
 import { playSpeechAudio } from "@/features/exam/utils/speech";
 
@@ -91,6 +96,8 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
   const [roundStats, setRoundStats] = useState<LearnRoundSummaryData | null>(null);
   const [lastUserAnswer, setLastUserAnswer] = useState<string | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
+  const [consecutiveStreak, setConsecutiveStreak] = useState<number>(0);
+  const [lastStreakBroken, setLastStreakBroken] = useState<number | null>(null);
   const [finalTimeSpent, setFinalTimeSpent] = useState<number>(0);
 
   const sessionStartTimeRef = useRef<number>(0);
@@ -550,6 +557,8 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
       setRoundFirstTryMap({});
       setLastUserAnswer(null);
       setIsCorrect(null);
+      setConsecutiveStreak(0);
+      setLastStreakBroken(null);
       setRoundStats(null);
       sessionStartTimeRef.current = Date.now();
       setFinalTimeSpent(0);
@@ -635,8 +644,17 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
       setWordProgress(newAllProgress);
 
       if (isAnsCorrect) {
-        // Play rewarding correct chime immediately
-        playCorrectSound();
+        setConsecutiveStreak((prev) => {
+          const next = prev + 1;
+          if (next === 5 || next === 10 || next === 15 || (next > 15 && next % 5 === 0)) {
+            playStreakMilestoneSound(next);
+          } else {
+            // Play rewarding correct chime immediately
+            playCorrectSound();
+          }
+          return next;
+        });
+        setLastStreakBroken(null);
         setPhase("correction");
 
         // User explicit requirement: "chọn đúng vẫn phải hiển thị ví dụ và đọc ví dụ đó luôn giúp tôi"
@@ -652,6 +670,15 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
           }
         }, 360);
       } else {
+        setConsecutiveStreak((prev) => {
+          if (prev >= 2) {
+            setLastStreakBroken(prev);
+          } else {
+            setLastStreakBroken(null);
+          }
+          return 0;
+        });
+
         // Play gentle incorrect tone immediately
         playIncorrectSound();
 
@@ -690,6 +717,14 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
 
     setLastUserAnswer("");
     setIsCorrect(false);
+    setConsecutiveStreak((prev) => {
+      if (prev >= 2) {
+        setLastStreakBroken(prev);
+      } else {
+        setLastStreakBroken(null);
+      }
+      return 0;
+    });
 
     // Record first try as false if not yet recorded
     setRoundFirstTryMap((prev) => {
@@ -768,6 +803,7 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
         setPhase("completed");
         persistExamResult(elapsed);
         void syncMasteryToBackend();
+        void addMascotXp({ amount: 30, action: "study_session" });
         return;
       }
 
@@ -781,6 +817,11 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
             questionId: q.id,
             word: q.word || q.targetWord || q.question || "",
             meaning: q.meaning,
+            pos: q.pos,
+            ipa: q.ipa,
+            example: q.example,
+            exampleVi: q.exampleVi,
+            audioUrl: q.audioUrl,
             stage: prog?.stage || "not_studied",
             wasCorrectFirstTry,
           };
@@ -813,6 +854,7 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
 
       setPhase("round_summary");
       void syncMasteryToBackend();
+      void addMascotXp({ amount: 15, action: "study_session" });
     } else {
       setPhase("learning");
       if (config.audioAutoplay) {
@@ -927,6 +969,7 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
         setPhase("completed");
         persistExamResult(elapsed);
         void syncMasteryToBackend();
+        void addMascotXp({ amount: 30, action: "study_session" });
       }
     }
   }, [
@@ -1027,6 +1070,8 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
     roundStats,
     lastUserAnswer,
     isCorrect,
+    consecutiveStreak,
+    lastStreakBroken,
     isPreviouslyWrong: Boolean(
       currentItem &&
         (currentItem.isPreviouslyWrong ||

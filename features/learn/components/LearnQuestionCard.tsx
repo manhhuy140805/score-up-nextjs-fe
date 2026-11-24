@@ -6,12 +6,14 @@ import { LearnQueueItem } from "../types";
 import { LearnChoiceList } from "./LearnChoiceList";
 import { LearnWrittenInput } from "./LearnWrittenInput";
 import { playSpeechAudio } from "@/features/exam/utils/speech";
+import { ScoryStreakBadge } from "./ScoryStreakBadge";
 
 export interface LearnQuestionCardProps {
   item: LearnQueueItem;
   onSubmitAnswer: (answer: string) => void;
   onSkip: () => void;
   onPlayAudio?: () => void;
+  consecutiveStreak?: number;
   disabled?: boolean;
   selectedChoice?: string | null;
   isPreviouslyWrong?: boolean;
@@ -46,6 +48,7 @@ export function LearnQuestionCard({
   onSubmitAnswer,
   onSkip,
   onPlayAudio,
+  consecutiveStreak = 0,
   disabled = false,
   selectedChoice = null,
   isPreviouslyWrong = false,
@@ -80,30 +83,35 @@ export function LearnQuestionCard({
     <div
       className={`w-full max-w-4xl mx-auto bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl shadow-sm p-6 sm:p-8 flex flex-col justify-between min-h-[500px] sm:min-h-[540px] transition-all ${className}`}
     >
-      {/* Top Section: "Thuật ngữ 🔊" + Word (Exact Quizlet Header Layout) */}
+      {/* Top Section: Definition/Term Tag + Scory Streak Mascot */}
       <div>
-        <div className="flex items-center gap-2 text-slate-400 text-xs sm:text-sm font-semibold select-none">
-          <span>{isPromptEnglish ? "Thuật ngữ" : "Định nghĩa"}</span>
-          {(isPromptEnglish || onPlayAudio || englishWordToSpeak) && (
-            <button
-              type="button"
-              onClick={handleAudioClick}
-              className="text-slate-400 hover:text-[#0B2F64] transition-colors p-0.5 rounded cursor-pointer"
-              title="Phát âm"
-              aria-label="Phát âm"
-            >
-              <Volume2
-                className={`w-4 h-4 ${
-                  isPlayingAudio ? "animate-pulse text-[#0B2F64]" : ""
-                }`}
-              />
-            </button>
-          )}
-          {posLabel && (
-            <span className="text-xs text-slate-400 font-normal italic">
-              ({posLabel})
-            </span>
-          )}
+        <div className="flex items-center justify-between pb-1">
+          <div className="flex items-center gap-2 text-slate-400 text-xs sm:text-sm font-semibold select-none">
+            <span>{isPromptEnglish ? "Thuật ngữ" : "Định nghĩa"}</span>
+            {(isPromptEnglish || onPlayAudio || englishWordToSpeak) && (
+              <button
+                type="button"
+                onClick={handleAudioClick}
+                className="text-slate-400 hover:text-[#0B2F64] transition-colors p-0.5 rounded cursor-pointer"
+                title="Phát âm"
+                aria-label="Phát âm"
+              >
+                <Volume2
+                  className={`w-4 h-4 ${
+                    isPlayingAudio ? "animate-pulse text-[#0B2F64]" : ""
+                  }`}
+                />
+              </button>
+            )}
+            {posLabel && (
+              <span className="text-xs text-slate-400 font-normal italic">
+                ({posLabel})
+              </span>
+            )}
+          </div>
+
+          {/* Scory Mascot & Streak Celebration Badge */}
+          <ScoryStreakBadge consecutiveStreak={consecutiveStreak} />
         </div>
 
         {/* Prompt Word / Meaning */}
