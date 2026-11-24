@@ -90,31 +90,10 @@ export function ExamQuestionCard({
         <div className="mb-3 px-0.5">
           <div className="flex items-center justify-between text-xs font-bold mb-1">
             <span className="text-slate-500">Thời gian phản xạ:</span>
-            <span
-              className={`font-mono font-extrabold ${
-                questionTimeLeft <= 3
-                  ? "text-rose-600 animate-pulse"
-                  : questionTimeLeft <= 6
-                  ? "text-amber-600"
-                  : "text-emerald-600"
-              }`}
-            >
-              ⏱ {questionTimeLeft}s
-            </span>
+            <span className={`font-mono font-extrabold ${questionTimeLeft <= 3 ? "text-rose-600 animate-pulse" : questionTimeLeft <= 6 ? "text-amber-600" : "text-emerald-600"}`}>⏱ {questionTimeLeft}s</span>
           </div>
           <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden border border-slate-200/80">
-            <div
-              className={`h-full transition-all duration-300 ease-linear rounded-full ${
-                questionTimeLeft <= 3
-                  ? "bg-rose-500"
-                  : questionTimeLeft <= 6
-                  ? "bg-amber-500"
-                  : "bg-emerald-500"
-              }`}
-              style={{
-                width: `${Math.max(0, Math.min(100, (questionTimeLeft / quizDuration) * 100))}%`,
-              }}
-            />
+            <div className={`h-full transition-all duration-300 ease-linear rounded-full ${questionTimeLeft <= 3 ? "bg-rose-500" : questionTimeLeft <= 6 ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${Math.max(0, Math.min(100, (questionTimeLeft / quizDuration) * 100))}%` }} />
           </div>
         </div>
       )}
