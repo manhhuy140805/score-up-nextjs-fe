@@ -14,13 +14,15 @@ import {
   FileText,
 } from "lucide-react";
 import { UserLearningStats } from "@/types";
+import { ProfileTab } from "../types";
 
 interface ProfileStatsTabProps {
   stats: UserLearningStats;
   loadingStats: boolean;
+  onNavigateTab?: (tab: ProfileTab) => void;
 }
 
-export function ProfileStatsTab({ stats, loadingStats }: ProfileStatsTabProps) {
+export function ProfileStatsTab({ stats, loadingStats, onNavigateTab }: ProfileStatsTabProps) {
   return (
     <div className="space-y-6 animate-fadeIn">
       <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-xs">
@@ -191,11 +193,23 @@ export function ProfileStatsTab({ stats, loadingStats }: ProfileStatsTabProps) {
             <h3 className="text-sm font-bold text-slate-900">
               Lịch sử làm bài gần đây
             </h3>
-            {stats.recentResults.length > 0 && (
-              <span className="text-xs text-slate-500">
-                {stats.recentResults.length} bài thi gần nhất
-              </span>
-            )}
+            <div className="flex items-center gap-3">
+              {stats.recentResults.length > 0 && (
+                <span className="text-xs text-slate-500">
+                  {stats.recentResults.length} bài thi gần nhất
+                </span>
+              )}
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab("history")}
+                  className="text-xs font-semibold text-[#0B2F64] hover:text-[#164282] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Xem tất cả</span>
+                  <ArrowRight size={12} />
+                </button>
+              )}
+            </div>
           </div>
 
           {stats.recentResults.length === 0 ? (

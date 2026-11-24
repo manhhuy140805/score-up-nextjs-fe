@@ -28,14 +28,52 @@ function saveLocalResult(result: ExamResultResponse | ExamResultHistory, userId?
   }
 }
 
-function getLocalResults(userId?: string): ExamResultHistory[] {
+export interface FetchExamResultsOptions {
+  sortBy?: "date" | "score";
+  order?: "asc" | "desc";
+  search?: string;
+  limit?: number;
+}
+
+function getLocalResults(userId?: string, options?: FetchExamResultsOptions): ExamResultHistory[] {
   if (typeof window === "undefined" && typeof localStorage === "undefined") return [];
   try {
     const key = getLocalResultCacheKey(userId);
     const existingRaw = localStorage.getItem(key);
     if (existingRaw) {
-      const list = JSON.parse(existingRaw);
-      if (Array.isArray(list)) return list;
+      let list: ExamResultHistory[] = JSON.parse(existingRaw);
+      if (Array.isArray(list)) {
+        // Filter by search keyword
+        if (options?.search && options.search.trim()) {
+          const q = options.search.trim().toLowerCase();
+          list = list.filter((item) =>
+            (item.testTitle || "").toLowerCase().includes(q)
+          );
+        }
+
+        // Sort by date or score
+        const sortBy = options?.sortBy || "date";
+        const order = options?.order || "desc";
+
+        list.sort((a, b) => {
+          if (sortBy === "score") {
+            const scoreA = a.totalScore ?? a.score ?? 0;
+            const scoreB = b.totalScore ?? b.score ?? 0;
+            return order === "asc" ? scoreA - scoreB : scoreB - scoreA;
+          } else {
+            const dateA = new Date(a.completedAt || (a as any).createdAt || 0).getTime();
+            const dateB = new Date(b.completedAt || (b as any).createdAt || 0).getTime();
+            return order === "asc" ? dateA - dateB : dateB - dateA;
+          }
+        });
+
+        // Limit
+        if (typeof options?.limit === "number" && options.limit > 0) {
+          list = list.slice(0, options.limit);
+        }
+
+        return list;
+      }
     }
   } catch (err) {
     console.warn("Failed to read exam results from localStorage:", err);
@@ -144,16 +182,28 @@ export async function submitExamResult(
 }
 
 /**
- * 2. LẤY LỊCH SỬ KẾT QUẢ THI CỦA NGƯỜI DÙNG (FE-29)
+ * 2. LẤY LỊCH SỬ KẾT QUẢ THI CỦA NGƯỜI DÙNG (FE-29 & FE-31)
  * Endpoint: GET /api/v1/exam-results/my
  */
-export async function fetchUserExamResults(userId?: string): Promise<ExamResultHistory[]> {
+export async function fetchUserExamResults(
+  userId?: string,
+  options?: FetchExamResultsOptions
+): Promise<ExamResultHistory[]> {
   try {
-    const endpoint = userId ? `/exam-results/user/${encodeURIComponent(userId)}` : "/exam-results/my";
+    const baseEndpoint = userId ? `/exam-results/user/${encodeURIComponent(userId)}` : "/exam-results/my";
+    const params = new URLSearchParams();
+    if (options?.sortBy) params.append("sortBy", options.sortBy);
+    if (options?.order) params.append("order", options.order);
+    if (options?.search && options.search.trim()) params.append("search", options.search.trim());
+    if (typeof options?.limit === "number" && options.limit > 0) params.append("limit", String(options.limit));
+
+    const queryString = params.toString();
+    const endpoint = queryString ? `${baseEndpoint}?${queryString}` : baseEndpoint;
+
     const res = await api.get<any>(endpoint);
     const list: ExamResultHistory[] = Array.isArray(res) ? res : res?.data;
 
-    if (Array.isArray(list) && list.length > 0) {
+    if (Array.isArray(list)) {
       return list;
     }
   } catch (err) {
@@ -161,7 +211,7 @@ export async function fetchUserExamResults(userId?: string): Promise<ExamResultH
   }
 
   // Fallback từ LocalStorage
-  return getLocalResults(userId);
+  return getLocalResults(userId, options);
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   ProfileHero,
   ProfileTabNav,
   ProfileStatsTab,
+  ProfileHistoryTab,
   ProfileAccountTab,
   ProfileAvatarTab,
   ProfileSidebar
@@ -78,7 +79,18 @@ export default function ProfilePage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
               <div className="lg:col-span-8">
                 {state.activeTab === "stats" && (
-                  <ProfileStatsTab stats={state.stats} loadingStats={state.loadingStats} />
+                  <ProfileStatsTab
+                    stats={state.stats}
+                    loadingStats={state.loadingStats}
+                    onNavigateTab={actions.setActiveTab}
+                  />
+                )}
+                {state.activeTab === "history" && (
+                  <ProfileHistoryTab
+                    userId={user?.uid}
+                    initialResults={state.stats.recentResults}
+                    loading={state.loadingStats}
+                  />
                 )}
                 {state.activeTab === "account" && (
                   <ProfileAccountTab state={state} actions={actions} />
