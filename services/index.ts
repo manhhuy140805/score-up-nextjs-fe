@@ -9,6 +9,8 @@ export {
   updateUserFolder,
   deleteUserFolder,
   updateFolderPublicStatus,
+  fetchFolderModules,
+  getSampleModulesForSeedFolder,
   folderService,
 } from "./folder.service";
 export * from "./category.service";
