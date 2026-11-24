@@ -34,6 +34,11 @@ import {
   cloneTestToStudyModule as cloneTestToStudyModuleApi,
   fetchCommunityModules as fetchCommunityModulesApi,
   saveStudyModuleReadingArticleApi,
+  addVocabularyToModuleApi,
+  updateVocabularyInModuleApi,
+  deleteVocabularyFromModuleApi,
+  CreateVocabularyPayload,
+  UpdateVocabularyPayload,
   studyModuleService,
   CreateStudyModulePayload,
   UpdateStudyModulePayload,
@@ -249,58 +254,14 @@ export async function fetchStudyModuleById(moduleId: string): Promise<UserStudyM
 
 /**
  * CẬP NHẬT TỪ VỰNG TRONG HỌC PHẦN (CHO ADMIN / OWNER)
+ * ĐÃ CHUYỂN SANG REST API: PUT /api/v1/study-modules/:id/vocabularies/:vocabId
  */
 export async function updateVocabularyInModule(
   moduleId: string,
   vocabId: string,
-  updatedData: {
-    word: string;
-    pos: string;
-    meaning: string;
-    example?: string;
-    exampleVi?: string;
-    note?: string;
-    ipa?: string;
-    distractors?: string[];
-  }
+  updatedData: UpdateVocabularyPayload
 ): Promise<boolean> {
-  try {
-    const studyModule = await fetchStudyModuleById(moduleId);
-    if (!studyModule) return false;
-
-    const updatedVocabs = (studyModule.vocabularies || []).map((v) => {
-      if (v.id === vocabId) {
-        return {
-          ...v,
-          word: updatedData.word.trim(),
-          pos: updatedData.pos.trim(),
-          meaning: updatedData.meaning.trim(),
-          example: updatedData.example !== undefined ? updatedData.example.trim() : (v.example || ""),
-          exampleVi: updatedData.exampleVi !== undefined ? updatedData.exampleVi.trim() : (v.exampleVi || ""),
-          note: updatedData.note !== undefined ? updatedData.note.trim() : (v.note || ""),
-          ipa: updatedData.ipa !== undefined ? updatedData.ipa.trim() : (v.ipa || ""),
-          distractors: updatedData.distractors !== undefined ? updatedData.distractors : (v.distractors || []),
-        };
-      }
-      return v;
-    });
-
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await setDoc(
-      moduleDocRef,
-      removeUndefinedFields({
-        vocabularies: updatedVocabs,
-        updatedAt: new Date().toISOString()
-      }),
-      { merge: true }
-    );
-
-    await syncModuleToToeicTest(studyModule, updatedVocabs, studyModule.mcQuestions || []);
-    return true;
-  } catch (err) {
-    console.error("Error updating vocabulary:", err);
-    return false;
-  }
+  return updateVocabularyInModuleApi(moduleId, vocabId, updatedData);
 }
 
 /**
@@ -346,166 +307,52 @@ export async function updateMcQuestionInModule(
   }
 }
 
+/**
+ * THÊM TỪ VỰNG VÀO HỌC PHẦN
+ * ĐÃ CHUYỂN SANG REST API: POST /api/v1/study-modules/:id/vocabularies
+ */
 export async function addVocabularyToModule(
   moduleId: string,
-  vocab: {
-    word: string;
-    pos: string;
-    meaning: string;
-    example?: string;
-    exampleVi?: string;
-    note?: string;
-    ipa?: string;
-    distractors?: string[];
-  }
+  vocab: CreateVocabularyPayload
 ): Promise<boolean> {
-  const currentUser = auth.currentUser;
-  if (!currentUser) return false;
-
-  try {
-    const studyModule = await fetchStudyModuleById(moduleId);
-    if (!studyModule) return false;
-
-    const newVocabItem: VocabularyItem = {
-      id: `vocab_${Date.now()}`,
-      word: vocab.word.trim(),
-      pos: vocab.pos.trim(),
-      meaning: vocab.meaning.trim(),
-      example: vocab.example?.trim() || "",
-      exampleVi: vocab.exampleVi?.trim() || "",
-      note: vocab.note?.trim() || "",
-      ipa: vocab.ipa?.trim() || "",
-      distractors: vocab.distractors && vocab.distractors.length > 0 ? vocab.distractors : [],
-      createdAt: new Date().toISOString()
-    };
-
-    const updatedVocabs = [newVocabItem, ...(studyModule.vocabularies || [])];
-
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await setDoc(
-      moduleDocRef,
-      removeUndefinedFields({
-        vocabularies: updatedVocabs,
-        updatedAt: new Date().toISOString()
-      }),
-      { merge: true }
-    );
-
-    await syncModuleToToeicTest(studyModule, updatedVocabs, studyModule.mcQuestions || []);
-    return true;
-  } catch (err) {
-    console.error("Error adding vocabulary to module:", err);
-    return false;
-  }
+  return addVocabularyToModuleApi(moduleId, vocab);
 }
 
+/**
+ * THÊM NHIỀU TỪ VỰNG VÀO HỌC PHẦN
+ */
 export async function addMultipleVocabulariesToModule(
   moduleId: string,
-  vocabList: Array<{
-    word: string;
-    pos: string;
-    meaning: string;
-    example?: string;
-    exampleVi?: string;
-    note?: string;
-    ipa?: string;
-    distractors?: string[];
-  }>
+  vocabList: CreateVocabularyPayload[]
 ): Promise<boolean> {
-  const currentUser = auth.currentUser;
-  if (!currentUser || vocabList.length === 0) return false;
-
-  try {
-    const studyModule = await fetchStudyModuleById(moduleId);
-    if (!studyModule) return false;
-
-    const newVocabItems: VocabularyItem[] = vocabList.map((vocab, i) => {
-      const item: VocabularyItem = {
-        id: `vocab_${Date.now()}_${i}`,
-        word: vocab.word.trim(),
-        pos: vocab.pos.trim(),
-        meaning: vocab.meaning.trim(),
-        example: vocab.example?.trim() || "",
-        exampleVi: vocab.exampleVi?.trim() || "",
-        note: vocab.note?.trim() || "",
-        ipa: vocab.ipa?.trim() || "",
-        createdAt: new Date().toISOString()
-      };
-      if (vocab.distractors && vocab.distractors.length > 0) {
-        item.distractors = vocab.distractors;
-      }
-      return item;
-    });
-
-    const updatedVocabs = [...newVocabItems, ...(studyModule.vocabularies || [])];
-
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await setDoc(
-      moduleDocRef,
-      removeUndefinedFields({
-        vocabularies: updatedVocabs,
-        updatedAt: new Date().toISOString()
-      }),
-      { merge: true }
-    );
-
-    await syncModuleToToeicTest(studyModule, updatedVocabs, studyModule.mcQuestions || []);
-    return true;
-  } catch (err) {
-    console.error("Error adding multiple vocabularies to module:", err);
-    return false;
+  if (!moduleId?.trim() || !Array.isArray(vocabList) || vocabList.length === 0) return false;
+  let allSuccess = true;
+  for (const item of vocabList) {
+    const ok = await addVocabularyToModuleApi(moduleId, item);
+    if (!ok) allSuccess = false;
   }
+  return allSuccess;
 }
 
+/**
+ * XÓA TỪ VỰNG KHỎI HỌC PHẦN
+ * ĐÃ CHUYỂN SANG REST API: DELETE /api/v1/study-modules/:id/vocabularies/:vocabId
+ */
 export async function deleteVocabularyFromModule(moduleId: string, vocabId: string): Promise<boolean> {
-  try {
-    const studyModule = await fetchStudyModuleById(moduleId);
-    if (!studyModule) return false;
-
-    const updatedVocabs = (studyModule.vocabularies || []).filter((v) => v.id !== vocabId);
-
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await setDoc(
-      moduleDocRef,
-      removeUndefinedFields({
-        vocabularies: updatedVocabs,
-        updatedAt: new Date().toISOString()
-      }),
-      { merge: true }
-    );
-
-    await syncModuleToToeicTest(studyModule, updatedVocabs, studyModule.mcQuestions || []);
-    return true;
-  } catch (err) {
-    console.error("Error deleting vocabulary from module:", err);
-    return false;
-  }
+  return deleteVocabularyFromModuleApi(moduleId, vocabId);
 }
 
+/**
+ * XÓA NHIỀU TỪ VỰNG KHỎI HỌC PHẦN
+ */
 export async function deleteMultipleVocabulariesFromModule(moduleId: string, vocabIds: string[]): Promise<boolean> {
-  try {
-    const studyModule = await fetchStudyModuleById(moduleId);
-    if (!studyModule) return false;
-
-    const idSet = new Set(vocabIds);
-    const updatedVocabs = (studyModule.vocabularies || []).filter((v) => !idSet.has(v.id));
-
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await setDoc(
-      moduleDocRef,
-      removeUndefinedFields({
-        vocabularies: updatedVocabs,
-        updatedAt: new Date().toISOString()
-      }),
-      { merge: true }
-    );
-
-    await syncModuleToToeicTest(studyModule, updatedVocabs, studyModule.mcQuestions || []);
-    return true;
-  } catch (err) {
-    console.error("Error deleting multiple vocabularies from module:", err);
-    return false;
+  if (!moduleId?.trim() || !Array.isArray(vocabIds) || vocabIds.length === 0) return false;
+  let allSuccess = true;
+  for (const id of vocabIds) {
+    const ok = await deleteVocabularyFromModuleApi(moduleId, id);
+    if (!ok) allSuccess = false;
   }
+  return allSuccess;
 }
 
 /**
