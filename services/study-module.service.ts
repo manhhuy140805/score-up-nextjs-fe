@@ -8,6 +8,10 @@ import {
   ReadingLevel,
   ALL_VOCAB_STUDY_MODES,
   ALL_REAL_EXAM_STUDY_MODES,
+  ModuleMasteryResponseDto,
+  ModuleMasteryDataDto,
+  UpdateMasteryPayload,
+  UpdateMasteryItemDto,
 } from "@/types";
 
 const LOCAL_USER_MODULES_KEY_PREFIX = "scoreup_user_modules_";
@@ -705,6 +709,62 @@ export async function addBatchQuestionsToModuleApi(
   }
 }
 
+/**
+ * Lấy tiến độ làm chủ từ vựng của học phần (GET /api/v1/study-modules/:id/mastery)
+ */
+export async function getModuleMastery(
+  moduleId: string
+): Promise<ModuleMasteryResponseDto | null> {
+  const cleanId = moduleId.replace(/^custom_module_test_/, "").trim();
+  if (!cleanId) return null;
+
+  try {
+    const res = await api.get<ModuleMasteryResponseDto>(
+      `/study-modules/${encodeURIComponent(cleanId)}/mastery`
+    );
+    return res;
+  } catch (err) {
+    console.warn(`Failed to get module mastery for ${cleanId}:`, err);
+    return null;
+  }
+}
+
+/**
+ * Bí danh cho getModuleMastery
+ */
+export const fetchModuleMastery = getModuleMastery;
+
+/**
+ * Cập nhật tiến độ làm chủ từ vựng của học phần (PUT /api/v1/study-modules/:id/mastery)
+ */
+export async function updateModuleMastery(
+  moduleId: string,
+  payload: UpdateMasteryPayload | UpdateMasteryItemDto[]
+): Promise<ModuleMasteryResponseDto | null> {
+  const cleanId = moduleId.replace(/^custom_module_test_/, "").trim();
+  if (!cleanId) return null;
+
+  const body: UpdateMasteryPayload = Array.isArray(payload)
+    ? { items: payload }
+    : payload;
+
+  try {
+    const res = await api.put<ModuleMasteryResponseDto>(
+      `/study-modules/${encodeURIComponent(cleanId)}/mastery`,
+      body
+    );
+    return res;
+  } catch (err) {
+    console.warn(`Failed to update module mastery for ${cleanId}:`, err);
+    return null;
+  }
+}
+
+/**
+ * Bí danh cho updateModuleMastery
+ */
+export const updateMastery = updateModuleMastery;
+
 import { autoGenerateReadingArticleForModuleApi } from "./ai.service";
 
 /**
@@ -729,6 +789,17 @@ export const studyModuleService = {
   updateMcQuestionInModuleApi,
   deleteMcQuestionFromModuleApi,
   addBatchQuestionsToModuleApi,
+  getModuleMastery,
+  fetchModuleMastery,
+  updateModuleMastery,
+  updateMastery,
 };
 
 export { autoGenerateReadingArticleForModuleApi };
+
+export type {
+  ModuleMasteryResponseDto,
+  ModuleMasteryDataDto,
+  UpdateMasteryPayload,
+  UpdateMasteryItemDto,
+};

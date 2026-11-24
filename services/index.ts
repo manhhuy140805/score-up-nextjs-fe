@@ -11,11 +11,19 @@ export {
   updateModulePublicStatus,
   cloneTestToStudyModule,
   fetchCommunityModules,
+  getModuleMastery,
+  fetchModuleMastery,
+  updateModuleMastery,
+  updateMastery,
   studyModuleService,
   type CreateStudyModulePayload,
   type UpdateStudyModulePayload,
   type CloneTestToStudyModulePayload,
   type CommunityStudyModulesQueryParams,
+  type ModuleMasteryResponseDto,
+  type ModuleMasteryDataDto,
+  type UpdateMasteryPayload,
+  type UpdateMasteryItemDto,
 } from "./study-module.service";
 export * from "./folder.service";
 export {

@@ -476,3 +476,48 @@ export interface WrongQuestionsResponseDto {
   data: WrongQuestionsDataDto;
 }
 
+// ============================================================
+// 🎯 FE-55 / BE-24 STUDY MODULE MASTERY DTOs
+// ============================================================
+
+export type WordMasteryBackendStatus = "not_learned" | "learning" | "mastered";
+export type WordMasteryFrontendStage = "not_studied" | "familiar" | "mastered";
+
+export interface UpdateMasteryItemDto {
+  itemId?: string;
+  word?: string;
+  status?: WordMasteryBackendStatus | string;
+  stage?: WordMasteryFrontendStage | string;
+  correctCount?: number;
+  incorrectCount?: number;
+  lastStudiedAt?: string;
+}
+
+export interface UpdateMasteryPayload {
+  items?: UpdateMasteryItemDto[];
+  itemId?: string;
+  word?: string;
+  status?: WordMasteryBackendStatus | string;
+  stage?: WordMasteryFrontendStage | string;
+}
+
+export interface ModuleMasteryDataDto {
+  moduleId: string;
+  userId: string;
+  totalItems: number;
+  notLearnedCount: number;
+  learningCount: number;
+  masteredCount: number;
+  progressPercentage: number;
+  items: Record<string, string>;
+  not_studiedCount?: number;
+  familiarCount?: number;
+}
+
+export interface ModuleMasteryResponseDto {
+  statusCode: number;
+  message: string;
+  data: ModuleMasteryDataDto;
+}
+
+
