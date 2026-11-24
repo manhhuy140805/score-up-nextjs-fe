@@ -42,7 +42,9 @@ export type StudyMode =
   | 'meaning_essay_bilingual'
   | 'standard_mc'
   | 'standard_mc_practice'
-  | 'test';
+  | 'test'
+  | 'quiz'
+  | 'match';
 
 export interface TestConfig {
   mcCount: number;
@@ -53,6 +55,8 @@ export interface TestConfig {
 
 export const ALL_VOCAB_STUDY_MODES: StudyMode[] = [
   'flashcard',
+  'quiz',
+  'match',
   'dictation',
   'meaning_mc_en_vi',
   'meaning_mc_vi_en',

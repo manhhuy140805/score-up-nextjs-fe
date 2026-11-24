@@ -11,6 +11,8 @@ import {
   ArrowRight,
   Settings2,
   BookOpen,
+  Zap,
+  Gamepad2,
 } from "lucide-react";
 
 export interface StudyModesSectionProps {
@@ -61,6 +63,34 @@ export default function StudyModesSection({
         text: "text-indigo-600",
         hoverBg: "group-hover:bg-indigo-600 group-hover:text-white",
         border: "hover:border-indigo-400",
+      },
+    },
+    {
+      mode: "quiz",
+      title: "Trắc nghiệm",
+      subtitle: "12s/câu ép phản xạ",
+      badge: "Tính giờ",
+      description: "Trắc nghiệm 4 đáp án tính giờ từng câu, ép phản xạ tức thì.",
+      icon: <Zap size={18} />,
+      colorClass: {
+        bgLight: "bg-amber-50 text-amber-600",
+        text: "text-amber-600",
+        hoverBg: "group-hover:bg-amber-600 group-hover:text-white",
+        border: "hover:border-amber-400",
+      },
+    },
+    {
+      mode: "match",
+      title: "Ghép thẻ",
+      subtitle: "Nối từ với nghĩa",
+      badge: "Trò chơi",
+      description: "Nối từ vựng với định nghĩa tương ứng chạy đua với thời gian.",
+      icon: <Gamepad2 size={18} />,
+      colorClass: {
+        bgLight: "bg-purple-50 text-purple-600",
+        text: "text-purple-600",
+        hoverBg: "group-hover:bg-purple-600 group-hover:text-white",
+        border: "hover:border-purple-400",
       },
     },
     {
@@ -161,7 +191,7 @@ export default function StudyModesSection({
       </div>
 
       {/* COMPACT MODERN STUDY CARDS GRID */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-3">
         {modes.map((item) => (
           <button
             type="button"
