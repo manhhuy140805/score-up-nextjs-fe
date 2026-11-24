@@ -16,7 +16,7 @@ import {
   Check,
   X,
 } from "lucide-react";
-import { ToeicTest, FilterType, UserAnswers, StudyMode } from "@/types";
+import { ToeicTest, FilterType, UserAnswers, StudyMode, ExamResultResponse } from "@/types";
 import { TransformedQuestion } from "../types";
 import { ResultSummaryCard } from "./ResultSummaryCard";
 import { ResultQuestionItem } from "./ResultQuestionItem";
@@ -34,6 +34,7 @@ interface ExamResultViewProps {
   filterType: FilterType;
   activeMode: StudyMode;
   timeSpentSeconds?: number;
+  submittedResult?: ExamResultResponse | null;
   onFilterChange: (type: FilterType) => void;
   onRetake: () => void;
   onRetakeWrongOnly: () => void;
@@ -52,6 +53,7 @@ export function ExamResultView({
   filterType,
   activeMode,
   timeSpentSeconds = 0,
+  submittedResult,
   onFilterChange,
   onRetake,
   onRetakeWrongOnly,
@@ -409,6 +411,7 @@ export function ExamResultView({
             timeSpentSeconds={timeSpentSeconds}
             totalNeedingPractice={totalNeedingPractice}
             activeMode={activeMode}
+            submittedResult={submittedResult}
             onRetakeWrongOnly={onRetakeWrongOnly}
             onRetake={onRetake}
             onBackToDetail={handleBackToDetail}

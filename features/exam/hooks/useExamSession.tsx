@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import {
   fetchTestById,
   saveExamResult,
+  submitExamResult,
   saveExamProgress,
   getExamProgress,
   clearExamProgress,
@@ -16,6 +17,7 @@ import {
   FilterType,
   StudyMode,
   TestConfig,
+  ExamResultResponse,
 } from "@/types";
 import { ConfirmModalProps } from "@/components/ConfirmModal";
 import { TransformedQuestion, TestSheetQuestion, TestGradingResult } from "../types";
@@ -148,6 +150,7 @@ export function useExamSession(testId: string) {
 
   // Result screen filter
   const [filterType, setFilterType] = useState<FilterType>("all");
+  const [submittedResult, setSubmittedResult] = useState<ExamResultResponse | null>(null);
 
   // Audio Playback rate
   const [playbackRate, setPlaybackRate] = useState<number>(1.0);
@@ -592,17 +595,19 @@ export function useExamSession(testId: string) {
       setFinalTimeSpent(timeSpentSeconds);
 
       if (testData) {
-        await saveExamResult({
-          testId: testData.id,
-          testTitle: `${testData.title} (${MODE_LABELS[activeMode]})`,
-          score: correctCount,
-          totalQuestions: total,
-          accuracyPct,
-          completedAt: new Date().toISOString(),
-          userAnswers: isSimulationMode ? userAnswers : firstAttemptAnswers,
-          studyMode: activeMode,
-          timeSpentSeconds,
-        });
+        try {
+          const res = await submitExamResult({
+            testId: testData.id,
+            testTitle: `${testData.title} (${MODE_LABELS[activeMode]})`,
+            answers: isSimulationMode ? userAnswers : firstAttemptAnswers,
+            timeSpentSeconds,
+            mode: activeMode,
+            totalQuestions: total,
+          });
+          setSubmittedResult(res);
+        } catch (err) {
+          console.warn("Failed to submit exam result to backend:", err);
+        }
       }
 
       if (debounceTimerRef.current) {
@@ -773,17 +778,15 @@ export function useExamSession(testId: string) {
 
       if (testData) {
         try {
-          await saveExamResult({
+          const res = await submitExamResult({
             testId: testData.id,
             testTitle: `${testData.title} (Bài kiểm tra)`,
-            score: result.correctCount,
-            totalQuestions: result.totalQuestions,
-            accuracyPct: result.scorePercentage,
-            completedAt: new Date().toISOString(),
-            userAnswers: answers,
-            studyMode: "test",
+            answers,
             timeSpentSeconds: timeSpent,
+            mode: "test",
+            totalQuestions: testSheetQuestions.length,
           });
+          setSubmittedResult(res);
         } catch (err) {
           console.error("Failed to save exam result:", err);
         }
@@ -1292,6 +1295,7 @@ export function useExamSession(testId: string) {
     solvedQuestionIds,
     isExamActive,
     isFinished,
+    submittedResult,
     filterType,
     playbackRate,
     confirmModalConfig,

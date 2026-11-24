@@ -7,9 +7,11 @@ import {
   RotateCcw,
   ArrowDown,
   ArrowLeft,
-  BookOpen
+  BookOpen,
+  Headphones,
+  Award,
 } from "lucide-react";
-import { StudyMode } from "@/types";
+import { StudyMode, ExamResultResponse } from "@/types";
 
 interface ResultSummaryCardProps {
   accuracyPct: number;
@@ -24,6 +26,7 @@ interface ResultSummaryCardProps {
   timeSpentSeconds?: number;
   totalNeedingPractice?: number;
   activeMode?: StudyMode;
+  submittedResult?: ExamResultResponse | null;
   onRetakeWrongOnly?: () => void;
   onRetake?: () => void;
   onViewQuestionsTab?: () => void;
@@ -38,12 +41,18 @@ export function ResultSummaryCard({
   timeSpentSeconds = 0,
   totalNeedingPractice = 0,
   activeMode,
+  submittedResult,
   onRetakeWrongOnly,
   onRetake,
   onViewQuestionsTab,
   onBackToDetail,
 }: ResultSummaryCardProps) {
   const isFlashcard = activeMode === "flashcard";
+  const isToeicExam =
+    activeMode === "standard_mc" ||
+    activeMode === "standard_mc_practice" ||
+    activeMode === "test" ||
+    Boolean(submittedResult?.totalScore);
 
   // SVG Circular Gauge calculations: spacious ring, slender stroke
   const radius = 72;
@@ -69,6 +78,162 @@ export function ResultSummaryCard({
     minutes > 0
       ? `${minutes}p ${seconds > 0 ? `${seconds}s` : ""}`
       : `${seconds}s`;
+
+  if (isToeicExam) {
+    const listeningScore =
+      submittedResult?.listeningScore ??
+      Math.min(495, Math.max(5, Math.round(5 + (accuracyPct / 100) * 490)));
+    const readingScore =
+      submittedResult?.readingScore ??
+      Math.min(495, Math.max(5, Math.round(5 + (accuracyPct / 100) * 490)));
+    const totalScore =
+      submittedResult?.totalScore ??
+      Math.min(990, Math.max(10, listeningScore + readingScore));
+
+    const getToeicBadge = (score: number) => {
+      if (score >= 850) return { label: "Mục tiêu 850+ (C1/Mastery)", color: "#059669", bg: "#ECFDF5" };
+      if (score >= 750) return { label: "Mục tiêu 750+ (B2/Advanced)", color: "#2563EB", bg: "#EFF6FF" };
+      if (score >= 600) return { label: "Mục tiêu 600+ (B1/Intermediate)", color: "#D97706", bg: "#FFFBEB" };
+      if (score >= 450) return { label: "Mục tiêu 450+ (Basic Working)", color: "#4F46E5", bg: "#EEF2FF" };
+      return { label: "Mục tiêu Khởi động (<450)", color: "#DC2626", bg: "#FEF2F2" };
+    };
+
+    const toeicBadge = getToeicBadge(totalScore);
+
+    return (
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 sm:p-8 lg:p-10 flex flex-col justify-center">
+        {/* Header Title */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-6 border-b border-slate-100">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#0B2F64] text-white tracking-wide uppercase">
+                Bảng điểm TOEIC chuẩn ETS
+              </span>
+              <span
+                className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border"
+                style={{ backgroundColor: toeicBadge.bg, color: toeicBadge.color, borderColor: `${toeicBadge.color}33` }}
+              >
+                {toeicBadge.label}
+              </span>
+            </div>
+            <h2 className="text-xl sm:text-2xl font-bold text-[#0B2F64] tracking-tight mt-1.5">
+              Kết quả Bài thi TOEIC
+            </h2>
+          </div>
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+            <Clock size={14} className="text-slate-400" />
+            <span>Thời gian: <strong className="text-slate-800 font-numeric">{formattedDuration}</strong></span>
+          </div>
+        </div>
+
+        {/* 3-Column TOEIC Scoreboard */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 my-6 sm:my-8">
+          {/* Cột 1: Listening */}
+          <div className="flex flex-col items-center justify-center p-5 rounded-2xl bg-blue-50/50 border border-blue-100/80 text-center">
+            <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 mb-2">
+              <Headphones size={20} />
+            </div>
+            <span className="text-xs font-bold text-blue-700 uppercase tracking-wider">
+              Điểm Nghe (Listening)
+            </span>
+            <div className="text-3xl sm:text-4xl font-extrabold text-blue-900 font-numeric mt-1 tracking-tight">
+              {listeningScore}
+              <span className="text-sm font-normal text-blue-500 ml-1">/495</span>
+            </div>
+            <span className="text-xs text-blue-600/80 mt-1 font-medium">
+              Thang điểm chuẩn 5 – 495
+            </span>
+          </div>
+
+          {/* Cột 2: Reading */}
+          <div className="flex flex-col items-center justify-center p-5 rounded-2xl bg-purple-50/50 border border-purple-100/80 text-center">
+            <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center text-purple-600 mb-2">
+              <BookOpen size={20} />
+            </div>
+            <span className="text-xs font-bold text-purple-700 uppercase tracking-wider">
+              Điểm Đọc (Reading)
+            </span>
+            <div className="text-3xl sm:text-4xl font-extrabold text-purple-900 font-numeric mt-1 tracking-tight">
+              {readingScore}
+              <span className="text-sm font-normal text-purple-500 ml-1">/495</span>
+            </div>
+            <span className="text-xs text-purple-600/80 mt-1 font-medium">
+              Thang điểm chuẩn 5 – 495
+            </span>
+          </div>
+
+          {/* Cột 3: Total Score */}
+          <div className="flex flex-col items-center justify-center p-5 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-300/80 text-center shadow-xs">
+            <div className="w-10 h-10 rounded-full bg-amber-200/80 flex items-center justify-center text-amber-800 mb-2">
+              <Award size={22} />
+            </div>
+            <span className="text-xs font-extrabold text-amber-800 uppercase tracking-wider">
+              Tổng Điểm TOEIC
+            </span>
+            <div className="text-4xl sm:text-5xl font-black text-[#0B2F64] font-numeric mt-1 tracking-tight">
+              {totalScore}
+              <span className="text-sm font-normal text-slate-500 ml-1">/990</span>
+            </div>
+            <span className="text-xs text-amber-700 font-semibold mt-1">
+              {accuracyPct}% chính xác ({solvedCount}/{total} câu)
+            </span>
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-4 text-xs text-slate-500">
+            <span>Đúng: <strong className="text-emerald-600 font-numeric">{solvedCount}</strong></span>
+            <span>Chưa đạt: <strong className="text-rose-600 font-numeric">{totalNeedingPractice}</strong></span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {totalNeedingPractice > 0 && onRetakeWrongOnly && (
+              <button
+                type="button"
+                onClick={onRetakeWrongOnly}
+                className="h-10 px-4 rounded-xl bg-[#0B2F64] hover:bg-[#071F43] text-white text-xs font-bold transition-all active:scale-98 cursor-pointer flex items-center gap-1.5"
+              >
+                <Target size={15} />
+                <span>Luyện lại {totalNeedingPractice} câu sai</span>
+              </button>
+            )}
+            {onRetake && (
+              <button
+                type="button"
+                onClick={onRetake}
+                className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold shadow-2xs transition-all active:scale-98 cursor-pointer flex items-center gap-1.5"
+              >
+                <RotateCcw size={15} />
+                <span>Thi lại toàn bộ</span>
+              </button>
+            )}
+            {onBackToDetail && (
+              <button
+                type="button"
+                onClick={onBackToDetail}
+                className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold shadow-2xs transition-all active:scale-98 cursor-pointer flex items-center gap-1.5"
+              >
+                <ArrowLeft size={14} />
+                <span>Về trang đề thi</span>
+              </button>
+            )}
+            {onViewQuestionsTab && (
+              <button
+                type="button"
+                onClick={onViewQuestionsTab}
+                className="h-10 px-4 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-600 hover:text-slate-900 text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              >
+                <BookOpen size={14} className="text-slate-500 shrink-0" />
+                <span>Xem chi tiết đáp án</span>
+                <ArrowDown size={13} className="text-slate-400 shrink-0" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Chế độ Thẻ ghi nhớ (Flashcard): Bố cục thích ứng (Adaptive Responsive)
   // Khung giữ nguyên kích thước cao ráo & thoáng đãng, nội dung bên trong tinh gọn, thanh thoát, tránh cảm giác ngợp.

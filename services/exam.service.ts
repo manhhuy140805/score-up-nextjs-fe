@@ -144,154 +144,25 @@ export {
 } from "./exam-progress.service";
 
 /**
- * 4. LƯU KẾT QUẢ BÀI THI
+ * 4. LƯU & LẤY KẾT QUẢ BÀI THI (FE-29: Re-export từ REST API exam-result.service)
  */
-export async function saveExamResult(result: ExamResultHistory): Promise<void> {
-  const currentUser = auth.currentUser;
-
-  try {
-    const resultsCol = collection(db, "exam_results");
-    await addDoc(resultsCol, {
-      ...result,
-      userId: currentUser ? currentUser.uid : "anonymous",
-      userEmail: currentUser ? currentUser.email : null,
-      userName: currentUser ? (currentUser.displayName || currentUser.email?.split("@")[0]) : "Khách",
-      createdAt: new Date().toISOString()
-    });
-  } catch (err) {
-    console.error("Error saving exam result to Firebase Firestore:", err);
-  }
-
-  // Lưu cache localStorage để hiển thị tức thì trên Profile / Offline
-  if (typeof window !== "undefined") {
-    try {
-      const cacheKey = currentUser ? `scoreup_user_results_${currentUser.uid}` : "scoreup_user_results_anon";
-      const existing = localStorage.getItem(cacheKey);
-      const list: ExamResultHistory[] = existing ? JSON.parse(existing) : [];
-      list.unshift({ ...result, createdAt: new Date().toISOString() });
-      localStorage.setItem(cacheKey, JSON.stringify(list.slice(0, 100)));
-    } catch {
-      // ignore
-    }
-  }
-}
-
-/**
- * 4.1. LẤY LỊCH SỬ LÀM BÀI CỦA NGƯỜI DÙNG CỤ THỂ
- */
-export async function fetchUserExamResults(userId?: string): Promise<ExamResultHistory[]> {
-  const currentUid = userId || auth.currentUser?.uid;
-  if (!currentUid) return [];
-
-  try {
-    const resultsCol = collection(db, "exam_results");
-    try {
-      const q = query(
-        resultsCol,
-        where("userId", "==", currentUid),
-        orderBy("createdAt", "desc"),
-        firestoreLimit(100)
-      );
-      const snapshot = await getDocs(q);
-      const results: ExamResultHistory[] = [];
-      snapshot.forEach((d) => {
-        results.push({ id: d.id, ...(d.data() as ExamResultHistory) });
-      });
-      if (results.length > 0) return results;
-    } catch {
-      // Fallback khi chưa có index kép
-      const qSimple = query(resultsCol, where("userId", "==", currentUid));
-      const snapshot = await getDocs(qSimple);
-      const results: ExamResultHistory[] = [];
-      snapshot.forEach((d) => {
-        results.push({ id: d.id, ...(d.data() as ExamResultHistory) });
-      });
-      if (results.length > 0) {
-        return results.sort(
-          (a, b) =>
-            new Date(b.completedAt || b.createdAt || 0).getTime() -
-            new Date(a.completedAt || a.createdAt || 0).getTime()
-        );
-      }
-    }
-  } catch (err) {
-    console.warn("Could not query Firestore exam_results for user:", err);
-  }
-
-  // Fallback từ localStorage
-  if (typeof window !== "undefined") {
-    try {
-      const cacheKey = `scoreup_user_results_${currentUid}`;
-      const saved = localStorage.getItem(cacheKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch {
-      // ignore
-    }
-  }
-
-  return [];
-}
-
-/**
- * 5. ĐỒNG BỘ ĐỀ THI TỪ LOCAL LÊN FIREBASE FIRESTORE (DÀNH CHO ADMIN)
- */
-export async function syncAllDefaultTestsToFirestore(): Promise<{ success: number; failed: number }> {
-  let success = 0;
-  let failed = 0;
-
-  const testsToSync = getLocalCachedTests();
-
-  for (const test of testsToSync) {
-    try {
-      const testDocRef = doc(db, "tests", test.id);
-      await setDoc(testDocRef, {
-        ...test,
-        syncedAt: new Date().toISOString()
-      }, { merge: true });
-      success++;
-    } catch {
-      failed++;
-    }
-  }
-
-  return { success, failed };
-}
+export {
+  saveExamResult,
+  fetchUserExamResults,
+  submitExamResult,
+} from "./exam-result.service";
 
 /**
  * Lấy lịch sử nộp bài gần đây của toàn hệ thống (Dành cho Admin)
  */
 export async function fetchAllExamResultsFromFirestore(limitCount: number = 60): Promise<ExamResultHistory[]> {
   try {
-    const resultsCol = collection(db, "exam_results");
-    const q = query(resultsCol, orderBy("createdAt", "desc"), firestoreLimit(limitCount));
-    const snapshot = await getDocs(q);
-
-    const results: ExamResultHistory[] = [];
-    snapshot.forEach((d) => {
-      results.push({ id: d.id, ...(d.data() as any) });
-    });
-
-    return results;
+    const { fetchUserExamResults } = await import("./exam-result.service");
+    const results = await fetchUserExamResults();
+    return results.slice(0, limitCount);
   } catch (err) {
-    console.warn("Could not order exam results by createdAt, falling back to simple fetch:", err);
-    try {
-      const snapshot = await getDocs(collection(db, "exam_results"));
-      const results: ExamResultHistory[] = [];
-      snapshot.forEach((d) => {
-        results.push({ id: d.id, ...(d.data() as any) });
-      });
-      return results
-        .sort((a, b) => new Date(b.completedAt || "").getTime() - new Date(a.completedAt || "").getTime())
-        .slice(0, limitCount);
-    } catch (fallbackErr) {
-      console.error("Error fetching exam results:", fallbackErr);
-      return [];
-    }
+    console.error("Error fetching exam results:", err);
+    return [];
   }
 }
 

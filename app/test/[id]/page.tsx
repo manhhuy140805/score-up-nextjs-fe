@@ -34,6 +34,7 @@ function ToeicTestRoomContent({ params }: { params: Promise<{ id: string }> }) {
     firstAttemptAnswers,
     attemptCountByQuestion,
     isFinished,
+    submittedResult,
     filterType,
     confirmModalConfig,
     formattedTime,
@@ -102,6 +103,7 @@ function ToeicTestRoomContent({ params }: { params: Promise<{ id: string }> }) {
           filterType={filterType}
           activeMode="standard_mc"
           timeSpentSeconds={timeSpentSeconds}
+          submittedResult={submittedResult}
           onFilterChange={setFilterType}
           onRetake={handleRetake}
           onRetakeWrongOnly={handleRetakeWrongOnly}
