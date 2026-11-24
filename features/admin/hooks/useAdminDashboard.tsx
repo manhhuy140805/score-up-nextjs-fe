@@ -128,15 +128,24 @@ export function useAdminDashboard() {
         }
       }
 
-      setCategories(dashboard.categories || []);
+      let categoryList = dashboard.categories || [];
+      if (categoryList.length === 0) {
+        try {
+          categoryList = await categoryService.fetchCategories();
+        } catch {
+          // Keep empty if separate fetch also fails
+        }
+      }
+
+      setCategories(categoryList);
       setTests(dashboard.tests || []);
       setModules(dashboard.modules || []);
       setUsers(userList);
       setResults(dashboard.results || []);
       setServerStats(dashboard.stats || null);
 
-      if (dashboard.categories && dashboard.categories.length > 0) {
-        setNewTestCategory(dashboard.categories[0].name);
+      if (categoryList.length > 0) {
+        setNewTestCategory(categoryList[0].name);
       }
     } catch (err) {
       console.error("Lỗi khi tải dữ liệu quản trị:", err);
@@ -227,6 +236,13 @@ export function useAdminDashboard() {
           description: categoryDesc.trim(),
         });
         if (ok) {
+          setCategories((prev) =>
+            prev.map((c) =>
+              c.id === editingCategory.id
+                ? { ...c, name: categoryName.trim(), description: categoryDesc.trim() }
+                : c
+            )
+          );
           showNotification(
             "success",
             `Đã cập nhật danh mục "${categoryName}"!`,
@@ -244,6 +260,7 @@ export function useAdminDashboard() {
           id: categoryIdCustom.trim() || undefined,
         });
         if (created) {
+          setCategories((prev) => [...prev, created]);
           showNotification("success", `Đã tạo danh mục mới "${categoryName}"!`);
           setIsCategoryModalOpen(false);
           await loadAdminData();
@@ -374,6 +391,7 @@ export function useAdminDashboard() {
       // Delete old category
       const deleted = await categoryService.deleteCategory(deleteCategoryTarget.id);
       if (deleted) {
+        setCategories((prev) => prev.filter((c) => c.id !== deleteCategoryTarget.id));
         showNotification(
           "success",
           `Đã xóa danh mục "${deleteCategoryTarget.name}" và chuyển ${affected.length} bài thi sang "${destCategory.name}"!`
@@ -589,12 +607,14 @@ export function useAdminDashboard() {
     setDeleteModalData(null);
 
     if (type === "category") {
+      setCategories((prev) => prev.filter((c) => c.id !== id));
       const ok = await categoryService.deleteCategory(id);
       if (ok) {
         showNotification("success", `Đã xóa danh mục "${title}"!`);
         loadAdminData();
       } else {
         showNotification("error", "Không thể xóa danh mục!");
+        await loadAdminData();
       }
     } else if (type === "test" || type === "vocabulary") {
       const targetTest = tests.find((t) => t.id === id);

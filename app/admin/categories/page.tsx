@@ -22,6 +22,7 @@ export default function AdminCategoriesPage() {
       categorySearch={admin.categorySearch}
       setCategorySearch={admin.setCategorySearch}
       openCreateCategoryModal={admin.openCreateCategoryModal}
+      handleSyncDefaultCategories={admin.handleSyncDefaultCategories}
       categories={admin.categories}
       filteredCategories={admin.filteredCategories}
       tests={admin.tests}

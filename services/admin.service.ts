@@ -13,6 +13,7 @@ import {
 } from "@/types";
 import { AdminStats } from "@/features/admin/types";
 import { isVocabularyTest } from "@/features/test-library/utils/filterTests";
+import { categoryService } from "@/services/category.service";
 
 export interface AdminActivityChartPoint {
   label: string;
@@ -440,6 +441,14 @@ export const adminService = {
   deleteTest: deleteAdminTest,
   syncDefaultTests: syncAdminDefaultTests,
   syncVocabularyIpa: syncAdminVocabularyIpa,
+
+  // Category management delegations (FE-19)
+  getCategories: categoryService.fetchCategories,
+  getCategoryById: categoryService.fetchCategoryById,
+  createCategory: categoryService.createCategory,
+  updateCategory: categoryService.updateCategory,
+  deleteCategory: categoryService.deleteCategory,
+  syncDefaultCategories: categoryService.syncDefaultCategories,
 };
 
 export default adminService;
