@@ -19,6 +19,7 @@ import {
   Rocket,
   Globe,
   Lock,
+  GitFork,
   Plus,
   Trash2,
   User,
@@ -419,6 +420,24 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                       <Lock size={13} className="text-slate-500" />
                     )}
                     <span>{item.isPublic ? "Công Khai" : "Riêng Tư"}</span>
+                  </button>
+                )}
+
+                {/* Sao chép về học phần của tôi (FE-60 Fork/Clone - Non-owner) */}
+                {!item.isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => detail.handleCloneModule()}
+                    disabled={detail.isCloning}
+                    className="flex-1 py-2 px-3.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 font-bold text-xs transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    title="Sao chép học phần này về không gian cá nhân của bạn để chỉnh sửa và học riêng"
+                  >
+                    {detail.isCloning ? (
+                      <Loader2 size={14} className="animate-spin text-blue-600" />
+                    ) : (
+                      <GitFork size={14} className="text-blue-600" />
+                    )}
+                    <span>{detail.isCloning ? "Đang sao chép..." : "Sao chép về của tôi"}</span>
                   </button>
                 )}
 

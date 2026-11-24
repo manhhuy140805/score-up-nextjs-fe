@@ -1411,7 +1411,7 @@ Tích hợp SearchWithSuggestions vào thanh Navbar và Thư viện đề: tự 
 
 # [FE-60: Community] — Chức năng Sao chép Học phần Công khai về Không gian Cá nhân (Fork/Clone)
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy & Han
 - **Branch:** `feat/FE-60-clone-community-study-module`
 - **Pull Request:** `[FE] FE-60 - Chức năng Sao chép Học phần Công khai về Không gian Cá nhân (Fork/Clone)`
@@ -1427,8 +1427,8 @@ Cho phép học viên lưu bản sao của bất kỳ học phần công khai n�
 - Hiển thị thông báo thành công và điều hướng học viên đến học phần mới tạo.
 
 ## Acceptance Criteria
-- [ ] Học phần clone xuất hiện ngay trong tab Học phần của My Space.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Học phần clone xuất hiện ngay trong tab Học phần của My Space.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---

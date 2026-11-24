@@ -31,6 +31,7 @@ import {
   updateModulePublicStatus,
   updateStudyModuleMetadata,
   saveStudyModuleReadingArticle,
+  cloneStudyModule,
 } from "@/services/module.service";
 import {
   parseBatchVocabText,
@@ -93,6 +94,7 @@ export function useUnifiedTestDetail(rawParamId: string) {
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  const [isCloning, setIsCloning] = useState(false);
 
   // Management modals
   const [isAddWordOpen, setIsAddWordOpen] = useState(false);
@@ -384,6 +386,54 @@ export function useUnifiedTestDetail(rawParamId: string) {
     if (!data) return;
     const nextSaved = await toggleSaveModule(data.id);
     setIsSaved(nextSaved);
+  };
+
+  const handleCloneModule = async (folderId?: string) => {
+    if (!user) {
+      setIsAuthModalOpen(true);
+      return;
+    }
+    if (!data || isCloning) return;
+
+    setIsCloning(true);
+    try {
+      const cleanId = data.id.replace(/^custom_module_test_/, "");
+      const cloned = await cloneStudyModule(cleanId, {
+        folderId,
+        title: `${data.title} (Bản sao)`,
+      });
+
+      if (cloned && cloned.id) {
+        setConfirmModalConfig({
+          isOpen: true,
+          title: "Sao chép thành công!",
+          message: `Đã sao chép "${cloned.title}" về không gian cá nhân của bạn. Bạn có thể tự do học và chỉnh sửa ngay bây giờ.`,
+          confirmText: "Đến học phần ngay",
+          cancelText: "Ở lại trang này",
+          type: "success",
+          onConfirm: () => {
+            setConfirmModalConfig(null);
+            router.push(`/test/${encodeURIComponent(cloned.id)}`);
+          },
+          onClose: () => setConfirmModalConfig(null),
+        });
+      }
+    } catch (err: any) {
+      console.error("Failed to clone module:", err);
+      setConfirmModalConfig({
+        isOpen: true,
+        title: "Không thể sao chép",
+        message:
+          err?.message ||
+          "Đã xảy ra lỗi trong quá trình sao chép học phần. Vui lòng thử lại sau.",
+        confirmText: "Đã hiểu",
+        type: "danger",
+        isAlertOnly: true,
+        onClose: () => setConfirmModalConfig(null),
+      });
+    } finally {
+      setIsCloning(false);
+    }
   };
 
   const handleTogglePublicStatus = async () => {
@@ -908,6 +958,8 @@ export function useUnifiedTestDetail(rawParamId: string) {
     isSmartParsing,
     copiedPrompt,
     isUpdatingPublic,
+    isCloning,
+    handleCloneModule,
     loadData,
     handleOpenStudyModal,
     handleOpenStudyModalWithMode,

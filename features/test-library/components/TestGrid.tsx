@@ -23,6 +23,8 @@ interface TestGridProps {
   onPageChange?: (page: number) => void;
   variant?: "default" | "community";
   categoryBadge?: (test: ToeicTest) => string;
+  onCloneClick?: (test: ToeicTest, e: React.MouseEvent) => void;
+  cloningTestId?: string | null;
 }
 
 export function TestGrid({
@@ -40,6 +42,8 @@ export function TestGrid({
   onPageChange,
   variant = "default",
   categoryBadge,
+  onCloneClick,
+  cloningTestId,
 }: TestGridProps) {
   if (loading) {
     const skeletonCount = pageSize ? Math.min(pageSize, 9) : 9;
@@ -118,6 +122,8 @@ export function TestGrid({
               test={test}
               onStartClick={onStartClick}
               categoryBadge={badge}
+              onCloneClick={onCloneClick}
+              isCloning={cloningTestId === test.id}
             />
           );
         })}
