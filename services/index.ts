@@ -52,3 +52,5 @@ export * from "./ai.service";
 export * from "./admin.service";
 export * from "./upload.service";
 export * from "./ai.service";
+export * from "./search.service";
+
