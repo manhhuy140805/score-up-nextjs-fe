@@ -34,7 +34,7 @@
 **Files:**
 - Create: `tests/folder-modules.test.ts`
 
-- [ ] **Step 1.1: Write failing unit tests for `fetchFolderModules`**
+- [x] **Step 1.1: Write failing unit tests for `fetchFolderModules`**
   - Test 1: Empty or whitespace `folderId` returns `[]` immediately without calling API.
   - Test 2: Successful API call with direct array unwrap and verifies `api.get` endpoint is `/folders/${encodedId}/study-modules`.
   - Test 3: Successful API call with envelope `{ data: [...] }` unwraps properly and writes to `localStorage`.
@@ -42,7 +42,7 @@
   - Test 5: API failure with empty cache for `community_folder_*` falls back to `getSampleModulesForSeedFolder`.
   - Test 6: API failure for normal folder with empty cache returns `[]`.
 
-- [ ] **Step 1.2: Run test suite to verify tests fail initially (Red)**
+- [x] **Step 1.2: Run test suite to verify tests fail initially (Red)**
   - Run `npm test -- tests/folder-modules.test.ts`.
   - Expect failure because `fetchFolderModules` is not yet implemented or imported.
 
@@ -55,26 +55,26 @@
 - Modify: `services/module.service.ts`
 - Modify: `services/index.ts`
 
-- [ ] **Step 2.1: Implement storage helpers & `fetchFolderModules` in `services/folder.service.ts`**
+- [x] **Step 2.1: Implement storage helpers & `fetchFolderModules` in `services/folder.service.ts`**
   - Add `LOCAL_FOLDER_MODULES_KEY_PREFIX = "scoreup_folder_modules_"`.
   - Add `saveLocalFolderModules(folderId: string, list: UserStudyModule[]): void`.
   - Add `getLocalFolderModules(folderId: string): UserStudyModule[]`.
   - Implement `fetchFolderModules(folderId: string): Promise<UserStudyModule[]>`.
   - Safely catch API errors, check `getLocalFolderModules`, and fallback to `getSampleModulesForSeedFolder(cleanId)` if `cleanId.startsWith("community_folder_")`.
 
-- [ ] **Step 2.2: Export `getSampleModulesForSeedFolder` and delegate in `services/module.service.ts`**
+- [x] **Step 2.2: Export `getSampleModulesForSeedFolder` and delegate in `services/module.service.ts`**
   - Export `getSampleModulesForSeedFolder`.
   - Update `fetchPublicModulesByFolder(folderId: string)` to directly call `fetchFolderModules(folderId)` from `./folder.service`.
   - Remove `collection(db, "user_modules")` query with `where("folderId", "==", folderId)`.
 
-- [ ] **Step 2.3: Re-export `fetchFolderModules` in `services/index.ts`**
+- [x] **Step 2.3: Re-export `fetchFolderModules` in `services/index.ts`**
   - Add `fetchFolderModules` to the explicit re-exports from `./folder.service`.
 
-- [ ] **Step 2.4: Run unit tests to verify they pass (Green)**
+- [x] **Step 2.4: Run unit tests to verify they pass (Green)**
   - Run `npm test -- tests/folder-modules.test.ts`.
   - Confirm all tests pass.
 
-- [ ] **Step 2.5: Commit Task 2 changes**
+- [x] **Step 2.5: Commit Task 2 changes**
   - `git add services/folder.service.ts services/module.service.ts services/index.ts tests/folder-modules.test.ts`
   - `git commit -m "feat(folders): implement fetchFolderModules REST API and eradicate Firestore query"`
 
@@ -85,16 +85,16 @@
 **Files:**
 - Modify: `app/folder/[id]/page.tsx`
 
-- [ ] **Step 3.1: Verify imports and API calls in `app/folder/[id]/page.tsx`**
+- [x] **Step 3.1: Verify imports and API calls in `app/folder/[id]/page.tsx`**
   - Check whether `fetchFolderById` and `fetchFolderModules` (or `fetchPublicModulesByFolder`) are imported from `@/services/folder.service` or `@/services/module.service`.
   - Prefer importing `fetchFolderById` and `fetchFolderModules` from `@/services/folder.service`.
   - Verify that search filtering, module type tabs, pagination, modal opening, and delete/edit workflows work seamlessly.
 
-- [ ] **Step 3.2: Verify TypeScript types**
+- [x] **Step 3.2: Verify TypeScript types**
   - Run `npx tsc --noEmit`.
   - Fix any type errors or warnings.
 
-- [ ] **Step 3.3: Commit Task 3 changes**
+- [x] **Step 3.3: Commit Task 3 changes**
   - `git add app/folder/[id]/page.tsx`
   - `git commit -m "refactor(folder-detail): use fetchFolderModules from folder.service in folder detail page"`
 
@@ -105,18 +105,18 @@
 **Files:**
 - Review: `docs/superpowers/plans/2026-11-24-fe-33-folder-detail-modules.md`
 
-- [ ] **Step 4.1: Comprehensive test & type check**
+- [x] **Step 4.1: Comprehensive test & type check**
   - Run `npm test`.
   - Run `npx tsc --noEmit`.
   - Confirm 0 failures and 0 type errors.
 
-- [ ] **Step 4.2: Firebase eradication verification**
+- [x] **Step 4.2: Firebase eradication verification**
   - Run `git grep 'where("folderId"'` to ensure 0 direct Firestore folder queries remain.
 
-- [ ] **Step 4.3: Diff and PR size check**
+- [x] **Step 4.3: Diff and PR size check**
   - Run `git diff --stat origin/main...HEAD`.
   - Verify files changed ≤ 15, product lines diff ≤ 400.
 
-- [ ] **Step 4.4: Push branch & create Pull Request**
+- [x] **Step 4.4: Push branch & create Pull Request**
   - `git push -u origin feat/FE-33-folder-detail-modules`
   - Create PR with title `[FE] FE-33 - Chi tiết Thư mục & Danh sách Học phần bên trong` using `gh pr create`.
