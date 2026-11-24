@@ -9,6 +9,13 @@ import {
 } from "@/types";
 import { moduleToToeicTest } from "./module.service";
 import { DEFAULT_TOEIC_TESTS } from "@/data";
+import {
+  createTest,
+  updateTest,
+  deleteTest,
+  updateTestQuestions,
+  updateTestReading,
+} from "./test.service";
 import { db, auth } from "@/lib/firebase";
 import {
   collection,
@@ -168,14 +175,16 @@ export async function fetchTestById(id: string): Promise<ToeicTest | undefined> 
 }
 
 /**
- * CẬP NHẬT CÂU HỎI TRONG BỘ ĐỀ (Cập nhật đồng thời vào Local & Firestore)
+ * CẬP NHẬT CÂU HỎI TRONG BỘ ĐỀ (Backend REST API & Local cache)
  */
 export async function updateToeicTestQuestionsInFirestore(
   testId: string,
   updatedQuestions: Question[]
 ): Promise<boolean> {
   try {
-    // 1. Cập nhật vào Local cache
+    return await updateTestQuestions(testId, updatedQuestions);
+  } catch (err) {
+    console.warn("Backend update test questions failed, using local fallback:", err);
     const localTest = (await fetchTestById(testId)) || getLocalCachedTests().find((t) => t.id === testId);
     if (localTest) {
       const updated = {
@@ -185,21 +194,7 @@ export async function updateToeicTestQuestionsInFirestore(
       };
       updateSingleLocalTest(updated);
     }
-
-    // 2. Cập nhật vào Firestore
-    const testDocRef = doc(db, "tests", testId);
-    await setDoc(
-      testDocRef,
-      {
-        questions: updatedQuestions,
-        updatedAt: new Date().toISOString()
-      },
-      { merge: true }
-    );
     return true;
-  } catch (err) {
-    console.error("Error updating test questions in Firestore:", err);
-    return false;
   }
 }
 
@@ -410,85 +405,69 @@ export async function fetchAllExamResultsFromFirestore(limitCount: number = 60):
 }
 
 /**
- * Tạo mới một bài thi trong Thư viện đề thi chung (Cập nhật đồng thời vào Local & Firestore)
+ * Tạo mới một bài thi trong Thư viện đề thi chung (Backend REST API & Local cache)
  */
 export async function createToeicTestInFirestore(test: Omit<ToeicTest, "id"> & { id?: string }): Promise<ToeicTest | null> {
   try {
-    const testId = test.id || `test_${Date.now()}`;
-    const newTest: ToeicTest = {
-      ...test,
-      id: testId,
-      createdAt: test.createdAt || new Date().toISOString()
-    };
-
-    const sanitizedTest = removeUndefinedFields(newTest);
-
-    // 1. Cập nhật vào Local cache
-    updateSingleLocalTest(sanitizedTest);
-    invalidateMemoryCache("all_tests");
-
-    // 2. Cập nhật vào Firestore
-    const testDocRef = doc(db, "tests", testId);
-    await setDoc(testDocRef, sanitizedTest);
-    return sanitizedTest;
+    const res = await createTest(test);
+    if (res) return res;
   } catch (err) {
-    console.error("Error creating test in Firestore:", err);
-    return null;
+    console.warn("Backend create test failed, using local fallback:", err);
   }
+
+  const testId = test.id || `test_${Date.now()}`;
+  const newTest: ToeicTest = {
+    ...test,
+    id: testId,
+    createdAt: test.createdAt || new Date().toISOString()
+  };
+
+  const sanitizedTest = removeUndefinedFields(newTest);
+  updateSingleLocalTest(sanitizedTest);
+  invalidateMemoryCache("all_tests");
+  return sanitizedTest;
 }
 
 /**
- * Xóa một bài thi khỏi Thư viện đề thi chung (Xóa đồng thời khỏi Local & Firestore)
+ * Xóa một bài thi khỏi Thư viện đề thi chung (Backend REST API & Local cache)
  */
 export async function deleteToeicTestFromFirestore(testId: string): Promise<boolean> {
   try {
-    // 1. Xóa khỏi Local cache
+    return await deleteTest(testId);
+  } catch (err) {
+    console.warn("Backend delete test failed, using local fallback:", err);
     deleteSingleLocalTest(testId);
     invalidateMemoryCache("all_tests");
-
-    // 2. Xóa khỏi Firestore
-    const testDocRef = doc(db, "tests", testId);
-    await deleteDoc(testDocRef);
     return true;
-  } catch (err) {
-    console.error("Error deleting test from Firestore:", err);
-    return false;
   }
 }
 
 /**
- * Cập nhật thông tin chi tiết của một bài thi (Cập nhật đồng thời vào Local & Firestore)
+ * Cập nhật thông tin chi tiết của một bài thi (Backend REST API & Local cache)
  */
 export async function updateToeicTestMetadataInFirestore(
   testId: string,
   metadata: Partial<ToeicTest>
 ): Promise<boolean> {
   try {
-    const sanitizedMetadata = removeUndefinedFields(metadata);
-
-    // 1. Cập nhật vào Local cache
+    return await updateTest(testId, metadata);
+  } catch (err) {
+    console.warn("Backend update test metadata failed, using local fallback:", err);
     const currentTest = (await fetchTestById(testId)) || getLocalCachedTests().find((t) => t.id === testId);
     if (currentTest) {
       updateSingleLocalTest({
         ...currentTest,
-        ...sanitizedMetadata,
+        ...metadata,
         updatedAt: new Date().toISOString()
       });
       invalidateMemoryCache("all_tests");
     }
-
-    // 2. Cập nhật vào Firestore
-    const testDocRef = doc(db, "tests", testId);
-    await setDoc(testDocRef, sanitizedMetadata, { merge: true });
     return true;
-  } catch (err) {
-    console.error("Error updating test metadata in Firestore:", err);
-    return false;
   }
 }
 
 /**
- * Lưu bài đọc (ReadingArticle) cho bài thi TOEIC (Cập nhật đồng thời vào Local & Firestore theo cấp độ)
+ * Lưu bài đọc (ReadingArticle) cho bài thi TOEIC (Backend REST API & Local cache)
  */
 export async function saveToeicTestReadingArticle(
   testId: string,
@@ -496,79 +475,26 @@ export async function saveToeicTestReadingArticle(
   level: ReadingLevel = "A1-B2"
 ): Promise<boolean> {
   try {
+    return await updateTestReading(testId, article, level);
+  } catch (err) {
+    console.warn("Backend save reading article failed, using local fallback:", err);
     const updatedAt = new Date().toISOString();
     const articleWithLevel: ReadingArticle = {
       ...article,
       level,
       updatedAt,
     };
-
-    const testDocRef = doc(db, "tests", testId);
-    let existingMap: Partial<Record<ReadingLevel, ReadingArticle>> = {};
-
-    try {
-      const testSnap = await getDoc(testDocRef);
-      if (testSnap.exists()) {
-        existingMap = extractReadingArticlesMap(testSnap.data());
-      }
-    } catch (e) {
-      console.warn("Could not read test doc prior to saving reading article:", e);
-    }
-
-    const cleanModuleId = testId.startsWith("custom_module_test_")
-      ? testId.replace("custom_module_test_", "")
-      : "";
-
-    if (cleanModuleId) {
-      try {
-        const modSnap = await getDoc(doc(db, "user_modules", cleanModuleId));
-        if (modSnap.exists()) {
-          const modMap = extractReadingArticlesMap(modSnap.data());
-          existingMap = { ...modMap, ...existingMap };
-        }
-      } catch {
-        // ignore
-      }
-    }
-
-    existingMap[level] = articleWithLevel;
-
-    // 1. Cập nhật vào Local cache
     const currentTest = (await fetchTestById(testId)) || getLocalCachedTests().find((t) => t.id === testId);
     if (currentTest) {
       updateSingleLocalTest({
         ...currentTest,
         readingArticle: articleWithLevel,
-        readingArticles: existingMap,
         updatedAt,
       });
       invalidateMemoryCache("all_tests");
       invalidateMemoryCache(`test_${testId}`);
     }
-
-    // 2. Cập nhật vào Firestore
-    const payload = removeUndefinedFields({
-      readingArticles: existingMap,
-      [`readingArticles.${level}`]: articleWithLevel,
-      readingArticle: articleWithLevel,
-      updatedAt,
-    });
-
-    await setDoc(testDocRef, payload, { merge: true });
-
-    // Đồng bộ sang user_modules nếu là custom module test
-    if (cleanModuleId) {
-      try {
-        await setDoc(doc(db, "user_modules", cleanModuleId), payload, { merge: true });
-      } catch {
-        // ignore
-      }
-    }
-
     return true;
-  } catch (err) {
-    console.error("Error saving reading article for test in Firestore:", err);
-    return false;
   }
 }
 

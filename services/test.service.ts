@@ -1,11 +1,14 @@
-import { api } from "@/lib/api-client";
-import { ToeicTest } from "@/types";
+import { api, AppException } from "@/lib/api-client";
+import { ToeicTest, Question, ReadingArticle, ReadingLevel } from "@/types";
 import { DEFAULT_TOEIC_TESTS } from "@/data";
 import {
   getFromMemoryCache,
   setToMemoryCache,
+  invalidateMemoryCache,
   getLocalCachedTests,
   saveLocalCachedTests,
+  updateSingleLocalTest,
+  deleteSingleLocalTest,
 } from "./cache.service";
 
 export interface QueryToeicTestParams {
@@ -29,7 +32,7 @@ export interface PaginatedTestsResponse {
 export async function fetchTests(
   query?: QueryToeicTestParams
 ): Promise<PaginatedTestsResponse> {
-  const params: Record<string, any> = {
+  const params: Record<string, unknown> = {
     page: query?.page ?? 1,
     limit: query?.limit ?? 20,
   };
@@ -104,7 +107,160 @@ export async function fetchAllTestsMetadata(
   return getLocalCachedTests();
 }
 
+/**
+ * 3. TẠO MỚI ĐỀ THI TOEIC HOẶC BỘ TỪ VỰNG HỆ THỐNG (FE-20)
+ * Endpoint: POST /api/v1/tests
+ */
+export async function createTest(
+  payload: Omit<ToeicTest, "id"> | Partial<ToeicTest>
+): Promise<ToeicTest | null> {
+  if (!payload || !payload.title?.trim()) {
+    throw new AppException("Tiêu đề bài thi không được để trống", {
+      status: 400,
+      code: "INVALID_TEST_PAYLOAD",
+    });
+  }
+
+  const res = await api.post<ToeicTest>("/tests", payload);
+  if (res) {
+    updateSingleLocalTest(res);
+  }
+  invalidateMemoryCache("all_tests");
+  return res || null;
+}
+
+/**
+ * 4. CẬP NHẬT THÔNG TIN METADATA BÀI THI (FE-20)
+ * Endpoint: PUT /api/v1/tests/:id
+ */
+export async function updateTest(
+  testId: string,
+  payload: Partial<ToeicTest>
+): Promise<boolean> {
+  if (!testId || !testId.trim()) {
+    throw new AppException("Mã đề thi không hợp lệ", {
+      status: 400,
+      code: "INVALID_TEST_ID",
+    });
+  }
+
+  const cleanId = encodeURIComponent(testId.trim());
+  await api.put(`/tests/${cleanId}`, payload);
+
+  const localList = getLocalCachedTests();
+  const currentTest = localList.find((t) => t.id === testId.trim());
+  if (currentTest) {
+    updateSingleLocalTest({
+      ...currentTest,
+      ...payload,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+  invalidateMemoryCache("all_tests");
+  invalidateMemoryCache(`test_${testId.trim()}`);
+  return true;
+}
+
+/**
+ * 5. XÓA ĐỀ THI KHỎI HỆ THỐNG (FE-20)
+ * Endpoint: DELETE /api/v1/tests/:id
+ */
+export async function deleteTest(testId: string): Promise<boolean> {
+  if (!testId || !testId.trim()) {
+    throw new AppException("Mã đề thi không hợp lệ", {
+      status: 400,
+      code: "INVALID_TEST_ID",
+    });
+  }
+
+  const cleanId = encodeURIComponent(testId.trim());
+  await api.delete(`/tests/${cleanId}`);
+
+  deleteSingleLocalTest(testId.trim());
+  invalidateMemoryCache("all_tests");
+  invalidateMemoryCache(`test_${testId.trim()}`);
+  return true;
+}
+
+/**
+ * 6. CẬP NHẬT NGÂN HÀNG CÂU HỎI PART 1-7 CỦA ĐỀ THI (FE-20)
+ * Endpoint: PUT /api/v1/tests/:id/questions
+ */
+export async function updateTestQuestions(
+  testId: string,
+  questions: Question[]
+): Promise<boolean> {
+  if (!testId || !testId.trim()) {
+    throw new AppException("Mã đề thi không hợp lệ", {
+      status: 400,
+      code: "INVALID_TEST_ID",
+    });
+  }
+
+  const cleanId = encodeURIComponent(testId.trim());
+  await api.put(`/tests/${cleanId}/questions`, { questions });
+
+  const localList = getLocalCachedTests();
+  const currentTest = localList.find((t) => t.id === testId.trim());
+  if (currentTest) {
+    updateSingleLocalTest({
+      ...currentTest,
+      questions,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+  invalidateMemoryCache("all_tests");
+  invalidateMemoryCache(`test_${testId.trim()}`);
+  return true;
+}
+
+/**
+ * 7. CẬP NHẬT NỘI DUNG BÀI ĐỌC HIỂU (READING PASSAGES) CỦA ĐỀ THI (FE-20)
+ * Endpoint: PUT /api/v1/tests/:id/reading
+ */
+export async function updateTestReading(
+  testId: string,
+  reading: ReadingArticle | Record<string, unknown>,
+  level?: ReadingLevel
+): Promise<boolean> {
+  if (!testId || !testId.trim()) {
+    throw new AppException("Mã đề thi không hợp lệ", {
+      status: 400,
+      code: "INVALID_TEST_ID",
+    });
+  }
+
+  const cleanId = encodeURIComponent(testId.trim());
+  const body =
+    reading && typeof reading === "object" && "reading" in reading
+      ? { ...reading, level: level ?? (reading as Record<string, unknown>).level }
+      : { reading, ...reading, level: level ?? (reading as Record<string, unknown>).level };
+
+  await api.put(`/tests/${cleanId}/reading`, body);
+
+  const localList = getLocalCachedTests();
+  const currentTest = localList.find((t) => t.id === testId.trim());
+  if (currentTest) {
+    const updatedReadingArticle = (reading as ReadingArticle).content
+      ? (reading as ReadingArticle)
+      : currentTest.readingArticle;
+    updateSingleLocalTest({
+      ...currentTest,
+      readingArticle: updatedReadingArticle,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+  invalidateMemoryCache("all_tests");
+  invalidateMemoryCache(`test_${testId.trim()}`);
+  return true;
+}
+
 export const testService = {
   fetchTests,
   fetchAllTestsMetadata,
+  createTest,
+  updateTest,
+  deleteTest,
+  updateTestQuestions,
+  updateTestReading,
 };
