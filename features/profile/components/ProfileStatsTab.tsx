@@ -11,6 +11,7 @@ import {
   Clock,
   RotateCcw,
   TrendingUp,
+  FileText,
 } from "lucide-react";
 import { UserLearningStats } from "@/types";
 
@@ -269,6 +270,14 @@ export function ProfileStatsTab({ stats, loadingStats }: ProfileStatsTabProps) {
                     >
                       {result.accuracyPct || 0}%
                     </span>
+                    <Link
+                      href={`/test-result/${encodeURIComponent(result.id || result.testId)}`}
+                      className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold transition-colors flex items-center gap-1 shadow-2xs"
+                      title="Xem chi tiết báo cáo và giải thích câu hỏi"
+                    >
+                      <FileText size={12} />
+                      <span>Chi tiết</span>
+                    </Link>
                     <Link
                       href={`/exam/${result.testId}`}
                       className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold transition-colors flex items-center gap-1 shadow-2xs"
