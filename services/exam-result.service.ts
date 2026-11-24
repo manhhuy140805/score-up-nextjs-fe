@@ -5,6 +5,7 @@ import {
   ExamResultResponse,
   ExamResultHistory,
   StudyMode,
+  WrongQuestionsResponseDto,
 } from "@/types";
 import { getExamAnalyticsTrends, computeAnalyticsTrendsFallback } from "./exam.service";
 
@@ -280,6 +281,23 @@ export async function saveExamResult(result: ExamResultHistory): Promise<void> {
 export { getExamAnalyticsTrends, computeAnalyticsTrendsFallback };
 
 /**
+ * 4. LẤY DANH SÁCH CÂU HỎI LÀM SAI ĐỂ ÔN TẬP (FE-54 / BE-23)
+ * Endpoint: GET /api/v1/exam-results/:id/wrong-questions
+ */
+export async function getWrongQuestions(
+  examResultId: string
+): Promise<WrongQuestionsResponseDto> {
+  const cleanId = examResultId?.trim();
+  if (!cleanId) {
+    throw new AppException("Exam result ID is required", { status: 400 });
+  }
+
+  const encodedId = encodeURIComponent(cleanId);
+  const res = await api.get<any>(`/exam-results/${encodedId}/wrong-questions`);
+  return res as WrongQuestionsResponseDto;
+}
+
+/**
  * Namespace export
  */
 export const examResultService = {
@@ -290,4 +308,5 @@ export const examResultService = {
   calculateToeicScoreFallback,
   getExamAnalyticsTrends,
   computeAnalyticsTrendsFallback,
+  getWrongQuestions,
 };

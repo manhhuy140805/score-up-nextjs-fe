@@ -1261,7 +1261,7 @@ Tích hợp cơ chế Gamification vào Chế độ Học với huy hiệu chu�
 
 # [FE-54: Exam] — Chức năng Ôn luyện lại các Câu trả lời Sai (Retake Mistakes)
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy & Han
 - **Branch:** `feat/FE-54-failed-questions-retake`
 - **Pull Request:** `[FE] FE-54 - Chức năng Ôn luyện lại các Câu trả lời Sai (Retake Mistakes)`
@@ -1278,12 +1278,12 @@ Cung cấp chức năng cho phép thí sinh làm lại và ôn tập chuyên sâ
 - Chấm điểm và lưu kết quả ôn tập thông qua `POST /api/v1/exam-results`.
 
 ## Acceptance Criteria
-- [ ] Kích hoạt nút Luyện tập lại câu sai trên ExamResultView khi totalNeedingPractice > 0.
-- [ ] Khởi tạo phòng thi ôn tập chỉ gồm tập câu hỏi sai.
-- [ ] Chấm điểm và ghi nhận kết quả thi ôn tập chính xác qua `POST /api/v1/exam-results`.
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/exam-results/:id/wrong-questions, POST /api/v1/exam-results`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Kích hoạt nút Luyện tập lại câu sai trên ExamResultView khi totalNeedingPractice > 0.
+- [x] Khởi tạo phòng thi ôn tập chỉ gồm tập câu hỏi sai.
+- [x] Chấm điểm và ghi nhận kết quả thi ôn tập chính xác qua `POST /api/v1/exam-results`.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/exam-results/:id/wrong-questions, POST /api/v1/exam-results`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 

@@ -158,9 +158,15 @@ export default function TestResultDetailPage() {
         activeMode={result.studyMode || "standard_mc"}
         timeSpentSeconds={result.timeSpentSeconds}
         submittedResult={result}
+        isRetakeSession={Boolean(result.testTitle?.includes("Luyện câu sai") || result.testTitle?.includes("Ôn luyện câu sai"))}
         onFilterChange={setFilterType}
         onRetake={() => router.push(`/exam/${encodeURIComponent(testData.id)}`)}
-        onRetakeWrongOnly={() => router.push(`/exam/${encodeURIComponent(testData.id)}`)}
+        onRetakeWrongOnly={() => {
+          if (wrongQuestionIds.size === 0) return;
+          router.push(
+            `/exam/${encodeURIComponent(testData.id)}?retakeResultId=${encodeURIComponent(result.id)}&mode=standard_mc_practice`
+          );
+        }}
       />
     </div>
   );

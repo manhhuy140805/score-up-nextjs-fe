@@ -26,7 +26,7 @@ export function ExamMatchGame({ questions, testId, testData, onBack }: ExamMatch
   const [elapsedMs, setElapsedMs] = useState(0);
   const [isVictory, setIsVictory] = useState(false);
 
-  const startTimeRef = useRef(Date.now());
+  const startTimeRef = useRef(0);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const initGame = useCallback((offset: number) => {
@@ -74,7 +74,7 @@ export function ExamMatchGame({ questions, testId, testData, onBack }: ExamMatch
 
       if (nextMatched.size === cards.length && cards.length > 0) {
         setIsVictory(true);
-        const finalTimeSec = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
+        const finalTimeSec = Math.max(1, Math.round(elapsedMs / 1000));
         const userAnswers: Record<number, number> = {};
         cards.forEach((c) => { userAnswers[c.questionId] = 1; });
         void saveExamProgress(testId, {

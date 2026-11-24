@@ -9,6 +9,7 @@ import {
   saveExamProgress,
   getExamProgress,
   clearExamProgress,
+  getWrongQuestions,
 } from "@/services";
 import {
   ToeicTest,
@@ -85,6 +86,8 @@ export function useExamSession(testId: string) {
   const essayCountParam = searchParams.get("essayCount");
   const ansLangParam = searchParams.get("ansLang") as "en" | "vi" | "both" | null;
   const shuffleParam = searchParams.get("shuffle") === "true";
+  const retakeResultIdParam = searchParams.get("retakeResultId") || searchParams.get("resultId");
+  const filterParam = searchParams.get("filter");
 
   const activeMode: StudyMode =
     rawModeParam && VALID_MODES.includes(rawModeParam) ? rawModeParam : "standard_mc";
@@ -97,6 +100,9 @@ export function useExamSession(testId: string) {
   const [testData, setTestData] = useState<ToeicTest | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [studyMode, setStudyMode] = useState<StudyMode>(activeMode);
+  const [isRetakeSession, setIsRetakeSession] = useState<boolean>(
+    Boolean(retakeResultIdParam) || filterParam === "wrong" || (rawModeParam as string) === "mistakes"
+  );
 
   // Trạng thái chế độ làm bài kiểm tra cuộn dọc toàn diện (Quizlet Test Mode)
   const [testSheetQuestions, setTestSheetQuestions] = useState<TestSheetQuestion[]>([]);
@@ -164,6 +170,7 @@ export function useExamSession(testId: string) {
   const [confirmModalConfig, setConfirmModalConfig] = useState<ConfirmModalProps | null>(null);
 
   const essayInputRef = useRef<HTMLInputElement>(null);
+  const handleNextQuestionRef = useRef<() => void>(() => {});
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isInitialMount = useRef(true);
 
@@ -205,6 +212,37 @@ export function useExamSession(testId: string) {
       }
 
       let pool = [...(foundTest.questions || [])];
+
+      // Tải danh sách câu hỏi sai từ API Backend nếu có tham số retakeResultId (FE-54 / BE-23)
+      if (retakeResultIdParam) {
+        try {
+          const wrongData = await getWrongQuestions(retakeResultIdParam);
+          if (wrongData?.data?.questions && wrongData.data.questions.length > 0) {
+            setIsRetakeSession(true);
+            const wrongIds = new Set(wrongData.data.questions.map((q) => q.id));
+            const matchedPool = pool.filter((q) => wrongIds.has(q.id));
+            if (matchedPool.length > 0) {
+              pool = matchedPool;
+            } else {
+              pool = wrongData.data.questions.map((wq) => ({
+                id: wq.id,
+                part: wq.part,
+                partName: wq.partName || `Part ${wq.part}`,
+                question: wq.question,
+                options: wq.options,
+                answer: wq.answer,
+                explanation: wq.explanation,
+                audioUrl: wq.audioUrl,
+                imageUrl: wq.imageUrl,
+                distractors: wq.distractors,
+              }));
+            }
+          }
+        } catch (err) {
+          console.warn("Failed to load wrong questions from backend API, fallback to full pool:", err);
+        }
+      }
+
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -309,7 +347,7 @@ export function useExamSession(testId: string) {
     }
 
     loadTest();
-  }, [testId, urlLimit, activeMode, mcCountParam, essayCountParam, ansLangParam, shuffleParam]);
+  }, [testId, urlLimit, activeMode, mcCountParam, essayCountParam, ansLangParam, shuffleParam, retakeResultIdParam, filterParam]);
 
   // Bộ đếm ngược thời gian trong chế độ Thi thử (Simulation Mode)
   useEffect(() => {
@@ -491,7 +529,7 @@ export function useExamSession(testId: string) {
           }
 
           setTimeout(() => {
-            handleNextQuestion();
+            handleNextQuestionRef.current();
           }, 1000);
           return 0;
         }
@@ -1075,6 +1113,9 @@ export function useExamSession(testId: string) {
     setIsAnswerConfirmed(false);
     setIsCurrentCorrect(null);
   };
+  useEffect(() => {
+    handleNextQuestionRef.current = handleNextQuestion;
+  });
 
   // Phím tắt điều khiển bàn phím
   useEffect(() => {
@@ -1221,11 +1262,33 @@ export function useExamSession(testId: string) {
     setIsFinished(false);
   };
 
-  const handleRetakeWrongOnly = () => {
+  const handleRetakeWrongOnly = async () => {
     if (!testData) return;
-    const wrongList = originalQuestionsList.filter(
-      (q) => wrongQuestionIds.has(q.id) || !solvedQuestionIds.has(q.id),
-    );
+    setIsRetakeSession(true);
+
+    let wrongList: TransformedQuestion[] = [];
+
+    // Nếu đã nộp bài và có mã kết quả, thử tải danh sách câu sai từ API Backend (FE-54 / BE-23)
+    if (submittedResult?.id) {
+      try {
+        const apiRes = await getWrongQuestions(submittedResult.id);
+        if (apiRes?.data?.questions && apiRes.data.questions.length > 0) {
+          const apiWrongIds = new Set(apiRes.data.questions.map((q) => q.id));
+          const matched = originalQuestionsList.filter((q) => apiWrongIds.has(q.id));
+          if (matched.length > 0) {
+            wrongList = matched;
+          }
+        }
+      } catch (err) {
+        console.warn("Failed to fetch wrong questions from API, falling back to local session state:", err);
+      }
+    }
+
+    if (wrongList.length === 0) {
+      wrongList = originalQuestionsList.filter(
+        (q) => wrongQuestionIds.has(q.id) || !solvedQuestionIds.has(q.id),
+      );
+    }
     if (wrongList.length === 0) return;
 
     const shuffledWrong = [...wrongList];
@@ -1416,6 +1479,7 @@ export function useExamSession(testId: string) {
     handlePromptStopExam,
     handleRetake,
     handleRetakeWrongOnly,
+    isRetakeSession,
     handleSubmitTestSheet,
     handleRetakeTestSheetAll,
     handleRetakeTestSheetWrong,

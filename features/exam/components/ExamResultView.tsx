@@ -21,6 +21,7 @@ import { TransformedQuestion } from "../types";
 import { ResultSummaryCard } from "./ResultSummaryCard";
 import { ResultQuestionItem } from "./ResultQuestionItem";
 import { cleanExamTitle, isVocabularyTest } from "@/features/test-library";
+import { ScoryAvatar } from "@/features/mascot";
 
 interface ExamResultViewProps {
   testData: ToeicTest;
@@ -35,6 +36,7 @@ interface ExamResultViewProps {
   activeMode: StudyMode;
   timeSpentSeconds?: number;
   submittedResult?: ExamResultResponse | null;
+  isRetakeSession?: boolean;
   onFilterChange: (type: FilterType) => void;
   onRetake: () => void;
   onRetakeWrongOnly: () => void;
@@ -54,6 +56,7 @@ export function ExamResultView({
   activeMode,
   timeSpentSeconds = 0,
   submittedResult,
+  isRetakeSession = false,
   onFilterChange,
   onRetake,
   onRetakeWrongOnly,
@@ -401,6 +404,37 @@ export function ExamResultView({
 
       {/* MAIN CONTAINER */}
       <main className="max-w-6xl xl:max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 lg:pt-10 pb-16 space-y-8 sm:space-y-10 lg:space-y-12">
+        {/* SCORY ENCOURAGING MESSAGE (Khi hoàn thành phiên Ôn luyện câu sai - FE-54) */}
+        {isRetakeSession && (
+          <div
+            data-testid="scory-retake-encouragement"
+            className="bg-gradient-to-r from-blue-50/90 via-indigo-50/80 to-amber-50/80 border border-blue-200/90 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row items-center gap-4 sm:gap-6 animate-in fade-in duration-500"
+          >
+            <div className="shrink-0 flex items-center justify-center">
+              <ScoryAvatar
+                emotion={accuracyPct === 100 ? "excited" : accuracyPct >= 70 ? "happy" : "encouraging"}
+                size="lg"
+                isFloating
+              />
+            </div>
+            <div className="flex-1 text-center sm:text-left">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#0B2F64] text-white tracking-wide uppercase mb-2 shadow-2xs">
+                <span>✨ Hoàn thành ôn luyện câu sai</span>
+              </div>
+              <h3 className="text-base sm:text-lg font-extrabold text-[#0B2F64] tracking-tight">
+                {accuracyPct === 100
+                  ? "Xuất sắc! Bạn đã khắc phục trọn vẹn 100% các câu sai!"
+                  : "Scory rất tự hào về tinh thần học hỏi và kiên trì của bạn!"}
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                {accuracyPct === 100
+                  ? "Tất cả các câu hỏi làm sai trước đó đã được bạn chinh phục thành công. Lỗ hổng kiến thức đã được lấp đầy hoàn hảo!"
+                  : `Bạn vừa hoàn thành lượt ôn tập và đúng được ${solvedCount}/${total} câu. Mỗi lần ôn lại là một bước tiến gần hơn tới mục tiêu điểm số!`}
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* TOP: SUMMARY CARD */}
         <section>
           <ResultSummaryCard
