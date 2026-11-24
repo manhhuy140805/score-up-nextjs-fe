@@ -12,6 +12,11 @@ import {
   ALL_REAL_EXAM_STUDY_MODES
 } from "@/types";
 import {
+  generateReadingArticleApi,
+  autoGenerateReadingArticleForModuleApi,
+  aiService,
+} from "./ai.service";
+import {
   fetchUserFolders as fetchUserFoldersApi,
   fetchFolderById as fetchFolderByIdApi,
   createUserFolder as createUserFolderApi,
@@ -185,6 +190,7 @@ export async function saveStudyModuleReadingArticle(
 
 /**
  * TỰ ĐỘNG KHỞI TẠO BÀI ĐỌC NGỮ CẢNH BẰNG AI (CHO MỨC ĐỘ MẶC ĐỊNH A1-B2 HOẶC CẤP ĐỘ KHÁC)
+ * HỖ TRỢ REST BACKEND AI & AUTO-GENERATE (FE-48)
  */
 export async function autoGenerateAndSaveReadingArticle(
   moduleId: string,
@@ -194,34 +200,29 @@ export async function autoGenerateAndSaveReadingArticle(
   userId?: string
 ): Promise<ReadingArticle | null> {
   if (!vocabs || vocabs.length === 0) return null;
-  try {
-    const res = await fetch("/api/ai/generate-reading", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        topic,
-        vocabs,
-        level,
-        userId,
-      }),
-    });
 
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (data.success && data.article) {
-      const article: ReadingArticle = {
-        title: data.article.title || `Reading (${level}): ${topic}`,
-        content: data.article.content,
-        summary: data.article.summary,
-        targetWords: data.article.targetWords || vocabs.map((v) => v.word.trim()),
-        level,
-        generatedBy: "groq",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      await saveStudyModuleReadingArticle(moduleId, article, level);
-      return article;
+  try {
+    // 1. Primary: Tự động sinh và lưu trực tiếp qua Backend API (FE-48)
+    const autoArticle = await autoGenerateReadingArticleForModuleApi(moduleId, {
+      topic,
+      vocabs,
+      level,
+      userId,
+    });
+    if (autoArticle) return autoArticle;
+
+    // 2. Fallback: Sinh độc lập qua POST /api/v1/ai/generate-reading rồi lưu qua PUT
+    const fallbackGenerated = await generateReadingArticleApi({
+      topic,
+      vocabs,
+      level,
+      userId,
+    });
+    if (fallbackGenerated) {
+      await saveStudyModuleReadingArticle(moduleId, fallbackGenerated, level);
+      return fallbackGenerated;
     }
+
     return null;
   } catch (e) {
     console.error("autoGenerateAndSaveReadingArticle error:", e);
@@ -749,5 +750,8 @@ export async function fetchCommunityModules(
 export {
   type CommunityStudyModulesQueryParams,
   addBatchQuestionsToModuleApi,
+  generateReadingArticleApi,
+  autoGenerateReadingArticleForModuleApi,
+  aiService,
 };
 

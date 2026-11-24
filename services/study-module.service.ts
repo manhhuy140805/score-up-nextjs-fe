@@ -705,6 +705,8 @@ export async function addBatchQuestionsToModuleApi(
   }
 }
 
+import { autoGenerateReadingArticleForModuleApi } from "./ai.service";
+
 /**
  * Namespace export
  */
@@ -718,6 +720,7 @@ export const studyModuleService = {
   cloneTestToStudyModule,
   fetchCommunityModules,
   saveStudyModuleReadingArticleApi,
+  autoGenerateReadingArticleForModuleApi,
   addVocabularyToModuleApi,
   updateVocabularyInModuleApi,
   deleteVocabularyFromModuleApi,
@@ -727,3 +730,5 @@ export const studyModuleService = {
   deleteMcQuestionFromModuleApi,
   addBatchQuestionsToModuleApi,
 };
+
+export { autoGenerateReadingArticleForModuleApi };

@@ -6,6 +6,7 @@ import { ReadingArticle, ReadingLevel, VocabularyItem } from "@/types";
 import { buildFallbackPrompt } from "@/lib/prompts";
 import { useAuth } from "@/context/AuthContext";
 import { buildVocabPattern, cleanWord } from "@/features/reading/utils/textTokenizer";
+import { generateReadingArticleApi } from "@/services/ai.service";
 import {
   BookOpen,
   Sparkles,
@@ -224,37 +225,24 @@ export default function ReadingArticleModal({
 
     try {
       const activeTopic = customTopic.trim() || topicTitle || title || "English Reading Comprehension";
-      const res = await fetch("/api/ai/generate-reading", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          topic: activeTopic,
-          level: cefrLevel,
-          userId: user?.uid,
-          vocabs: vocabs.map((v) => ({
-            word: v.word,
-            meaning: v.meaning,
-            pos: v.pos,
-          })),
-        }),
+      const generated = await generateReadingArticleApi({
+        topic: activeTopic,
+        level: cefrLevel,
+        userId: user?.uid,
+        vocabs: vocabs.map((v) => ({
+          word: v.word,
+          meaning: v.meaning,
+          pos: v.pos,
+        })),
       });
 
-      const data = await res.json();
-
-      if (data.promptFallback) {
-        setFallbackPrompt(data.promptFallback);
-      }
-
-      if (data.rateLimit) {
-        setRateLimitInfo(data.rateLimit);
-      }
-
-      if (!res.ok || !data.success) {
-        setErrorMsg(data.error || "Không thể tạo bài đọc bằng AI.");
+      if (!generated) {
+        const promptText = buildFallbackPrompt(vocabs, activeTopic, cefrLevel);
+        setFallbackPrompt(promptText);
+        setErrorMsg("Không thể tạo bài đọc bằng AI. Bạn có thể sao chép Prompt mẫu bên dưới để tạo.");
         return;
       }
 
-      const generated = data.article;
       setTitle(generated.title || title);
       setContent(generated.content || "");
       if (generated.summary) {
@@ -263,7 +251,7 @@ export default function ReadingArticleModal({
       if (Array.isArray(generated.targetWords) && generated.targetWords.length > 0) {
         setTargetWords(generated.targetWords);
       }
-      setGeneratedBy("groq");
+      setGeneratedBy(generated.generatedBy || "groq");
       setSuccessMsg(
         hasExistingContent
           ? "Đã tạo lại bài đọc thành công!"
