@@ -1,9 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { ScoryAvatar } from "./ScoryAvatar";
 import { ScoryEmotion, ScorySize } from "../types";
-import { Sparkles, Play, Volume2, VolumeX, ArrowRight, Zap, Flame } from "lucide-react";
+import { Sparkles, Play, Volume2, VolumeX, Zap, Flame, Trophy } from "lucide-react";
+import {
+  getMascotStats,
+  addMascotXp,
+  subscribeMascotUpdates,
+  MascotStatsResponse,
+} from "@/services/mascot.service";
+import { LevelUpCelebrationModal } from "./LevelUpCelebrationModal";
 
 function playWebAudioChime(type: ScoryEmotion) {
   try {
@@ -171,6 +178,76 @@ export const ScoryShowcase: React.FC = () => {
   const [transitionBadge, setTransitionBadge] = useState<string | null>(null);
   const [customSpeech, setCustomSpeech] = useState<string | null>(null);
 
+  // Gamification states (FE-56)
+  const [stats, setStats] = useState<MascotStatsResponse | null>(null);
+  const [isAddingXp, setIsAddingXp] = useState<boolean>(false);
+  const [isLevelUpModalOpen, setIsLevelUpModalOpen] = useState<boolean>(false);
+  const [levelUpData, setLevelUpData] = useState<{
+    newLevel: number;
+    streak: number;
+    xpGained?: number;
+  }>({ newLevel: 1, streak: 1 });
+
+  useEffect(() => {
+    let isMounted = true;
+
+    getMascotStats().then((data) => {
+      if (!isMounted) return;
+      setStats(data);
+      if (data.companionMood && data.companionMood !== "idle") {
+        setSelectedEmotion(data.companionMood as ScoryEmotion);
+      }
+    });
+
+    const unsubscribe = subscribeMascotUpdates((updateData) => {
+      if (!isMounted) return;
+
+      if ("leveledUp" in updateData && updateData.leveledUp) {
+        setLevelUpData((prev) => ({
+          newLevel: updateData.companionLevel,
+          streak: prev.streak,
+          xpGained: updateData.addedXp,
+        }));
+        setIsLevelUpModalOpen(true);
+        if (soundEnabled) playWebAudioChime("excited");
+        setSelectedEmotion("excited");
+      }
+
+      getMascotStats().then((fresh) => {
+        if (isMounted) setStats(fresh);
+      });
+    });
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [soundEnabled]);
+
+  const handleEarnXp = async (amount: number, action: string) => {
+    if (isAddingXp) return;
+    setIsAddingXp(true);
+    try {
+      const res = await addMascotXp(amount, action);
+      if (res.leveledUp) {
+        setLevelUpData({
+          newLevel: res.companionLevel,
+          streak: stats?.currentStreak || 1,
+          xpGained: amount,
+        });
+        setIsLevelUpModalOpen(true);
+        if (soundEnabled) playWebAudioChime("excited");
+        setSelectedEmotion("excited");
+      } else {
+        handleSwitchEmotion("happy", `+${amount} XP: Tích lũy kinh nghiệm thành công!`);
+      }
+    } catch (err) {
+      console.error("Failed to earn XP:", err);
+    } finally {
+      setIsAddingXp(false);
+    }
+  };
+
   const activeConfig =
     EMOTION_CONFIG.find((e) => e.key === selectedEmotion) || EMOTION_CONFIG[0];
 
@@ -308,6 +385,163 @@ export const ScoryShowcase: React.FC = () => {
             {soundEnabled ? <Volume2 size={13} /> : <VolumeX size={13} />}
             <span>Âm thanh: {soundEnabled ? "BẬT" : "TẮT"}</span>
           </button>
+        </div>
+      </div>
+
+      {/* GAMIFICATION STATS (FE-56): STREAK FLAME, LEVEL & XP */}
+      <div className="bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white rounded-3xl p-5 sm:p-6 shadow-xl border border-blue-800/60 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg shadow-orange-500/20 shrink-0">
+              <Trophy className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-black text-white tracking-tight">
+                  Trạng Thái Linh Vật & Chuỗi Học Tập
+                </h3>
+                <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase">
+                  FE-56 Real-time
+                </span>
+              </div>
+              <p className="text-xs text-blue-200">
+                Dữ liệu đồng bộ trực tiếp từ Backend: chuỗi Streak Flame, cấp bậc và điểm kinh nghiệm XP.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            {/* STREAK BADGE */}
+            <div
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black text-xs shadow-md border border-amber-300/40"
+              title={`Kỷ lục học liên tục: ${stats?.maxStreak || 1} ngày`}
+            >
+              <Flame size={16} className="fill-amber-200 text-amber-100 animate-pulse" />
+              <span>{stats?.currentStreak || 1} NGÀY LIÊN TIẾP</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 3 STATS CARDS */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center font-black text-base shrink-0 font-numeric">
+              {stats?.companionLevel || 1}
+            </div>
+            <div>
+              <span className="text-[10px] uppercase font-bold text-blue-300 tracking-wider block">
+                Cấp Độ Linh Vật
+              </span>
+              <span className="text-sm font-black text-white">
+                Level {stats?.companionLevel || 1}
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+              <Zap size={20} className="fill-amber-400 text-amber-400" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <span className="text-[10px] uppercase font-bold text-amber-300 tracking-wider block">
+                Tiến Độ Lên Cấp (XP)
+              </span>
+              <span className="text-sm font-black text-white font-numeric">
+                {stats?.currentXp || 0} / {stats?.nextLevelXp || 100} XP
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+              <Sparkles size={20} className="text-emerald-400" />
+            </div>
+            <div>
+              <span className="text-[10px] uppercase font-bold text-emerald-300 tracking-wider block">
+                Tâm Trạng Scory
+              </span>
+              <span className="text-sm font-black text-white capitalize">
+                {stats?.companionMood === "happy"
+                  ? "Vui vẻ 😊"
+                  : stats?.companionMood === "excited"
+                  ? "Hào hứng 🚀"
+                  : stats?.companionMood === "encouraging"
+                  ? "Động viên 💙"
+                  : stats?.companionMood === "thinking"
+                  ? "Suy tư 💡"
+                  : "Thư giãn 🌿"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* PROGRESS BAR */}
+        <div className="space-y-1.5 pt-1">
+          <div className="flex items-center justify-between text-xs font-bold text-blue-200">
+            <span>Tiến trình đến Level {(stats?.companionLevel || 1) + 1}</span>
+            <span className="font-numeric">
+              {Math.min(
+                100,
+                Math.round(
+                  ((stats?.currentXp || 0) / Math.max(1, stats?.nextLevelXp || 100)) * 100
+                )
+              )}%
+            </span>
+          </div>
+          <div className="w-full h-3 rounded-full bg-white/10 overflow-hidden p-0.5 border border-white/10">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 transition-all duration-700 shadow-md shadow-amber-500/50"
+              style={{
+                width: `${Math.min(
+                  100,
+                  Math.max(
+                    5,
+                    Math.round(
+                      ((stats?.currentXp || 0) / Math.max(1, stats?.nextLevelXp || 100)) * 100
+                    )
+                  )
+                )}%`,
+              }}
+            />
+          </div>
+        </div>
+
+        {/* INTERACTIVE XP ACTION BUTTONS */}
+        <div className="pt-2 border-t border-white/10">
+          <span className="text-xs font-bold text-amber-300 block mb-2">
+            Thử nghiệm nhận XP & thăng cấp (gọi POST /api/v1/users/me/mascot-xp):
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleEarnXp(15, "quick_practice")}
+              disabled={isAddingXp}
+              className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/15 transition-all hover:scale-[1.02] active:scale-98 cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+            >
+              <Zap size={13} className="text-amber-400 fill-amber-400" />
+              <span>+15 XP (Luyện 5 câu TOEIC)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleEarnXp(30, "complete_vocab_round")}
+              disabled={isAddingXp}
+              className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/15 transition-all hover:scale-[1.02] active:scale-98 cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+            >
+              <Sparkles size={13} className="text-yellow-400" />
+              <span>+30 XP (Học 10 từ vựng)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleEarnXp(60, "finish_mock_exam")}
+              disabled={isAddingXp}
+              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-xs transition-all hover:scale-[1.02] active:scale-98 cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-md shadow-orange-500/20"
+            >
+              <Trophy size={13} className="fill-slate-950" />
+              <span>+60 XP (Nộp bài thi thử)</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -551,6 +785,15 @@ export const ScoryShowcase: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {/* MODAL CHÚC MỪNG THĂNG CẤP (FE-56) */}
+      <LevelUpCelebrationModal
+        isOpen={isLevelUpModalOpen}
+        onClose={() => setIsLevelUpModalOpen(false)}
+        newLevel={levelUpData.newLevel}
+        currentStreak={levelUpData.streak}
+        xpGained={levelUpData.xpGained}
+      />
     </div>
   );
 };

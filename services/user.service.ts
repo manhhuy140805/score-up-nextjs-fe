@@ -6,6 +6,7 @@ import {
 } from "@/types";
 import { api } from "@/lib/api-client";
 import { adminService } from "./admin.service";
+import { getMascotStats, addMascotXp } from "./mascot.service";
 
 // ============================================================
 // 👤 QUẢN LÝ THỐNG KÊ VÀ NGƯỜI DÙNG (USER & STATS) - REST API
@@ -139,7 +140,11 @@ export const userService = {
   patchProfile: patchUserProfile,
   searchUsers,
   getPublicProfile: fetchPublicProfile,
+  getMascotStats,
+  addMascotXp,
 };
+
+export { getMascotStats, addMascotXp };
 
 // ============================================================
 // 👑 QUẢN TRỊ VIÊN (ADMIN OPERATIONS FOR USERS)

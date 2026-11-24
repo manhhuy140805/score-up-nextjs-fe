@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ScoryAvatar } from "./ScoryAvatar";
 import {
@@ -11,6 +12,9 @@ import {
   MessageSquarePlus,
   Keyboard,
   ChevronRight,
+  Flame,
+  Trophy,
+  Zap,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -20,6 +24,13 @@ import {
   ShortcutsModal,
   ScoryModalType,
 } from "./ScoryActionModals";
+import { LevelUpCelebrationModal } from "./LevelUpCelebrationModal";
+import {
+  getMascotStats,
+  subscribeMascotUpdates,
+  MascotStatsResponse,
+} from "@/services/mascot.service";
+import { ScoryEmotion } from "../types";
 
 const SCORY_GREETING_STORAGE_KEY = "scoreup_scory_greeting_dismissed";
 
@@ -32,8 +43,49 @@ export const ScoryCompanionWidget: React.FC = () => {
   const [isBubbleOpen, setIsBubbleOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<ScoryModalType>(null);
+  const [stats, setStats] = useState<MascotStatsResponse | null>(null);
+  const [isLevelUpModalOpen, setIsLevelUpModalOpen] = useState(false);
+  const [levelUpInfo, setLevelUpInfo] = useState<{
+    newLevel: number;
+    streak: number;
+    xpGained?: number;
+  }>({ newLevel: 1, streak: 1 });
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const prevLevelRef = useRef<number | null>(null);
+
+  // Nạp trạng thái linh vật & lắng nghe cập nhật thời gian thực
+  useEffect(() => {
+    let isMounted = true;
+
+    getMascotStats().then((data) => {
+      if (!isMounted) return;
+      setStats(data);
+      prevLevelRef.current = data.companionLevel;
+    });
+
+    const unsubscribe = subscribeMascotUpdates((updateData) => {
+      if (!isMounted) return;
+
+      if ("leveledUp" in updateData && updateData.leveledUp) {
+        setLevelUpInfo((prev) => ({
+          newLevel: updateData.companionLevel,
+          streak: prev.streak,
+          xpGained: updateData.addedXp,
+        }));
+        setIsLevelUpModalOpen(true);
+      }
+
+      getMascotStats().then((fresh) => {
+        if (isMounted) setStats(fresh);
+      });
+    });
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [user]);
 
   // Chỉ hiển thị câu chào ở lần đầu vào trang, nếu người dùng đã tắt thì không hiển thị lại
   useEffect(() => {
@@ -178,7 +230,7 @@ export const ScoryCompanionWidget: React.FC = () => {
 
         {/* B. MENU POPOVER BOLDER (ĐẬM CHẤT THƯƠNG HIỆU SCOREUP, GỌN GÀNG, SẮC NÉT) */}
         {isMenuOpen && (
-          <div className="pointer-events-auto relative mb-2.5 mr-1 w-68 bg-white rounded-2xl shadow-2xl shadow-[#0B2F64]/20 border border-slate-200/90 overflow-hidden animate-in fade-in zoom-in-95 duration-150 ring-1 ring-[#0B2F64]/5">
+          <div className="pointer-events-auto relative mb-2.5 mr-1 w-72 bg-white rounded-2xl shadow-2xl shadow-[#0B2F64]/20 border border-slate-200/90 overflow-hidden animate-in fade-in zoom-in-95 duration-150 ring-1 ring-[#0B2F64]/5">
             {/* Header ScoreUp Deep Navy quyền uy & chuyên nghiệp */}
             <div className="px-4 py-3 bg-[#0B2F64] text-white flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -200,6 +252,78 @@ export const ScoryCompanionWidget: React.FC = () => {
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
+
+            {/* THẺ GAMIFICATION (FE-56): Chuỗi ngày học Streak Flame & Level XP */}
+            {stats && (
+              <div className="p-3 bg-gradient-to-b from-slate-50 to-blue-50/40 border-b border-slate-100 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100/80 text-[var(--color-primary)] font-black text-[11px]">
+                      <Trophy size={11} className="text-amber-500 fill-amber-400" />
+                      <span>Cấp {stats.companionLevel}</span>
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-500 capitalize">
+                      {stats.companionMood === "happy"
+                        ? "Vui vẻ"
+                        : stats.companionMood === "excited"
+                        ? "Hào hứng"
+                        : stats.companionMood === "encouraging"
+                        ? "Động viên"
+                        : stats.companionMood === "thinking"
+                        ? "Suy tư"
+                        : "Thư giãn"}
+                    </span>
+                  </div>
+
+                  <div
+                    className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black text-[11px] shadow-xs"
+                    title={`Kỷ lục học tập: ${stats.maxStreak} ngày`}
+                  >
+                    <Flame size={12} className="fill-amber-200 text-amber-100 animate-pulse" />
+                    <span>{stats.currentStreak} ngày</span>
+                  </div>
+                </div>
+
+                {/* Thanh tiến trình XP */}
+                <div>
+                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 mb-1">
+                    <span className="flex items-center gap-1 text-slate-600">
+                      <Zap size={10} className="text-amber-500 fill-amber-500" />
+                      <span>Kinh nghiệm (XP)</span>
+                    </span>
+                    <span className="font-numeric font-extrabold text-[var(--color-primary)]">
+                      {stats.currentXp} / {stats.nextLevelXp} XP
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 transition-all duration-500"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.max(
+                            5,
+                            Math.round(
+                              (stats.currentXp / Math.max(1, stats.nextLevelXp)) * 100
+                            )
+                          )
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Link dẫn tới trang Studio Scory */}
+                <Link
+                  href="/mascot"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="flex items-center justify-between pt-1 text-[11px] font-extrabold text-[var(--color-primary)] hover:text-blue-700 transition-colors group"
+                >
+                  <span className="group-hover:underline">Phòng thí nghiệm Scory Studio</span>
+                  <ChevronRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+                </Link>
+              </div>
+            )}
 
             {/* Danh sách hành động với hiệu ứng tương tác cao cấp */}
             <div className="p-2 space-y-1">
@@ -234,13 +358,28 @@ export const ScoryCompanionWidget: React.FC = () => {
           <button
             type="button"
             onClick={handleToggleMenu}
-            className="p-0 bg-transparent border-none cursor-pointer focus:outline-none transition-transform duration-200 hover:scale-110 active:scale-95"
+            className="p-0 bg-transparent border-none cursor-pointer focus:outline-none transition-transform duration-200 hover:scale-110 active:scale-95 relative"
             aria-label="Tương tác với Scory"
           >
+            {/* Streak flame badge trên icon Scory (FE-56) */}
+            {stats && stats.currentStreak > 0 && (
+              <div
+                className="absolute -top-1 -right-1 z-10 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[10px] font-black shadow-md border-2 border-white pointer-events-none"
+                title={`Chuỗi học tập liên tục: ${stats.currentStreak} ngày`}
+              >
+                <Flame className="w-3 h-3 fill-amber-200 text-amber-100 animate-pulse" />
+                <span>{stats.currentStreak}</span>
+              </div>
+            )}
+
             <div className="relative filter drop-shadow-[0_10px_20px_rgba(11,47,100,0.25)]">
               <ScoryAvatar
                 size="md"
-                emotion={isMenuOpen ? "waving" : "happy"}
+                emotion={
+                  isMenuOpen
+                    ? "waving"
+                    : ((stats?.companionMood as ScoryEmotion) || "happy")
+                }
                 isFloating={true}
               />
             </div>
@@ -248,7 +387,15 @@ export const ScoryCompanionWidget: React.FC = () => {
         </div>
       </div>
 
-      {/* 3. CÁC MODAL HỖ TRỢ */}
+      {/* 3. CÁC MODAL HỖ TRỢ & CHÚC MỪNG THĂNG CẤP */}
+      <LevelUpCelebrationModal
+        isOpen={isLevelUpModalOpen}
+        onClose={() => setIsLevelUpModalOpen(false)}
+        newLevel={levelUpInfo.newLevel}
+        currentStreak={levelUpInfo.streak}
+        xpGained={levelUpInfo.xpGained}
+      />
+
       <ContactModal
         isOpen={activeModal === "contact"}
         onClose={() => setActiveModal(null)}

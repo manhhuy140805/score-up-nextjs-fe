@@ -30,3 +30,26 @@ export interface ScoryAvatarProps {
   /** Counter or flag to trigger/re-trigger transition animation manually */
   transitionTrigger?: number;
 }
+
+export interface MascotStatsResponse {
+  currentStreak: number;
+  maxStreak: number;
+  lastActiveDate?: string | null;
+  companionLevel: number;
+  currentXp: number;
+  nextLevelXp: number;
+  companionMood: ScoryEmotion | string;
+}
+
+export interface MascotXpPayload {
+  amount: number;
+  action: string;
+}
+
+export interface MascotXpResponse {
+  currentXp: number;
+  nextLevelXp: number;
+  companionLevel: number;
+  leveledUp: boolean;
+  addedXp: number;
+}

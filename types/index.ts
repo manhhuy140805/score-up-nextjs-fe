@@ -520,4 +520,14 @@ export interface ModuleMasteryResponseDto {
   data: ModuleMasteryDataDto;
 }
 
+export type {
+  ScoryEmotion,
+  ScorySize,
+  ScoryTransition,
+  MascotStatsResponse,
+  MascotXpPayload,
+  MascotXpResponse,
+} from "@/features/mascot/types";
+
+
 

@@ -1315,7 +1315,7 @@ Cung cấp chức năng cho phép thí sinh làm lại và ôn tập chuyên sâ
 
 # [FE-56: Gamification] — Tích hợp Chuỗi Ngày học (Daily Streaks) & Cấp độ Linh vật Scory
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy & Han
 - **Branch:** `feat/FE-56-mascot-gamification-streaks`
 - **Pull Request:** `[FE] FE-56 - Tích hợp Chuỗi Ngày học (Daily Streaks) & Cấp độ Linh vật Scory`
@@ -1331,9 +1331,9 @@ Kết nối widget linh vật ScoryCompanionWidget và trang /mascot với dữ 
 - Đồng bộ hiệu ứng hình ảnh ScoryAvatar tương ứng với tâm trạng và cấp độ học viên.
 
 ## Acceptance Criteria
-- [ ] Widget Scory phản ánh chính xác chuỗi ngày học thật của tài khoản từ Backend.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Widget Scory phản ánh chính xác chuỗi ngày học thật của tài khoản từ Backend.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
