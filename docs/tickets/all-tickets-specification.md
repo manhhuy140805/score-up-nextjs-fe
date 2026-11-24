@@ -1178,7 +1178,7 @@ Gỡ bỏ `firebase` và `firebase-admin` khỏi `package.json`, xóa toàn bộ
 
 # [FE-51: Auth] — Chuẩn hóa Thông báo Lỗi Xác thực & Banner Linh vật Scory
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy & Han
 - **Branch:** `feat/FE-51-auth-notifications-and-banner`
 - **Pull Request:** `[FE] FE-51 - Chuẩn hóa Thông báo Lỗi Xác thực & Banner Linh vật Scory`
@@ -1195,11 +1195,11 @@ Chuẩn hóa cơ chế hiển thị thông báo lỗi xác thực từ Backend N
 - Xử lý các luồng xác thực: `POST /api/v1/auth/login`, `POST /api/v1/auth/send-register-otp`, `POST /api/v1/auth/verify-register-otp`, `POST /api/v1/auth/register`.
 
 ## Acceptance Criteria
-- [ ] Bắt chính xác mã lỗi NestJS (`INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `EMAIL_ALREADY_EXISTS`, `RATE_LIMIT_EXCEEDED`, `INVALID_OTP`) và hiển thị thông báo tiếng Việt thân thiện chuẩn mẫu.
-- [ ] Việt hóa toàn bộ tiêu đề cột trái và lời thoại Scory trong AuthModal.
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/auth/login, POST /api/v1/auth/send-register-otp, POST /api/v1/auth/verify-register-otp, POST /api/v1/auth/register`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Bắt chính xác mã lỗi NestJS (`INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `EMAIL_ALREADY_EXISTS`, `RATE_LIMIT_EXCEEDED`, `INVALID_OTP`) và hiển thị thông báo tiếng Việt thân thiện chuẩn mẫu.
+- [x] Việt hóa toàn bộ tiêu đề cột trái và lời thoại Scory trong AuthModal.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/auth/login, POST /api/v1/auth/send-register-otp, POST /api/v1/auth/verify-register-otp, POST /api/v1/auth/register`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 

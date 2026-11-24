@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   Loader2,
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   KeyRound,
 } from "lucide-react";
@@ -31,7 +32,7 @@ interface AuthModalProps {
 import { BOY_AVATARS, GIRL_AVATARS, AVATAR_BG_COLORS, buildAvatarPhotoURL } from "@/lib/avatars";
 import { ScoryAvatar, ScoryEmotion } from "@/features/mascot";
 import { authService } from "@/services/auth.service";
-import { AppException } from "@/lib/api-client";
+import { mapAuthErrorMessage } from "@/lib/auth-errors";
 
 function GoogleIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (
@@ -78,15 +79,15 @@ const SCORY_BANNER_CONFIG: Record<
   { greeting: string; emotion: ScoryEmotion }
 > = {
   login: {
-    greeting: "Chào mừng bạn quay lại!",
+    greeting: "Sẵn sàng bứt phá 900+ TOEIC! 🚀",
     emotion: "waving",
   },
   register: {
-    greeting: "Chào mừng bạn mới!",
+    greeting: "Chọn Avatar & Nickname ở bước kế tiếp! ✨",
     emotion: "happy",
   },
   forgot: {
-    greeting: "Đừng lo, Scory hỗ trợ bạn!",
+    greeting: "Bảo mật tài khoản 2 lớp 🛡️",
     emotion: "encouraging",
   },
   "setup-profile": {
@@ -144,6 +145,7 @@ export default function AuthModal({
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loginSuccessMsg, setLoginSuccessMsg] = useState("");
 
   // Register OTP fields (2 bước: nhập form -> xác thực OTP)
   const [registerStep, setRegisterStep] = useState<"form" | "otp">("form");
@@ -228,6 +230,9 @@ export default function AuthModal({
     setMode(newMode);
     setErrorMsg("");
     setForgotSuccessMsg("");
+    if (newMode !== "login") {
+      setLoginSuccessMsg("");
+    }
     if (newMode === "forgot") {
       setForgotStep("request");
     }
@@ -304,6 +309,7 @@ export default function AuthModal({
       setMode(initialMode);
       setErrorMsg("");
       setForgotSuccessMsg("");
+      setLoginSuccessMsg("");
     }
   }
 
@@ -327,9 +333,9 @@ export default function AuthModal({
 
   // Setup Profile fields (sau khi đăng ký thành công)
   const [nickname, setNickname] = useState("");
-  const [gender] = useState<"boy" | "girl">("boy");
-  const [selectedAvatarIndex] = useState(0);
-  const [selectedBg] = useState(AVATAR_BG_COLORS[1]);
+  const [gender, setGender] = useState<"boy" | "girl">("boy");
+  const [selectedAvatarIndex, setSelectedAvatarIndex] = useState(0);
+  const [selectedBg, setSelectedBg] = useState(AVATAR_BG_COLORS[1]);
 
   const currentAvatars = gender === "boy" ? BOY_AVATARS : GIRL_AVATARS;
 
@@ -370,8 +376,7 @@ export default function AuthModal({
       setForgotCooldown(60);
     } catch (err: unknown) {
       console.error("send-reset-otp error:", err);
-      const msg = err instanceof AppException ? err.message : (err instanceof Error ? err.message : "Đã xảy ra lỗi khi kết nối máy chủ gửi email.");
-      setErrorMsg(msg || "Không tìm thấy tài khoản hoặc không thể gửi mã OTP.");
+      setErrorMsg(mapAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -393,8 +398,7 @@ export default function AuthModal({
       );
       setForgotCooldown(60);
     } catch (err: unknown) {
-      const msg = err instanceof AppException ? err.message : (err instanceof Error ? err.message : "Lỗi khi gửi lại mã OTP. Vui lòng thử lại.");
-      setErrorMsg(msg);
+      setErrorMsg(mapAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -438,8 +442,7 @@ export default function AuthModal({
       switchForgotStep("reset");
     } catch (err: unknown) {
       console.error("verify-reset-otp error:", err);
-      const msg = err instanceof AppException ? err.message : (err instanceof Error ? err.message : "Mã OTP không chính xác hoặc đã hết hạn.");
-      setErrorMsg(msg);
+      setErrorMsg(mapAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -461,7 +464,7 @@ export default function AuthModal({
 
     setLoading(true);
     try {
-      const data = await authService.resetPassword({
+      await authService.resetPassword({
         uid: forgotUid,
         resetToken: forgotResetToken,
         otp: forgotOtp.trim(),
@@ -475,25 +478,21 @@ export default function AuthModal({
         sessionStorage.removeItem("scoreup_pending_forgot");
       }
 
-      setForgotSuccessMsg(data?.message || "Mật khẩu đã được cập nhật thành công! Đang chuyển về Đăng nhập...");
-      // Điền sẵn thông tin đăng nhập nếu người dùng đã nhập
+      setLoginSuccessMsg("Mật khẩu đã được thay đổi thành công! Vui lòng đăng nhập bằng mật khẩu mới.");
       if (forgotIdentifier.trim()) {
         setUsername(forgotIdentifier.trim());
       }
-      setTimeout(() => {
-        switchMode("login");
-        setForgotStep("request");
-        setForgotOtp("");
-        setForgotResetToken("");
-        setForgotNewPassword("");
-        setForgotConfirmPassword("");
-        setForgotSuccessMsg("");
-        setErrorMsg("");
-      }, 1500);
+      switchMode("login");
+      setForgotStep("request");
+      setForgotOtp("");
+      setForgotResetToken("");
+      setForgotNewPassword("");
+      setForgotConfirmPassword("");
+      setForgotSuccessMsg("");
+      setErrorMsg("");
     } catch (err: unknown) {
       console.error("reset-password error:", err);
-      const msg = err instanceof AppException ? err.message : (err instanceof Error ? err.message : "Đã xảy ra lỗi khi đặt lại mật khẩu.");
-      setErrorMsg(msg);
+      setErrorMsg(mapAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -524,23 +523,7 @@ export default function AuthModal({
         }
       } catch (err: unknown) {
         console.error("Auth error:", err);
-        const authErr = err as { code?: string; message?: string };
-        if (
-          authErr.code === "auth/user-disabled" ||
-          (authErr.message && authErr.message.includes("bị khóa"))
-        ) {
-          setErrorMsg(authErr.message || "Tài khoản của bạn đã bị khóa bởi Quản trị viên.");
-        } else if (
-          authErr.code === "auth/invalid-credential" ||
-          authErr.code === "auth/wrong-password" ||
-          authErr.code === "auth/user-not-found"
-        ) {
-          setErrorMsg("Email (hoặc Tên đăng nhập) hoặc mật khẩu không chính xác.");
-        } else if (authErr.code === "auth/too-many-requests") {
-          setErrorMsg("Bạn đã thử đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút.");
-        } else {
-          setErrorMsg(authErr.message || "Đã xảy ra lỗi khi đăng nhập. Vui lòng kiểm tra lại kết nối.");
-        }
+        setErrorMsg(mapAuthErrorMessage(err));
       } finally {
         setLoading(false);
       }
@@ -590,8 +573,7 @@ export default function AuthModal({
       setErrorMsg("");
     } catch (err: unknown) {
       console.error("send-register-otp error:", err);
-      const apiErr = err as { message?: string };
-      setErrorMsg(apiErr.message || "Đã xảy ra lỗi khi gửi mã xác thực. Vui lòng thử lại.");
+      setErrorMsg(mapAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -612,8 +594,7 @@ export default function AuthModal({
       );
       setRegisterCooldown(60);
     } catch (err: unknown) {
-      const apiErr = err as { message?: string };
-      setErrorMsg(apiErr.message || "Không thể gửi lại mã OTP. Vui lòng thử lại.");
+      setErrorMsg(mapAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -638,20 +619,14 @@ export default function AuthModal({
         otp: cleanOtp,
       });
 
-      await authService.register({
-        email: cleanEmail,
-        password,
-        fullName: fullName.trim(),
-        otp: cleanOtp,
-      });
+      await register(fullName.trim(), cleanEmail, password, undefined, undefined, cleanOtp);
 
       setNickname(fullName.trim());
       setErrorMsg("");
       switchMode("setup-profile");
     } catch (err: unknown) {
       console.error("Register error:", err);
-      const apiErr = err as { message?: string };
-      setErrorMsg(apiErr.message || "Đã xảy ra lỗi khi tạo tài khoản. Vui lòng thử lại.");
+      setErrorMsg(mapAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -676,13 +651,7 @@ export default function AuthModal({
       }
     } catch (err: unknown) {
       console.error(`social-login-${provider} error:`, err);
-      const msg =
-        err instanceof AppException
-          ? err.message
-          : err instanceof Error
-          ? err.message
-          : "Đăng nhập mạng xã hội thất bại. Vui lòng thử lại.";
-      setErrorMsg(msg);
+      setErrorMsg(mapAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -697,7 +666,7 @@ export default function AuthModal({
       ? (fullName.trim() || username.trim() || "User")
       : (nickname.trim() || fullName.trim() || username.trim() || "User");
 
-    const chosenAvatar = currentAvatars[selectedAvatarIndex];
+    const chosenAvatar = currentAvatars[selectedAvatarIndex] || currentAvatars[0];
     const fullPhotoURL = buildAvatarPhotoURL(chosenAvatar, selectedBg);
 
     try {
@@ -709,7 +678,7 @@ export default function AuthModal({
       }
     } catch (err: unknown) {
       console.error("Save profile error:", err);
-      setErrorMsg("Không thể cập nhật hồ sơ. Vui lòng thử lại.");
+      setErrorMsg(mapAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -952,21 +921,21 @@ export default function AuthModal({
             <div key={`banner-text-${mode}`} className={slideAnimClass}>
               <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight mb-4 drop-shadow-md">
                 {mode === "login"
-                  ? "Welcome back!"
+                  ? "Chào mừng trở lại! 👋"
                   : mode === "register"
-                  ? "Join ScoreUp!"
+                  ? "Gia nhập ScoreUp! 🎓"
                   : mode === "forgot"
-                  ? "Reset Password"
-                  : "Profile Setup"}
+                  ? "Khôi phục mật khẩu 🔐"
+                  : "Chọn Avatar Của Bạn"}
               </h2>
               <p className="text-white/85 text-sm sm:text-base lg:text-lg font-normal leading-relaxed drop-shadow-xs max-w-[380px]">
                 {mode === "login"
-                  ? "You can sign in to access with your existing account."
+                  ? "Đăng nhập để tiếp tục lộ trình ôn thi và chinh phục mục tiêu TOEIC hôm nay."
                   : mode === "register"
-                  ? "Sign up to start your personalized TOEIC learning journey."
+                  ? "Tạo tài khoản nhanh trong 30 giây để bắt đầu rèn luyện từ vựng và giải đề."
                   : mode === "forgot"
-                  ? "Follow the instructions to securely restore access to your account."
-                  : "Personalize your learning profile and student companion."}
+                  ? "Nhập email hoặc tên đăng nhập để nhận mã xác thực OTP an toàn."
+                  : "Chọn giới tính & màu nền yêu thích"}
               </p>
             </div>
           </div>
@@ -1053,11 +1022,11 @@ export default function AuthModal({
           }
         >
           {mode === "setup-profile" ? (
-            /* --- BƯỚC 2: THIẾT LẬP NICKNAME & HOÀN TẤT HỒ SƠ --- */
-            <div key="setup-profile-step" className={variant === "page" ? `max-w-[480px] w-full mx-auto my-auto py-4 flex flex-col justify-between ${slideAnimClass}` : `flex flex-col justify-between h-full ${slideAnimClass}`}>
-              <div>
+            /* --- BƯỚC 3: THIẾT LẬP AVATAR, MÀU NỀN & NICKNAME --- */
+            <div key="setup-profile-step" className={variant === "page" ? `max-w-[480px] w-full mx-auto my-auto py-2 sm:py-4 flex flex-col justify-between ${slideAnimClass}` : `flex flex-col justify-between h-full ${slideAnimClass}`}>
+              <div className="space-y-3">
                 {/* Header bước Setup */}
-                <div className="flex items-center justify-between gap-3 mb-4">
+                <div className="flex items-center justify-between gap-3">
                   <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1.5">
                     <CheckCircle2 size={14} className="text-emerald-500" />
                     Đăng ký thành công!
@@ -1074,27 +1043,134 @@ export default function AuthModal({
                     <button
                       type="button"
                       onClick={onClose}
-                      className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                      className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
                       aria-label="Đóng"
                     >
-                      <X size={18} />
+                      <X size={16} />
                     </button>
                   )}
                 </div>
 
-                <div className="mb-4">
+                <div>
                   <h3 className="text-xl font-bold text-[var(--color-primary)] tracking-tight">
                     Tạo hồ sơ học viên
                   </h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Đặt tên hiển thị và kiểm tra ảnh đại diện trước khi bắt đầu học.
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Chọn ảnh đại diện, màu nền và đặt tên hiển thị trước khi bắt đầu học.
                   </p>
                 </div>
 
+                {/* Chọn giới tính & Danh sách Avatar */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-700">
+                      Chọn ảnh đại diện:
+                    </label>
+                    <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGender("boy");
+                          setSelectedAvatarIndex(0);
+                        }}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                          gender === "boy"
+                            ? "bg-white text-[var(--color-primary)] shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        Mẫu Nam ({BOY_AVATARS.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGender("girl");
+                          setSelectedAvatarIndex(0);
+                        }}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                          gender === "girl"
+                            ? "bg-white text-[var(--color-primary)] shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        Mẫu Nữ ({GIRL_AVATARS.length})
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Grid chọn Avatar */}
+                  <div className="grid grid-cols-6 sm:grid-cols-8 gap-2 max-h-28 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200/70 [scrollbar-width:thin]">
+                    {currentAvatars.map((avatarPath, idx) => {
+                      const isSelected = selectedAvatarIndex === idx;
+                      return (
+                        <button
+                          key={avatarPath}
+                          type="button"
+                          onClick={() => setSelectedAvatarIndex(idx)}
+                          className={`relative aspect-square rounded-xl p-0.5 flex items-end justify-center transition-all cursor-pointer ${
+                            isSelected
+                              ? "ring-2 ring-[#FFB800] scale-105 shadow-sm"
+                              : "hover:scale-105 opacity-80 hover:opacity-100"
+                          }`}
+                          style={{ backgroundColor: selectedBg }}
+                        >
+                          <Image
+                            src={avatarPath}
+                            alt="Avatar option"
+                            width={40}
+                            height={40}
+                            className="w-full h-full object-contain object-bottom pointer-events-none"
+                          />
+                          {isSelected && (
+                            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-[#FFB800] text-[#0B2F64] flex items-center justify-center font-black text-[8px] shadow-xs">
+                              ✓
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Chọn màu nền Avatar */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700">
+                    Chọn màu nền chân dung:
+                  </label>
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    {AVATAR_BG_COLORS.map((bgHex) => {
+                      const isSelected = selectedBg.toLowerCase() === bgHex.toLowerCase();
+                      return (
+                        <button
+                          key={bgHex}
+                          type="button"
+                          onClick={() => setSelectedBg(bgHex)}
+                          className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full transition-transform cursor-pointer relative shadow-2xs ${
+                            isSelected
+                              ? "ring-2 ring-[var(--color-primary)] scale-110"
+                              : "hover:scale-105 border border-slate-200"
+                          }`}
+                          style={{ backgroundColor: bgHex }}
+                          title={bgHex}
+                        >
+                          {isSelected && (
+                            <span
+                              className="absolute inset-0 flex items-center justify-center text-[10px] font-black"
+                              style={{ color: bgHex === "#0B2F64" ? "#FFF" : "#0B2F64" }}
+                            >
+                              ✓
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Ô nhập Nickname */}
-                <div className="space-y-1.5 mb-4">
+                <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">
-                    Tên hiển thị:
+                    Tên hiển thị (Nickname):
                   </label>
                   <input
                     type="text"
@@ -1102,7 +1178,7 @@ export default function AuthModal({
                     placeholder="Ví dụ: Minh Tuấn..."
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)] transition-all bg-slate-50/50 focus:bg-white"
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)] transition-all bg-slate-50/50 focus:bg-white"
                   />
                   <p className="text-[11px] text-slate-400">
                     Tên này sẽ hiển thị trên thanh điều hướng và bảng xếp hạng.
@@ -1110,7 +1186,7 @@ export default function AuthModal({
                 </div>
 
                 {/* Thẻ xem trước hồ sơ (Student Card Preview) */}
-                <div className="mb-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center gap-3">
+                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center gap-3">
                   <div
                     className="w-12 h-12 rounded-full border border-slate-200 shadow-xs flex items-end justify-center overflow-hidden shrink-0"
                     style={{ backgroundColor: selectedBg }}
@@ -1133,13 +1209,13 @@ export default function AuthModal({
                       </span>
                     </div>
                     <p className="text-xs text-slate-400 truncate mt-0.5">
-                      {fullName ? `${fullName} • ` : ""}@{username || "username"}
+                      {fullName ? `${fullName} • ` : ""}{email || "hocvien@scoreup.local"}
                     </p>
                   </div>
                 </div>
 
                 {errorMsg && (
-                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2 mb-3 animate-fadeIn">
+                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2 animate-fadeIn">
                     <AlertTriangle size={15} className="shrink-0 text-rose-500" />
                     <span>{errorMsg}</span>
                   </div>
@@ -1160,7 +1236,10 @@ export default function AuthModal({
                       <span>Đang lưu hồ sơ...</span>
                     </>
                   ) : (
-                    <span>Hoàn tất và bắt đầu học</span>
+                    <>
+                      <span>Hoàn tất và bắt đầu học</span>
+                      <ArrowRight size={16} />
+                    </>
                   )}
                 </button>
 
@@ -1283,8 +1362,8 @@ export default function AuthModal({
                   /* Bước 2: Chỉ nhập mã xác thực OTP */
                   <form onSubmit={handleVerifyResetOtp} className={`space-y-4 ${slideAnimClass}`}>
                     {/* Success Message Banner */}
-                    <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/60 text-slate-600 text-xs flex items-start gap-2.5 animate-fadeIn leading-relaxed shrink-0">
-                      <CheckCircle2 size={15} className="shrink-0 text-emerald-500 mt-0.5" />
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium flex items-center gap-2 animate-fadeIn shrink-0">
+                      <CheckCircle2 size={15} className="shrink-0 text-emerald-500" />
                       <span>
                         {forgotSuccessMsg ||
                           "Mã OTP 6 chữ số đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư (kể cả mục Thư rác/Spam)."}
@@ -1372,8 +1451,8 @@ export default function AuthModal({
                   /* Bước 3: Đặt Lại Mật Khẩu Mới */
                   <form onSubmit={handleResetPassword} className={`space-y-3 ${slideAnimClass}`}>
                     {/* Success Message Banner */}
-                    <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/60 text-slate-600 text-xs flex items-start gap-2.5 mb-1 animate-fadeIn leading-relaxed shrink-0">
-                      <CheckCircle2 size={15} className="shrink-0 text-emerald-500 mt-0.5" />
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium flex items-center gap-2 mb-1 animate-fadeIn shrink-0">
+                      <CheckCircle2 size={15} className="shrink-0 text-emerald-500" />
                       <span>
                         Mã OTP đã được xác thực thành công! Vui lòng thiết lập mật khẩu mới cho tài khoản.
                       </span>
@@ -1534,8 +1613,8 @@ export default function AuthModal({
                 {mode === "register" && registerStep === "otp" ? (
                   <form onSubmit={handleVerifyAndRegister} className="space-y-4 animate-fadeIn">
                     {/* Success Message Banner */}
-                    <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/60 text-slate-600 text-xs flex items-start gap-2.5 animate-fadeIn leading-relaxed shrink-0">
-                      <CheckCircle2 size={15} className="shrink-0 text-emerald-500 mt-0.5" />
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium flex items-center gap-2 animate-fadeIn shrink-0">
+                      <CheckCircle2 size={15} className="shrink-0 text-emerald-500" />
                       <span>{registerSuccessMsg || `Mã xác thực OTP đã được gửi đến email ${email}.`}</span>
                     </div>
 
@@ -1586,7 +1665,10 @@ export default function AuthModal({
                             <span>Đang xác thực & tạo tài khoản...</span>
                           </>
                         ) : (
-                          <span>Xác nhận & Hoàn tất</span>
+                          <>
+                            <span>Xác nhận & Hoàn tất</span>
+                            <ArrowRight size={16} />
+                          </>
                         )}
                       </button>
                     </div>
@@ -1746,6 +1828,14 @@ export default function AuthModal({
                       </div>
                     )}
 
+                    {/* Thông báo thành công nếu có (khi đổi mật khẩu xong) */}
+                    {mode === "login" && loginSuccessMsg && (
+                      <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium flex items-center gap-2 animate-fadeIn">
+                        <CheckCircle2 size={15} className="shrink-0 text-emerald-500" />
+                        <span>{loginSuccessMsg}</span>
+                      </div>
+                    )}
+
                     {/* Thông báo lỗi nếu có */}
                     {errorMsg && (
                       <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2 animate-fadeIn">
@@ -1766,12 +1856,18 @@ export default function AuthModal({
                         {loading ? (
                           <>
                             <Loader2 size={16} className="animate-spin" />
-                            <span>Đang xử lý...</span>
+                            <span>Đang xử lý thông tin...</span>
                           </>
                         ) : mode === "login" ? (
-                          <span>Đăng nhập</span>
+                          <>
+                            <span>Đăng Nhập Vào Hệ Thống</span>
+                            <ArrowRight size={16} />
+                          </>
                         ) : (
-                          <span>Tiếp tục</span>
+                          <>
+                            <span>Tiếp Tục Chọn Avatar & Nickname</span>
+                            <ArrowRight size={16} />
+                          </>
                         )}
                       </button>
                     </div>
