@@ -65,6 +65,20 @@ export interface UpdateVocabularyPayload {
   distractors?: string[];
 }
 
+export interface CreateMcQuestionPayload {
+  question: string;
+  options: string[];
+  answer: number;
+  explanation?: string;
+}
+
+export interface UpdateMcQuestionPayload {
+  question?: string;
+  options?: string[];
+  answer?: number;
+  explanation?: string;
+}
+
 export interface CreateStudyModulePayload {
   title: string;
   description?: string;
@@ -571,6 +585,88 @@ export async function addBatchVocabulariesToModuleApi(
 }
 
 /**
+ * THÊM 1 CÂU HỎI TRẮC NGHIỆM ĐƠN LẺ VÀO HỌC PHẦN QUA REST API
+ * POST /api/v1/study-modules/:id/questions
+ */
+export async function addMcQuestionToModuleApi(
+  moduleId: string,
+  payload: CreateMcQuestionPayload
+): Promise<boolean> {
+  const cleanId = moduleId?.trim();
+  const cleanQuestion = payload?.question?.trim();
+  if (!cleanId || !cleanQuestion) return false;
+
+  const body: CreateMcQuestionPayload = {
+    question: cleanQuestion,
+    options: Array.isArray(payload.options) ? payload.options : [],
+    answer: typeof payload.answer === "number" ? payload.answer : 0,
+    explanation: payload.explanation?.trim() || "",
+  };
+
+  try {
+    await api.post(`/study-modules/${encodeURIComponent(cleanId)}/questions`, body);
+    return true;
+  } catch (err) {
+    console.warn("Backend addMcQuestionToModuleApi failed:", err);
+    return false;
+  }
+}
+
+/**
+ * CẬP NHẬT CÂU HỎI TRẮC NGHIỆM TRONG HỌC PHẦN QUA REST API
+ * PUT /api/v1/study-modules/:id/questions/:mcId
+ */
+export async function updateMcQuestionInModuleApi(
+  moduleId: string,
+  mcId: string,
+  payload: UpdateMcQuestionPayload
+): Promise<boolean> {
+  const cleanId = moduleId?.trim();
+  const cleanMcId = mcId?.trim();
+  if (!cleanId || !cleanMcId) return false;
+
+  const body: UpdateMcQuestionPayload = {};
+  if (payload.question !== undefined) body.question = payload.question.trim();
+  if (payload.options !== undefined) body.options = payload.options;
+  if (payload.answer !== undefined) body.answer = payload.answer;
+  if (payload.explanation !== undefined) body.explanation = payload.explanation.trim();
+
+  try {
+    await api.put(
+      `/study-modules/${encodeURIComponent(cleanId)}/questions/${encodeURIComponent(cleanMcId)}`,
+      body
+    );
+    return true;
+  } catch (err) {
+    console.warn("Backend updateMcQuestionInModuleApi failed:", err);
+    return false;
+  }
+}
+
+/**
+ * XÓA CÂU HỎI TRẮC NGHIỆM KHỎI HỌC PHẦN QUA REST API
+ * DELETE /api/v1/study-modules/:id/questions/:mcId
+ */
+export async function deleteMcQuestionFromModuleApi(
+  moduleId: string,
+  mcId: string
+): Promise<boolean> {
+  const cleanId = moduleId?.trim();
+  const cleanMcId = mcId?.trim();
+  if (!cleanId || !cleanMcId) return false;
+
+  try {
+    await api.delete(
+      `/study-modules/${encodeURIComponent(cleanId)}/questions/${encodeURIComponent(cleanMcId)}`
+    );
+    return true;
+  } catch (err) {
+    console.warn("Backend deleteMcQuestionFromModuleApi failed:", err);
+    return false;
+  }
+}
+
+/**
  * Namespace export
  */
 export const studyModuleService = {
@@ -587,4 +683,7 @@ export const studyModuleService = {
   updateVocabularyInModuleApi,
   deleteVocabularyFromModuleApi,
   addBatchVocabulariesToModuleApi,
+  addMcQuestionToModuleApi,
+  updateMcQuestionInModuleApi,
+  deleteMcQuestionFromModuleApi,
 };
