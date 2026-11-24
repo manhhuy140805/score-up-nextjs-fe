@@ -1,5 +1,6 @@
 export { default as TestDetailHeader } from "./TestDetailHeader";
 export { default as TestDetailInfoBanner } from "./TestDetailInfoBanner";
+export { default as PartStructureMatrix } from "./PartStructureMatrix";
 export { default as TestDetailAdminToolbar } from "./TestDetailAdminToolbar";
 export { default as TestDetailQuestionList } from "./TestDetailQuestionList";
 export { default as EditQuestionModal } from "./EditQuestionModal";
