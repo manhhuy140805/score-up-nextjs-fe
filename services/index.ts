@@ -48,5 +48,6 @@ export * from "./exam-result.service";
 export { submitExamResult, fetchExamResultById, fetchUserExamResults, saveExamResult, calculateToeicScoreFallback } from "./exam-result.service";
 export * from "./social.service";
 export * from "./chat.service";
+export * from "./ai.service";
 export * from "./admin.service";
 export * from "./upload.service";

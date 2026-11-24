@@ -609,7 +609,7 @@ Hiển thị danh sách chi tiết các thư mục và học phần đã đánh 
 
 # [FE-47: AI] — AI Generator — Tự động Sinh Đáp án Gây nhiễu
 
-- [ ]
+- [x]
 - **Phụ trách:** Han
 - **Branch:** `feat/FE-47-ai-generate-distractors`
 - **Pull Request:** `[FE] FE-47 - AI Generator — Tự động Sinh Đáp án Gây nhiễu`
@@ -624,9 +624,9 @@ Tích hợp nút 'Tạo đáp án bằng AI' trong form thêm từ vựng/câu h
 - Điền tự động 3 đáp án gây nhiễu chuẩn ngữ pháp vào form.
 
 ## Acceptance Criteria
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/ai/generate-distractors`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/ai/generate-distractors`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 

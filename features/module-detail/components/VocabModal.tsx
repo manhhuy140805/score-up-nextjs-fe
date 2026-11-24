@@ -4,6 +4,7 @@ import { Edit, Sparkles, X, Check, Wand2 } from "lucide-react";
 import { VocabularyItem } from "@/types";
 import { VocabFormData } from "../types";
 import { generateEnglishDistractors } from "@/features/exam/utils/distractorGenerator";
+import { generateDistractorsViaAi } from "@/services/ai.service";
 
 interface VocabModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export function VocabModal({
   const [distractor1, setDistractor1] = useState("");
   const [distractor2, setDistractor2] = useState("");
   const [distractor3, setDistractor3] = useState("");
+  const [isGeneratingAi, setIsGeneratingAi] = useState(false);
 
   const [prevVocab, setPrevVocab] = useState<VocabularyItem | null>(editingVocab);
   const [prevIsOpen, setPrevIsOpen] = useState<boolean>(isOpen);
@@ -63,6 +65,27 @@ export function VocabModal({
       setDistractor1(suggestions[0] || "");
       setDistractor2(suggestions[1] || "");
       setDistractor3(suggestions[2] || "");
+    }
+  };
+
+  const handleGenerateAiDistractors = async () => {
+    if (!word.trim() || isGeneratingAi) return;
+    setIsGeneratingAi(true);
+    try {
+      const results = await generateDistractorsViaAi({
+        word: word.trim(),
+        partOfSpeech: pos,
+        exampleSentence: example.trim(),
+      });
+      if (results && results.length > 0) {
+        setDistractor1(results[0] || "");
+        setDistractor2(results[1] || "");
+        setDistractor3(results[2] || "");
+      }
+    } catch (err) {
+      console.error("Lỗi tạo đáp án bằng AI:", err);
+    } finally {
+      setIsGeneratingAi(false);
     }
   };
 
@@ -177,30 +200,56 @@ export function VocabModal({
               <label style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--color-dark)" }}>
                 3 đáp án tiếng Anh gây nhiễu (tùy chọn):
               </label>
-              <button
-                type="button"
-                onClick={handleAutoSuggestDistractors}
-                disabled={!word.trim()}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "4px",
-                  fontSize: "0.74rem",
-                  fontWeight: 700,
-                  color: "#4F46E5",
-                  backgroundColor: "#EEF2FF",
-                  border: "1px solid #C7D2FE",
-                  borderRadius: "6px",
-                  padding: "3px 8px",
-                  cursor: word.trim() ? "pointer" : "not-allowed",
-                  opacity: word.trim() ? 1 : 0.6,
-                  transition: "all 0.15s ease"
-                }}
-                title="Tự động tìm kiếm các từ nhìn hao hao, cùng họ từ hoặc dễ nhầm lẫn trong đề thi TOEIC"
-              >
-                <Wand2 size={12} />
-                <span>Gợi ý tự động</span>
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                <button
+                  type="button"
+                  onClick={handleGenerateAiDistractors}
+                  disabled={!word.trim() || isGeneratingAi}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    fontSize: "0.74rem",
+                    fontWeight: 700,
+                    color: "#059669",
+                    backgroundColor: "#ECFDF5",
+                    border: "1px solid #A7F3D0",
+                    borderRadius: "6px",
+                    padding: "3px 8px",
+                    cursor: word.trim() && !isGeneratingAi ? "pointer" : "not-allowed",
+                    opacity: word.trim() && !isGeneratingAi ? 1 : 0.6,
+                    transition: "all 0.15s ease",
+                  }}
+                  title="Tự động sinh 3 đáp án gây nhiễu chuẩn ngữ pháp TOEIC qua AI Backend"
+                >
+                  <Sparkles size={12} className={isGeneratingAi ? "animate-spin" : ""} />
+                  <span>{isGeneratingAi ? "Đang tạo AI..." : "Tạo đáp án bằng AI"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAutoSuggestDistractors}
+                  disabled={!word.trim()}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    fontSize: "0.74rem",
+                    fontWeight: 700,
+                    color: "#4F46E5",
+                    backgroundColor: "#EEF2FF",
+                    border: "1px solid #C7D2FE",
+                    borderRadius: "6px",
+                    padding: "3px 8px",
+                    cursor: word.trim() ? "pointer" : "not-allowed",
+                    opacity: word.trim() ? 1 : 0.6,
+                    transition: "all 0.15s ease",
+                  }}
+                  title="Tự động tìm kiếm các từ nhìn hao hao trong từ điển"
+                >
+                  <Wand2 size={12} />
+                  <span>Gợi ý từ điển</span>
+                </button>
+              </div>
             </div>
             <p style={{ fontSize: "0.73rem", color: "#64748B", margin: "0 0 6px 0", lineHeight: 1.35 }}>
               Gợi ý từ điển các từ dễ nhầm lẫn (look-alikes/confusables), cùng từ loại và hạn chế từ chung họ để làm bẫy trắc nghiệm chất lượng.
