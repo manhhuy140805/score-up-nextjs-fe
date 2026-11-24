@@ -38,8 +38,13 @@ import {
   updateVocabularyInModuleApi,
   deleteVocabularyFromModuleApi,
   addBatchVocabulariesToModuleApi,
+  addMcQuestionToModuleApi,
+  updateMcQuestionInModuleApi,
+  deleteMcQuestionFromModuleApi,
   CreateVocabularyPayload,
   UpdateVocabularyPayload,
+  CreateMcQuestionPayload,
+  UpdateMcQuestionPayload,
   studyModuleService,
   CreateStudyModulePayload,
   UpdateStudyModulePayload,
@@ -267,45 +272,14 @@ export async function updateVocabularyInModule(
 
 /**
  * CẬP NHẬT CÂU HỎI TRẮC NGHIỆM TRONG HỌC PHẦN (CHO ADMIN / OWNER)
+ * ĐÃ CHUYỂN SANG REST API: PUT /api/v1/study-modules/:id/questions/:mcId
  */
 export async function updateMcQuestionInModule(
   moduleId: string,
   mcId: string,
-  updatedData: { question: string; options: string[]; answer: number; explanation?: string }
+  updatedData: UpdateMcQuestionPayload
 ): Promise<boolean> {
-  try {
-    const studyModule = await fetchStudyModuleById(moduleId);
-    if (!studyModule) return false;
-
-    const updatedMcQuestions = (studyModule.mcQuestions || []).map((q) => {
-      if (q.id === mcId) {
-        return {
-          ...q,
-          question: updatedData.question.trim(),
-          options: updatedData.options,
-          answer: updatedData.answer,
-          explanation: updatedData.explanation?.trim() || ""
-        };
-      }
-      return q;
-    });
-
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await setDoc(
-      moduleDocRef,
-      removeUndefinedFields({
-        mcQuestions: updatedMcQuestions,
-        updatedAt: new Date().toISOString()
-      }),
-      { merge: true }
-    );
-
-    await syncModuleToToeicTest(studyModule, studyModule.vocabularies || [], updatedMcQuestions);
-    return true;
-  } catch (err) {
-    console.error("Error updating MC question:", err);
-    return false;
-  }
+  return updateMcQuestionInModuleApi(moduleId, mcId, updatedData);
 }
 
 /**
@@ -353,45 +327,13 @@ export async function deleteMultipleVocabulariesFromModule(moduleId: string, voc
 
 /**
  * THÊM 1 CÂU HỎI TRẮC NGHIỆM ĐƠN LẺ VÀO HỌC PHẦN
+ * ĐÃ CHUYỂN SANG REST API: POST /api/v1/study-modules/:id/questions
  */
 export async function addMcQuestionToModule(
   moduleId: string,
-  questionData: { question: string; options: string[]; answer: number; explanation?: string }
+  questionData: CreateMcQuestionPayload
 ): Promise<boolean> {
-  const currentUser = auth.currentUser;
-  if (!currentUser || !questionData.question.trim()) return false;
-
-  try {
-    const studyModule = await fetchStudyModuleById(moduleId);
-    if (!studyModule) return false;
-
-    const newMcItem: McQuestionItem = {
-      id: `mc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      question: questionData.question.trim(),
-      options: questionData.options,
-      answer: questionData.answer,
-      explanation: questionData.explanation?.trim() || "",
-      createdAt: new Date().toISOString()
-    };
-
-    const updatedMcQuestions = [newMcItem, ...(studyModule.mcQuestions || [])];
-
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await setDoc(
-      moduleDocRef,
-      removeUndefinedFields({
-        mcQuestions: updatedMcQuestions,
-        updatedAt: new Date().toISOString()
-      }),
-      { merge: true }
-    );
-
-    await syncModuleToToeicTest(studyModule, studyModule.vocabularies || [], updatedMcQuestions);
-    return true;
-  } catch (err) {
-    console.error("Error adding single MC question to module:", err);
-    return false;
-  }
+  return addMcQuestionToModuleApi(moduleId, questionData);
 }
 
 /**
@@ -399,96 +341,33 @@ export async function addMcQuestionToModule(
  */
 export async function addParsedQuestionsToModule(
   moduleId: string,
-  questions: Array<{ question: string; options: string[]; answer: number; explanation?: string }>
+  questions: CreateMcQuestionPayload[]
 ): Promise<boolean> {
-  const currentUser = auth.currentUser;
-  if (!currentUser || questions.length === 0) return false;
-
-  try {
-    const studyModule = await fetchStudyModuleById(moduleId);
-    if (!studyModule) return false;
-
-    const newMcItems: McQuestionItem[] = questions.map((q, i) => ({
-      id: `mc_${Date.now()}_${i}`,
-      question: q.question.trim(),
-      options: q.options,
-      answer: q.answer,
-      explanation: q.explanation?.trim() || "",
-      createdAt: new Date().toISOString()
-    }));
-
-    const updatedMcQuestions = [...newMcItems, ...(studyModule.mcQuestions || [])];
-
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await setDoc(
-      moduleDocRef,
-      removeUndefinedFields({
-        mcQuestions: updatedMcQuestions,
-        updatedAt: new Date().toISOString()
-      }),
-      { merge: true }
-    );
-
-    await syncModuleToToeicTest(studyModule, studyModule.vocabularies || [], updatedMcQuestions);
-    return true;
-  } catch (err) {
-    console.error("Error adding parsed questions to module:", err);
-    return false;
+  if (!moduleId?.trim() || !Array.isArray(questions) || questions.length === 0) return false;
+  let allSuccess = true;
+  for (const q of questions) {
+    const ok = await addMcQuestionToModuleApi(moduleId, q);
+    if (!ok) allSuccess = false;
   }
+  return allSuccess;
 }
 
 /**
  * XÓA CÂU HỎI TRẮC NGHIỆM KHỎI HỌC PHẦN
+ * ĐÃ CHUYỂN SANG REST API: DELETE /api/v1/study-modules/:id/questions/:mcId
  */
 export async function deleteMcQuestionFromModule(moduleId: string, mcId: string): Promise<boolean> {
-  try {
-    const studyModule = await fetchStudyModuleById(moduleId);
-    if (!studyModule) return false;
-
-    const updatedMcQuestions = (studyModule.mcQuestions || []).filter((q) => q.id !== mcId);
-
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await setDoc(
-      moduleDocRef,
-      removeUndefinedFields({
-        mcQuestions: updatedMcQuestions,
-        updatedAt: new Date().toISOString()
-      }),
-      { merge: true }
-    );
-
-    await syncModuleToToeicTest(studyModule, studyModule.vocabularies || [], updatedMcQuestions);
-    return true;
-  } catch (err) {
-    console.error("Error deleting MC question from module:", err);
-    return false;
-  }
+  return deleteMcQuestionFromModuleApi(moduleId, mcId);
 }
 
 export async function deleteMultipleMcQuestionsFromModule(moduleId: string, mcIds: string[]): Promise<boolean> {
-  try {
-    const studyModule = await fetchStudyModuleById(moduleId);
-    if (!studyModule) return false;
-
-    const idSet = new Set(mcIds);
-    const updatedMcQuestions = (studyModule.mcQuestions || []).filter((q) => !idSet.has(q.id));
-
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await setDoc(
-      moduleDocRef,
-      removeUndefinedFields({
-        mcQuestions: updatedMcQuestions,
-        updatedAt: new Date().toISOString()
-      }),
-      { merge: true }
-    );
-
-    await syncModuleToToeicTest(studyModule, studyModule.vocabularies || [], updatedMcQuestions);
-    return true;
-  } catch (err) {
-    console.error("Error deleting multiple MC questions from module:", err);
-    return false;
+  if (!moduleId?.trim() || !Array.isArray(mcIds) || mcIds.length === 0) return false;
+  let allSuccess = true;
+  for (const id of mcIds) {
+    const ok = await deleteMcQuestionFromModuleApi(moduleId, id);
+    if (!ok) allSuccess = false;
   }
+  return allSuccess;
 }
 
 /**
