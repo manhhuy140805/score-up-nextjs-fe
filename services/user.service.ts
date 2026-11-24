@@ -5,8 +5,7 @@ import {
   UpdateUserProfilePayload,
 } from "@/types";
 import { api } from "@/lib/api-client";
-import { db, auth } from "@/lib/firebase";
-import { collection, doc, getDocs, setDoc } from "firebase/firestore";
+import { adminService } from "./admin.service";
 
 // ============================================================
 // 👤 QUẢN LÝ THỐNG KÊ VÀ NGƯỜI DÙNG (USER & STATS) - REST API
@@ -151,21 +150,9 @@ export const userService = {
  */
 export async function fetchAllUsersFromFirestore(): Promise<UserProfile[]> {
   try {
-    const usersCol = collection(db, "users");
-    const snapshot = await getDocs(usersCol);
-
-    const usersList: UserProfile[] = [];
-    snapshot.forEach((d) => {
-      usersList.push({ uid: d.id, ...(d.data() as Omit<UserProfile, "uid">) });
-    });
-
-    return usersList.sort((a, b) => {
-      const timeA = a.lastActive ? new Date(a.lastActive).getTime() : 0;
-      const timeB = b.lastActive ? new Date(b.lastActive).getTime() : 0;
-      return timeB - timeA;
-    });
+    return await adminService.getUsers();
   } catch (err) {
-    console.error("Error fetching all users from Firestore:", err);
+    console.error("Error fetching all users:", err);
     return [];
   }
 }
@@ -175,15 +162,7 @@ export async function fetchAllUsersFromFirestore(): Promise<UserProfile[]> {
  */
 export async function updateUserRoleInFirestore(uid: string, newRole: UserRole): Promise<boolean> {
   try {
-    const userDocRef = doc(db, "users", uid);
-    await setDoc(
-      userDocRef,
-      {
-        role: newRole,
-        updatedAt: new Date().toISOString()
-      },
-      { merge: true }
-    );
+    await adminService.updateUserRole(uid, newRole);
     return true;
   } catch (err) {
     console.error("Error updating user role:", err);
@@ -197,21 +176,10 @@ export async function updateUserRoleInFirestore(uid: string, newRole: UserRole):
 export async function lockUserAccountInFirestore(
   uid: string,
   reason: string,
-  lockedByUid?: string
+  _lockedByUid?: string
 ): Promise<boolean> {
   try {
-    const userDocRef = doc(db, "users", uid);
-    await setDoc(
-      userDocRef,
-      {
-        isLocked: true,
-        lockReason: reason.trim() || "Vi phạm quy chế hệ thống",
-        lockedAt: new Date().toISOString(),
-        lockedBy: lockedByUid || auth.currentUser?.uid || "admin",
-        updatedAt: new Date().toISOString()
-      },
-      { merge: true }
-    );
+    await adminService.lockUser(uid, reason);
     return true;
   } catch (err) {
     console.error("Error locking user account:", err);
@@ -224,18 +192,7 @@ export async function lockUserAccountInFirestore(
  */
 export async function unlockUserAccountInFirestore(uid: string): Promise<boolean> {
   try {
-    const userDocRef = doc(db, "users", uid);
-    await setDoc(
-      userDocRef,
-      {
-        isLocked: false,
-        lockReason: null,
-        lockedAt: null,
-        lockedBy: null,
-        updatedAt: new Date().toISOString()
-      },
-      { merge: true }
-    );
+    await adminService.unlockUser(uid);
     return true;
   } catch (err) {
     console.error("Error unlocking user account:", err);

@@ -5,7 +5,7 @@ import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useAuth } from "@/context/AuthContext";
-import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
+import { authService } from "@/services/auth.service";
 import {
   Settings,
   Bell,
@@ -116,11 +116,7 @@ export default function SettingsPage() {
     setPwdLoading(true);
 
     try {
-      // Re-authenticate
-      const credential = EmailAuthProvider.credential(user.email, currentPassword);
-      await reauthenticateWithCredential(user, credential);
-      // Update password
-      await updatePassword(user, newPassword);
+      await authService.changePassword({ currentPassword, newPassword });
 
       setPwdSuccess("Đổi mật khẩu thành công! Hãy ghi nhớ mật khẩu mới của bạn.");
       setCurrentPassword("");

@@ -16,8 +16,9 @@ import {
   updateTestQuestions,
   updateTestReading,
 } from "./test.service";
-import { db, auth } from "@/lib/firebase";
 import {
+  db,
+  auth,
   collection,
   doc,
   getDoc,
@@ -30,7 +31,7 @@ import {
   where,
   orderBy,
   limit as firestoreLimit
-} from "firebase/firestore";
+} from "@/lib/local-db";
 import {
   getFromMemoryCache,
   setToMemoryCache,

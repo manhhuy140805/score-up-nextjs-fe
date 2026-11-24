@@ -1,5 +1,5 @@
 import React from "react";
-import { User as FirebaseUser } from "firebase/auth";
+import { AuthUser as FirebaseUser } from "@/context/AuthContext";
 import { UserLearningStats, UserProfile } from "@/types";
 
 export type ProfileTab = "stats" | "account" | "avatar";

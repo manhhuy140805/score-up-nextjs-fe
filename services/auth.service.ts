@@ -216,6 +216,16 @@ export const authService = {
   },
 
   /**
+   * Đổi mật khẩu tài khoản
+   * POST /api/v1/auth/change-password
+   */
+  changePassword: async (
+    payload: { currentPassword: string; newPassword: string }
+  ): Promise<{ success: boolean; message?: string }> => {
+    return api.post<{ success: boolean; message?: string }>("/auth/change-password", payload);
+  },
+
+  /**
    * Đăng nhập qua tài khoản Google
    * POST /api/v1/auth/google/login
    */

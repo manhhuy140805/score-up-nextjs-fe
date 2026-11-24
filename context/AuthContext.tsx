@@ -1,7 +1,6 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import type { User } from "firebase/auth";
 import { UserRole, UserProfile } from "@/types";
 import { authService, AuthResponseData } from "@/services/auth.service";
 import { hasToken, clearTokens } from "@/lib/auth-tokens";
@@ -18,6 +17,8 @@ export interface AuthUser {
   displayName: string | null;
   photoURL: string | null;
 }
+
+export type User = AuthUser;
 
 interface AuthContextType {
   user: User | null;
@@ -168,26 +169,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loginWithSocial = async (provider: "google" | "facebook" | "apple", providedToken?: string) => {
-    let idToken = providedToken;
-    let email = "", displayName = "", photoURL = "";
+    const idToken = providedToken;
+    const email = "", displayName = "", photoURL = "";
 
-    if (!idToken && typeof window !== "undefined") {
-      try {
-        const { auth } = await import("@/lib/firebase");
-        const { GoogleAuthProvider, FacebookAuthProvider, OAuthProvider, signInWithPopup } = await import("firebase/auth");
-        const authProvider = provider === "google" ? new GoogleAuthProvider() : provider === "facebook" ? new FacebookAuthProvider() : new OAuthProvider("apple.com");
-        const cred = await signInWithPopup(auth, authProvider);
-        idToken = await cred.user.getIdToken();
-        email = cred.user.email || "";
-        displayName = cred.user.displayName || "";
-        photoURL = cred.user.photoURL || "";
-      } catch (popupErr: unknown) {
-        const msg = popupErr instanceof Error ? popupErr.message : String(popupErr);
-        throw new Error(`Đăng nhập qua ${provider} không thành công: ${msg}`);
-      }
+    if (!idToken) {
+      throw new Error(`Đăng nhập qua ${provider} yêu cầu ID token xác thực từ tài khoản ${provider}.`);
     }
-
-    if (!idToken) throw new Error(`Không nhận được ID token từ ${provider}.`);
 
     let res: AuthResponseData;
     if (provider === "google") {
