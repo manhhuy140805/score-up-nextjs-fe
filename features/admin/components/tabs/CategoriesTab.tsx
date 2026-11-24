@@ -6,6 +6,7 @@ import {
   Edit3,
   Trash2,
   X,
+  RefreshCw,
 } from "lucide-react";
 import { CategoryItem, ToeicTest } from "@/types";
 import { DeleteModalData } from "../../types";
@@ -26,6 +27,7 @@ interface CategoriesTabProps {
 export default function CategoriesTab({
   categorySearch,
   setCategorySearch,
+  handleSyncDefaultCategories,
   openCreateCategoryModal,
   categories,
   filteredCategories,
@@ -106,10 +108,22 @@ export default function CategoriesTab({
             )}
           </div>
 
-          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+          <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
             <span className="text-xs text-slate-500 font-medium">
               {filteredCategories.length} / {totalCategoriesCount} danh mục
             </span>
+
+            {handleSyncDefaultCategories && (
+              <button
+                type="button"
+                onClick={handleSyncDefaultCategories}
+                className="h-8.5 px-3 rounded-lg border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                title="Đồng bộ 6 danh mục chuẩn TOEIC mặc định lên Backend"
+              >
+                <RefreshCw size={13} />
+                <span>Đồng Bộ Chuẩn</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -134,8 +148,28 @@ export default function CategoriesTab({
             <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
               {categorySearch
                 ? `Không có danh mục nào khớp với từ khóa "${categorySearch}".`
-                : "Hệ thống chưa có danh mục đề thi nào. Hãy bấm Thêm Danh Mục để khởi tạo."}
+                : "Hệ thống chưa có danh mục đề thi nào. Hãy bấm Thêm Danh Mục hoặc Đồng Bộ Chuẩn để khởi tạo."}
             </p>
+            {!categorySearch && handleSyncDefaultCategories && (
+              <div className="mt-4 flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSyncDefaultCategories}
+                  className="h-8.5 px-3.5 rounded-lg border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                >
+                  <RefreshCw size={13} />
+                  <span>Đồng Bộ Chuẩn</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={openCreateCategoryModal}
+                  className="h-8.5 px-3.5 rounded-lg bg-[#0B2F64] hover:bg-[#082249] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                >
+                  <Plus size={14} />
+                  <span>Thêm Danh Mục</span>
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">

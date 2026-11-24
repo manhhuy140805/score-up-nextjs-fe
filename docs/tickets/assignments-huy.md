@@ -431,7 +431,7 @@ Giao diện giám sát tất cả lượt làm bài thi của thí sinh và ki�
 
 # [FE-19: Admin] — Admin Quản lý & Đồng bộ Danh mục Đề thi TOEIC
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-19-admin-categories-crud`
 - **Pull Request:** `[FE] FE-19 - Admin Quản lý & Đồng bộ Danh mục Đề thi TOEIC`
@@ -448,9 +448,9 @@ Giao diện CRUD danh mục đề thi TOEIC và đồng bộ 6 danh mục chuẩ
 - Đồng bộ mặc định: `POST /api/v1/categories/sync-defaults`.
 
 ## Acceptance Criteria
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /categories, PUT /categories/:id, DELETE /categories/:id, POST /categories/sync-defaults`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /categories, PUT /categories/:id, DELETE /categories/:id, POST /categories/sync-defaults`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 

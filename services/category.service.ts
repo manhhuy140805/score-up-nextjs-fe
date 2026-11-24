@@ -1,5 +1,5 @@
 // ============================================================
-// SCORE UP TOEIC - CATEGORIES & TAXONOMY SERVICE (FE-24)
+// SCORE UP TOEIC - CATEGORIES & TAXONOMY SERVICE (FE-19, FE-24)
 // ============================================================
 
 import { CategoryItem } from "@/types";
@@ -22,10 +22,21 @@ export const DEFAULT_CATEGORIES: CategoryItem[] = [
  */
 export async function fetchCategories(): Promise<CategoryItem[]> {
   try {
-    const list = await api.get<CategoryItem[]>("/categories");
+    const list = await api.get<CategoryItem[] | { data?: CategoryItem[]; categories?: CategoryItem[] }>("/categories");
 
-    if (Array.isArray(list) && list.length > 0) {
-      return [...list].sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+    let items: CategoryItem[] = [];
+    if (Array.isArray(list)) {
+      items = list;
+    } else if (list && typeof list === "object") {
+      if (Array.isArray(list.data)) {
+        items = list.data;
+      } else if (Array.isArray(list.categories)) {
+        items = list.categories;
+      }
+    }
+
+    if (items.length > 0) {
+      return [...items].sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
     }
 
     return DEFAULT_CATEGORIES;
@@ -44,8 +55,12 @@ export async function fetchCategoryById(id: string): Promise<CategoryItem | null
   if (!cleanId) return null;
 
   try {
-    const category = await api.get<CategoryItem>(`/categories/${encodeURIComponent(cleanId)}`);
-    return category || null;
+    const category = await api.get<CategoryItem | { data?: CategoryItem; category?: CategoryItem }>(`/categories/${encodeURIComponent(cleanId)}`);
+    if (!category) return null;
+    if ("id" in category && category.id) return category as CategoryItem;
+    if ("data" in category && category.data && category.data.id) return category.data;
+    if ("category" in category && category.category && category.category.id) return category.category;
+    return category as CategoryItem;
   } catch (err) {
     console.warn(`Failed to fetch category by id "${cleanId}":`, err);
     return null;
@@ -60,8 +75,22 @@ export async function createCategory(
   category: Omit<CategoryItem, "id"> & { id?: string }
 ): Promise<CategoryItem | null> {
   try {
-    const result = await api.post<CategoryItem>("/categories", category);
-    return result || null;
+    const payload: Omit<CategoryItem, "id"> & { id?: string } = {
+      ...category,
+      name: (category.name || "").trim(),
+    };
+    if (category.id && category.id.trim()) {
+      payload.id = category.id.trim();
+    } else {
+      delete payload.id;
+    }
+
+    const result = await api.post<CategoryItem | { data?: CategoryItem; category?: CategoryItem }>("/categories", payload);
+    if (!result) return null;
+    if ("id" in result && result.id) return result as CategoryItem;
+    if ("data" in result && result.data && result.data.id) return result.data;
+    if ("category" in result && result.category && result.category.id) return result.category;
+    return result as CategoryItem;
   } catch (err) {
     console.error("Failed to create category via backend:", err);
     return null;
@@ -111,8 +140,19 @@ export async function deleteCategory(id: string): Promise<boolean> {
  */
 export async function syncDefaultCategories(): Promise<{ success: number; total: number }> {
   try {
-    const result = await api.post<CategoryItem[]>("/categories/sync-defaults");
-    const count = Array.isArray(result) ? result.length : DEFAULT_CATEGORIES.length;
+    const result = await api.post<
+      CategoryItem[] | { success?: number; count?: number; total?: number; data?: CategoryItem[] }
+    >("/categories/sync-defaults");
+
+    let count = DEFAULT_CATEGORIES.length;
+    if (Array.isArray(result)) {
+      count = result.length;
+    } else if (result && typeof result === "object") {
+      if (typeof result.success === "number") count = result.success;
+      else if (typeof result.count === "number") count = result.count;
+      else if (Array.isArray(result.data)) count = result.data.length;
+    }
+
     return { success: count, total: DEFAULT_CATEGORIES.length };
   } catch (err) {
     console.error("Failed to sync default categories via backend:", err);
