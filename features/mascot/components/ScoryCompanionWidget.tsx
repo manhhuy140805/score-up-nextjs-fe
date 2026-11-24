@@ -34,6 +34,14 @@ import { ScoryEmotion } from "../types";
 
 const SCORY_GREETING_STORAGE_KEY = "scoreup_scory_greeting_dismissed";
 
+const AUTH_ROUTES = [
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/verify-otp",
+  "/setup-profile",
+];
+
 export const ScoryCompanionWidget: React.FC = () => {
   const pathname = usePathname();
   const { user, profile } = useAuth();
@@ -56,6 +64,15 @@ export const ScoryCompanionWidget: React.FC = () => {
 
   // Nạp trạng thái linh vật & lắng nghe cập nhật thời gian thực
   useEffect(() => {
+    if (
+      !pathname ||
+      pathname.startsWith("/admin") ||
+      pathname.startsWith("/exam") ||
+      AUTH_ROUTES.some((route) => pathname.startsWith(route))
+    ) {
+      return;
+    }
+
     let isMounted = true;
 
     getMascotStats().then((data) => {
@@ -177,13 +194,11 @@ export const ScoryCompanionWidget: React.FC = () => {
     },
   ];
 
-  // Không hiển thị trên trang làm bài thi, khu vực quản trị admin và các trang xác thực (login, register, forgot-password) vì đã có Scory toàn màn hình
+  // Không hiển thị trên trang làm bài thi, khu vực quản trị admin và các trang xác thực (login, register, forgot-password, verify-otp, setup-profile)
   if (
     pathname?.startsWith("/admin") ||
     pathname?.startsWith("/exam") ||
-    pathname === "/login" ||
-    pathname === "/register" ||
-    pathname === "/forgot-password"
+    (pathname && AUTH_ROUTES.some((route) => pathname.startsWith(route)))
   ) {
     return null;
   }
