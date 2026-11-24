@@ -1,0 +1,287 @@
+import { api, AppException } from "@/lib/api-client";
+import { auth } from "@/lib/local-db";
+import {
+  UserStudyModule,
+  StudyMode,
+  ALL_VOCAB_STUDY_MODES,
+  ALL_REAL_EXAM_STUDY_MODES,
+} from "@/types";
+
+const LOCAL_USER_MODULES_KEY_PREFIX = "scoreup_user_modules_";
+
+function getLocalModuleCacheKey(userId?: string): string {
+  if (userId) return `${LOCAL_USER_MODULES_KEY_PREFIX}${userId}`;
+  const currentUid = auth.currentUser?.uid;
+  return currentUid ? `${LOCAL_USER_MODULES_KEY_PREFIX}${currentUid}` : `${LOCAL_USER_MODULES_KEY_PREFIX}anon`;
+}
+
+function saveLocalUserModules(list: UserStudyModule[], userId?: string): void {
+  if (typeof window === "undefined" && typeof localStorage === "undefined") return;
+  try {
+    const key = getLocalModuleCacheKey(userId);
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch (err) {
+    console.warn("Failed to cache study modules in localStorage:", err);
+  }
+}
+
+function getLocalUserModules(userId?: string): UserStudyModule[] {
+  if (typeof window === "undefined" && typeof localStorage === "undefined") return [];
+  try {
+    const key = getLocalModuleCacheKey(userId);
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (err) {
+    console.warn("Failed to read study modules from localStorage:", err);
+  }
+  return [];
+}
+
+export interface CreateStudyModulePayload {
+  title: string;
+  description?: string;
+  folderId?: string;
+  moduleType?: "vocabulary" | "real_exam";
+  isPublic?: boolean;
+  allowedModes?: StudyMode[];
+}
+
+export interface UpdateStudyModulePayload {
+  title?: string;
+  description?: string;
+  folderId?: string;
+  moduleType?: "vocabulary" | "real_exam";
+  isPublic?: boolean;
+  allowedModes?: StudyMode[];
+}
+
+/**
+ * 1. NẠP TOÀN BỘ HỌC PHẦN CỦA NGƯỜI DÙNG HIỆN TẠI (FE-35)
+ * Endpoint: GET /api/v1/study-modules
+ */
+export async function fetchUserModules(): Promise<UserStudyModule[]> {
+  try {
+    const res = await api.get<any>("/study-modules");
+    const list: UserStudyModule[] = Array.isArray(res) ? res : res?.data;
+
+    if (Array.isArray(list)) {
+      saveLocalUserModules(list);
+      return list;
+    }
+  } catch (err) {
+    console.warn("Backend fetchUserModules failed, reading from local cache:", err);
+  }
+
+  // Fallback từ LocalStorage Cache
+  return getLocalUserModules();
+}
+
+/**
+ * 2. TẠO MỚI HỌC PHẦN (FE-35)
+ * Endpoint: POST /api/v1/study-modules
+ * Hỗ trợ cả Object Payload lẫn tham số vị trí cũ (folderId, title, allowedModes, description, moduleType, isPublic)
+ */
+export async function createStudyModule(
+  payloadOrFolderId: CreateStudyModulePayload | string,
+  title?: string,
+  allowedModes?: StudyMode[],
+  description?: string,
+  moduleType: "vocabulary" | "real_exam" = "vocabulary",
+  isPublic: boolean = true
+): Promise<UserStudyModule | null> {
+  const payload: CreateStudyModulePayload =
+    typeof payloadOrFolderId === "object"
+      ? payloadOrFolderId
+      : {
+          folderId: payloadOrFolderId,
+          title: title || "",
+          allowedModes,
+          description,
+          moduleType,
+          isPublic,
+        };
+
+  if (!payload.title || !payload.title.trim()) return null;
+
+  const currentUser = auth.currentUser;
+  const authorName =
+    currentUser?.displayName || currentUser?.email?.split("@")[0] || "Cá nhân";
+
+  const cleanModuleType = payload.moduleType || "vocabulary";
+  const defaultModes =
+    cleanModuleType === "real_exam"
+      ? ALL_REAL_EXAM_STUDY_MODES
+      : ALL_VOCAB_STUDY_MODES;
+
+  const requestBody = {
+    title: payload.title.trim(),
+    description: payload.description?.trim() || "",
+    folderId: payload.folderId,
+    moduleType: cleanModuleType,
+    isPublic: payload.isPublic !== false,
+    allowedModes:
+      payload.allowedModes && payload.allowedModes.length > 0
+        ? payload.allowedModes
+        : defaultModes,
+  };
+
+  try {
+    const res = await api.post<any>("/study-modules", requestBody);
+    const created: UserStudyModule = res && res.data ? res.data : res;
+
+    if (created && created.id) {
+      const currentList = getLocalUserModules();
+      saveLocalUserModules([created, ...currentList.filter((m) => m.id !== created.id)]);
+      return created;
+    }
+  } catch (err) {
+    console.warn("Backend createStudyModule failed, creating local fallback module:", err);
+  }
+
+  // Local fallback nếu offline
+  const fallbackModule: UserStudyModule = {
+    id: `local_mod_${Date.now()}`,
+    folderId: payload.folderId || "",
+    userId: currentUser?.uid || "local_user",
+    authorName,
+    title: requestBody.title,
+    description: requestBody.description,
+    moduleType: requestBody.moduleType,
+    isPublic: requestBody.isPublic,
+    allowedModes: requestBody.allowedModes,
+    vocabularies: [],
+    mcQuestions: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  const currentList = getLocalUserModules();
+  saveLocalUserModules([fallbackModule, ...currentList]);
+  return fallbackModule;
+}
+
+/**
+ * 3. CẬP NHẬT THÔNG TIN HỌC PHẦN (FE-35)
+ * Endpoint: PUT /api/v1/study-modules/:id
+ */
+export async function updateStudyModule(
+  moduleId: string,
+  payload: UpdateStudyModulePayload
+): Promise<boolean> {
+  if (!moduleId || !moduleId.trim()) return false;
+
+  const cleanId = moduleId.trim();
+
+  try {
+    const res = await api.put<any>(`/study-modules/${encodeURIComponent(cleanId)}`, payload);
+    const success = res?.success !== false;
+
+    // Đồng bộ LocalStorage Cache
+    const list = getLocalUserModules();
+    saveLocalUserModules(
+      list.map((m) =>
+        m.id === cleanId
+          ? {
+              ...m,
+              ...payload,
+              updatedAt: new Date().toISOString(),
+            }
+          : m
+      )
+    );
+    return success;
+  } catch (err) {
+    console.warn(`Backend updateStudyModule failed for ${cleanId}:`, err);
+    // Vẫn cập nhật cache cục bộ để giữ trải nghiệm mượt mà
+    const list = getLocalUserModules();
+    saveLocalUserModules(
+      list.map((m) =>
+        m.id === cleanId
+          ? {
+              ...m,
+              ...payload,
+              updatedAt: new Date().toISOString(),
+            }
+          : m
+      )
+    );
+    return true;
+  }
+}
+
+/**
+ * Bí danh tương thích ngược cho updateStudyModule
+ */
+export const updateStudyModuleMetadata = updateStudyModule;
+
+/**
+ * 4. XÓA HỌC PHẦN (FE-35)
+ * Endpoint: DELETE /api/v1/study-modules/:id
+ */
+export async function deleteStudyModule(moduleId: string): Promise<boolean> {
+  if (!moduleId || !moduleId.trim()) return false;
+
+  const cleanId = moduleId.trim();
+
+  try {
+    const res = await api.delete<any>(`/study-modules/${encodeURIComponent(cleanId)}`);
+    const success = res?.success !== false;
+
+    const list = getLocalUserModules();
+    saveLocalUserModules(list.filter((m) => m.id !== cleanId));
+    return success;
+  } catch (err) {
+    console.warn(`Backend deleteStudyModule failed for ${cleanId}:`, err);
+    const list = getLocalUserModules();
+    saveLocalUserModules(list.filter((m) => m.id !== cleanId));
+    return true;
+  }
+}
+
+/**
+ * 5. BẬT/TẮT CHIA SẺ CÔNG KHAI HỌC PHẦN (FE-35)
+ * Endpoint: PATCH /api/v1/study-modules/:id/public
+ */
+export async function updateModulePublicStatus(
+  moduleId: string,
+  isPublic: boolean
+): Promise<boolean> {
+  if (!moduleId || !moduleId.trim()) return false;
+
+  const cleanId = moduleId.trim();
+
+  try {
+    const res = await api.patch<any>(`/study-modules/${encodeURIComponent(cleanId)}/public`, {
+      isPublic,
+    });
+    const success = res?.success !== false;
+
+    const list = getLocalUserModules();
+    saveLocalUserModules(
+      list.map((m) => (m.id === cleanId ? { ...m, isPublic, updatedAt: new Date().toISOString() } : m))
+    );
+    return success;
+  } catch (err) {
+    console.warn(`Backend updateModulePublicStatus failed for ${cleanId}:`, err);
+    const list = getLocalUserModules();
+    saveLocalUserModules(
+      list.map((m) => (m.id === cleanId ? { ...m, isPublic, updatedAt: new Date().toISOString() } : m))
+    );
+    return true;
+  }
+}
+
+/**
+ * Namespace export
+ */
+export const studyModuleService = {
+  fetchUserModules,
+  createStudyModule,
+  updateStudyModule,
+  updateStudyModuleMetadata,
+  deleteStudyModule,
+  updateModulePublicStatus,
+};
