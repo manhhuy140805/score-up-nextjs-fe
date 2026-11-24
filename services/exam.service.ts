@@ -15,6 +15,7 @@ import {
   deleteTest,
   updateTestQuestions,
   updateTestReading,
+  fetchTestById,
 } from "./test.service";
 import {
   db,
@@ -105,75 +106,9 @@ export async function fetchAllTestsFromFirebase(forceRefresh = false): Promise<T
 }
 
 /**
- * 2. LẤY CHI TIẾT ĐỀ THI THEO ID (RAM -> Firestore -> Local Fallback)
+ * 2. LẤY CHI TIẾT ĐỀ THI THEO ID (FE-26: Ủy nhiệm hoàn toàn cho test.service)
  */
-export async function fetchTestById(id: string): Promise<ToeicTest | undefined> {
-  const defaultTest = DEFAULT_TOEIC_TESTS.find((t) => t.id === id);
-
-  // 1. Kiểm tra RAM cache
-  const mem = getFromMemoryCache<ToeicTest>(`test_${id}`);
-  if (mem && Array.isArray(mem.questions) && mem.questions.length > 0) return mem;
-
-  try {
-    const testDocRef = doc(db, "tests", id);
-    const testSnap = await getDoc(testDocRef);
-
-    if (testSnap.exists()) {
-      const raw = testSnap.data();
-      const byLevel = extractReadingArticlesMap(raw);
-      const questions =
-        Array.isArray(raw.questions) && raw.questions.length > 0
-          ? raw.questions
-          : defaultTest?.questions || [];
-
-      const testData = {
-        ...defaultTest,
-        ...raw,
-        id: testSnap.id,
-        questions,
-        readingArticles: byLevel,
-        readingArticle: raw.readingArticle || byLevel["A1-B2"] || Object.values(byLevel)[0] || defaultTest?.readingArticle || undefined,
-      } as ToeicTest;
-      updateSingleLocalTest(testData);
-      return testData;
-    }
-  } catch (err) {
-    console.warn(`Could not fetch test ${id} from Firestore:`, err);
-  }
-
-  // Fallback: Nếu là học phần tùy biến (custom_module_test_<id>), truy vấn từ collection user_modules
-  if (id.startsWith("custom_module_test_")) {
-    const moduleId = id.replace("custom_module_test_", "");
-    try {
-      const modDocRef = doc(db, "user_modules", moduleId);
-      const modSnap = await getDoc(modDocRef);
-      if (modSnap.exists()) {
-        const modData = { ...modSnap.data(), id: modSnap.id } as UserStudyModule;
-        const converted = moduleToToeicTest(modData);
-        setToMemoryCache(`test_${id}`, converted);
-        updateSingleLocalTest(converted);
-        return converted;
-      }
-    } catch (err) {
-      console.warn(`Could not fetch user module ${moduleId} for test ${id}:`, err);
-    }
-  }
-
-  const localList = getLocalCachedTests();
-  const found = localList.find((t) => t.id === id);
-  if (found && Array.isArray(found.questions) && found.questions.length > 0) {
-    setToMemoryCache(`test_${id}`, found);
-    return found;
-  }
-
-  if (defaultTest) {
-    setToMemoryCache(`test_${id}`, defaultTest);
-    updateSingleLocalTest(defaultTest);
-    return defaultTest;
-  }
-
-  return found || undefined;
-}
+export { fetchTestById } from "./test.service";
 
 /**
  * CẬP NHẬT CÂU HỎI TRONG BỘ ĐỀ (Backend REST API & Local cache)

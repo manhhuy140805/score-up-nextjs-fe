@@ -255,9 +255,58 @@ export async function updateTestReading(
   return true;
 }
 
+/**
+ * 8. LẤY CHI TIẾT ĐỀ THI THEO ID (FE-26)
+ * Endpoint: GET /api/v1/tests/:id
+ * Ưu tiên: In-Memory RAM Cache (`test_${id}`) -> Backend REST API -> Fallback LocalStorage / DEFAULT_TOEIC_TESTS.
+ */
+export async function fetchTestById(id: string): Promise<ToeicTest | null> {
+  if (!id || !id.trim()) {
+    return null;
+  }
+
+  const cleanId = id.trim();
+
+  // 1. Kiểm tra RAM cache
+  const cached = getFromMemoryCache<ToeicTest>(`test_${cleanId}`);
+  if (cached) {
+    return cached;
+  }
+
+  // 2. Tải từ Backend REST API
+  try {
+    const encodedId = encodeURIComponent(cleanId);
+    const testData = await api.get<ToeicTest>(`/tests/${encodedId}`);
+    if (testData && testData.id) {
+      setToMemoryCache(`test_${cleanId}`, testData);
+      updateSingleLocalTest(testData);
+      return testData;
+    }
+  } catch (err) {
+    console.warn(`Failed to fetch test ${cleanId} from backend API, using fallback:`, err);
+  }
+
+  // 3. Fallback sang LocalStorage Cache hoặc bộ đề mặc định DEFAULT_TOEIC_TESTS
+  const localList = getLocalCachedTests();
+  const foundLocal = localList.find((t) => t.id === cleanId);
+  if (foundLocal) {
+    setToMemoryCache(`test_${cleanId}`, foundLocal);
+    return foundLocal;
+  }
+
+  const defaultTest = DEFAULT_TOEIC_TESTS.find((t) => t.id === cleanId);
+  if (defaultTest) {
+    setToMemoryCache(`test_${cleanId}`, defaultTest);
+    return defaultTest;
+  }
+
+  return null;
+}
+
 export const testService = {
   fetchTests,
   fetchAllTestsMetadata,
+  fetchTestById,
   createTest,
   updateTest,
   deleteTest,
