@@ -502,6 +502,131 @@ export async function fetchFolderModules(folderId: string): Promise<UserStudyMod
   return [];
 }
 
+export interface CommunityFolderItem extends UserFolder {
+  modulesCount?: number;
+  questionsCount?: number;
+  authorName?: string;
+}
+
+const LOCAL_COMMUNITY_FOLDERS_KEY = "scoreup_community_folders";
+
+function saveLocalCommunityFolders(list: CommunityFolderItem[]): void {
+  if (typeof window === "undefined" && typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(LOCAL_COMMUNITY_FOLDERS_KEY, JSON.stringify(list));
+  } catch (err) {
+    console.warn("Failed to cache community folders in localStorage:", err);
+  }
+}
+
+function getLocalCommunityFolders(): CommunityFolderItem[] {
+  if (typeof window === "undefined" && typeof localStorage === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(LOCAL_COMMUNITY_FOLDERS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (err) {
+    console.warn("Failed to read community folders from localStorage:", err);
+  }
+  return [];
+}
+
+/**
+ * Danh sách 5 thư mục cộng đồng mẫu hạt giống
+ */
+export function getDefaultCommunitySeedFolders(): CommunityFolderItem[] {
+  const now = Date.now();
+  return [
+    {
+      id: "community_folder_part5",
+      userId: "admin_seed",
+      name: "Chuyên Đề Part 5 Cấp Tốc 2026",
+      description: "Tuyển tập các học phần trắc nghiệm ngữ pháp & từ loại trọng điểm hay gặp trong bài thi TOEIC thực tế.",
+      modulesCount: 4,
+      questionsCount: 120,
+      authorName: "ScoreUp Teacher",
+      isPublic: true,
+      createdAt: new Date(now - 3600000 * 2).toISOString(),
+      updatedAt: new Date(now - 3600000 * 2).toISOString(),
+    },
+    {
+      id: "community_folder_vocab600",
+      userId: "community_alex",
+      name: "Bộ 600 Từ Vựng TOEIC Căn Bản",
+      description: "Tổng hợp từ vựng TOEIC chia theo 50 chủ đề thiết yếu kèm ví dụ và phiên âm IPA chuẩn.",
+      modulesCount: 6,
+      questionsCount: 180,
+      authorName: "Alex Nguyễn",
+      isPublic: true,
+      createdAt: new Date(now - 3600000 * 12).toISOString(),
+      updatedAt: new Date(now - 3600000 * 12).toISOString(),
+    },
+    {
+      id: "community_folder_collocations",
+      userId: "community_mai",
+      name: "Cụm Từ Cố Định & Collocations Hay Gặp",
+      description: "Các cụm từ đi liền nhau thường xuyên xuất hiện ở câu hỏi Part 5 & Part 6 trong đề thi thật.",
+      modulesCount: 3,
+      questionsCount: 90,
+      authorName: "Mai Phương",
+      isPublic: true,
+      createdAt: new Date(now - 3600000 * 24).toISOString(),
+      updatedAt: new Date(now - 3600000 * 24).toISOString(),
+    },
+    {
+      id: "community_folder_office_biz",
+      userId: "community_nam",
+      name: "Giao Tiếp & Tiếng Anh Công Sở",
+      description: "Học phần tổng hợp từ vựng chuyên ngành nhân sự, tài chính, hợp đồng và đặt chỗ du lịch.",
+      modulesCount: 5,
+      questionsCount: 150,
+      authorName: "Hoàng Nam",
+      isPublic: true,
+      createdAt: new Date(now - 3600000 * 48).toISOString(),
+      updatedAt: new Date(now - 3600000 * 48).toISOString(),
+    },
+    {
+      id: "community_folder_advanced_grammar",
+      userId: "community_huy",
+      name: "Ngữ Pháp Nâng Cao 800+ TOEIC",
+      description: "Mệnh đề đảo ngữ, câu điều kiện hỗn hợp và thể giả định thường gặp trong bài thi mục tiêu 800+.",
+      modulesCount: 3,
+      questionsCount: 75,
+      authorName: "Minh Huy",
+      isPublic: true,
+      createdAt: new Date(now - 3600000 * 72).toISOString(),
+      updatedAt: new Date(now - 3600000 * 72).toISOString(),
+    },
+  ];
+}
+
+/**
+ * 8. LẤY DANH SÁCH THƯ MỤC HỌC TẬP CỘNG ĐỒNG (FE-34)
+ * Endpoint: GET /api/v1/community/folders
+ */
+export async function fetchCommunityFolders(): Promise<CommunityFolderItem[]> {
+  try {
+    const res = await api.get<any>("/community/folders");
+    const list: CommunityFolderItem[] = Array.isArray(res) ? res : res?.data;
+
+    if (Array.isArray(list) && list.length > 0) {
+      saveLocalCommunityFolders(list);
+      return list;
+    }
+  } catch (err) {
+    console.warn("Backend fetchCommunityFolders failed, checking local cache:", err);
+  }
+
+  // Fallback từ LocalStorage Cache
+  const localList = getLocalCommunityFolders();
+  if (localList.length > 0) return localList;
+
+  // Fallback từ Danh sách Thư mục Hạt giống Mẫu
+  return getDefaultCommunitySeedFolders();
+}
+
 /**
  * Namespace export
  */
@@ -514,4 +639,6 @@ export const folderService = {
   updateFolderPublicStatus,
   fetchFolderModules,
   getSampleModulesForSeedFolder,
+  fetchCommunityFolders,
+  getDefaultCommunitySeedFolders,
 };

@@ -20,6 +20,9 @@ import {
   updateFolderPublicStatus as updateFolderPublicStatusApi,
   fetchFolderModules as fetchFolderModulesApi,
   getSampleModulesForSeedFolder,
+  fetchCommunityFolders as fetchCommunityFoldersApi,
+  getDefaultCommunitySeedFolders,
+  CommunityFolderItem,
 } from "./folder.service";
 import {
   db,
@@ -990,150 +993,17 @@ export async function fetchAllModulesFromFirestore(): Promise<UserStudyModule[]>
 }
 
 /**
- * Lấy danh sách các thư mục học tập cộng đồng và thống kê số học phần bên trong
+ * Re-export các kiểu và hàm thư mục cộng đồng (FE-34)
  */
-export async function fetchCommunityFolders(): Promise<Array<UserFolder & { modulesCount: number; questionsCount: number; authorName?: string }>> {
-  try {
-    const userFolders = await fetchUserFoldersApi();
+export { getDefaultCommunitySeedFolders };
+export type { CommunityFolderItem };
 
-    const foldersMap = new Map<string, UserFolder & { modulesCount: number; questionsCount: number; authorName?: string }>();
-    userFolders.forEach((data) => {
-      // Chỉ lấy các thư mục công khai (mặc định true nếu chưa set)
-      if (data.isPublic !== false) {
-        foldersMap.set(data.id, {
-          ...data,
-          id: data.id,
-          isPublic: true,
-          authorName: data.authorName || "",
-          modulesCount: 0,
-          questionsCount: 0
-        });
-      }
-    });
-
-    const modulesCol = collection(db, "user_modules");
-    const modulesSnap = await getDocs(modulesCol);
-
-    modulesSnap.forEach((mDoc) => {
-      const mData = mDoc.data() as UserStudyModule;
-      if (mData.folderId && foldersMap.has(mData.folderId)) {
-        const f = foldersMap.get(mData.folderId)!;
-        f.modulesCount = (f.modulesCount || 0) + 1;
-        const qCount = (mData.mcQuestions?.length || 0) + (mData.vocabularies?.length || 0);
-        f.questionsCount = (f.questionsCount || 0) + qCount;
-        if (!f.authorName && mData.authorName) {
-          f.authorName = mData.authorName;
-        }
-      }
-    });
-
-    // Bổ sung authorName cho các folder nếu chưa có bằng cách truy vấn collection users
-    const missingAuthorUserIds = new Set<string>();
-    foldersMap.forEach((f) => {
-      if (!f.authorName && f.userId) {
-        missingAuthorUserIds.add(f.userId);
-      }
-    });
-
-    if (missingAuthorUserIds.size > 0) {
-      await Promise.all(
-        Array.from(missingAuthorUserIds).map(async (uId) => {
-          try {
-            const uDoc = await getDoc(doc(db, "users", uId));
-            if (uDoc.exists()) {
-              const uData = uDoc.data();
-              const name = uData?.displayName || uData?.nickname || uData?.email?.split("@")[0];
-              if (name) {
-                foldersMap.forEach((f) => {
-                  if (f.userId === uId && !f.authorName) {
-                    f.authorName = name;
-                  }
-                });
-              }
-            }
-          } catch {
-            // Ignore error
-          }
-        })
-      );
-    }
-
-    // Đảm bảo tất cả folders đều có authorName hợp lý
-    foldersMap.forEach((f) => {
-      if (!f.authorName) {
-        f.authorName = "Học viên TOEIC";
-      }
-    });
-
-    const result = Array.from(foldersMap.values()).sort(
-      (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
-    );
-
-    if (result.length === 0) {
-      return [
-        {
-          id: "community_folder_part5",
-          userId: "admin_seed",
-          name: "Chuyên Đề Part 5 Cấp Tốc 2026",
-          description: "Tuyển tập các học phần trắc nghiệm ngữ pháp & từ loại trọng điểm hay gặp trong bài thi TOEIC thực tế.",
-          modulesCount: 4,
-          questionsCount: 120,
-          authorName: "ScoreUp Teacher",
-          createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-          updatedAt: new Date(Date.now() - 3600000 * 2).toISOString()
-        },
-        {
-          id: "community_folder_vocab600",
-          userId: "community_alex",
-          name: "Bộ 600 Từ Vựng TOEIC Căn Bản",
-          description: "Tổng hợp từ vựng TOEIC chia theo 50 chủ đề thiết yếu kèm ví dụ và phiên âm IPA chuẩn.",
-          modulesCount: 6,
-          questionsCount: 180,
-          authorName: "Alex Nguyễn",
-          createdAt: new Date(Date.now() - 3600000 * 12).toISOString(),
-          updatedAt: new Date(Date.now() - 3600000 * 12).toISOString()
-        },
-        {
-          id: "community_folder_collocations",
-          userId: "community_mai",
-          name: "Cụm Từ Cố Định & Collocations Hay Gặp",
-          description: "Các cụm từ đi liền nhau thường xuyên xuất hiện ở câu hỏi Part 5 & Part 6 trong đề thi thật.",
-          modulesCount: 3,
-          questionsCount: 90,
-          authorName: "Mai Phương",
-          createdAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-          updatedAt: new Date(Date.now() - 3600000 * 24).toISOString()
-        },
-        {
-          id: "community_folder_office_biz",
-          userId: "community_nam",
-          name: "Giao Tiếp & Tiếng Anh Công Sở",
-          description: "Học phần tổng hợp từ vựng chuyên ngành nhân sự, tài chính, hợp đồng và đặt chỗ du lịch.",
-          modulesCount: 5,
-          questionsCount: 150,
-          authorName: "Hoàng Nam",
-          createdAt: new Date(Date.now() - 3600000 * 48).toISOString(),
-          updatedAt: new Date(Date.now() - 3600000 * 48).toISOString()
-        },
-        {
-          id: "community_folder_advanced_grammar",
-          userId: "community_huy",
-          name: "Ngữ Pháp Nâng Cao 800+ TOEIC",
-          description: "Mệnh đề đảo ngữ, câu điều kiện hỗn hợp và thể giả định thường gặp trong bài thi mục tiêu 800+.",
-          modulesCount: 3,
-          questionsCount: 75,
-          authorName: "Minh Huy",
-          createdAt: new Date(Date.now() - 3600000 * 72).toISOString(),
-          updatedAt: new Date(Date.now() - 3600000 * 72).toISOString()
-        }
-      ];
-    }
-
-    return result;
-  } catch (err) {
-    console.error("Error fetching community folders:", err);
-    return [];
-  }
+/**
+ * Lấy danh sách các thư mục học tập cộng đồng (FE-34)
+ * Chuyển giao hoàn toàn sang REST API Backend: GET /api/v1/community/folders
+ */
+export async function fetchCommunityFolders(): Promise<CommunityFolderItem[]> {
+  return fetchCommunityFoldersApi();
 }
 
 /**
