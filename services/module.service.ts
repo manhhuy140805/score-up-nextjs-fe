@@ -12,6 +12,14 @@ import {
   ALL_REAL_EXAM_STUDY_MODES
 } from "@/types";
 import {
+  fetchUserFolders as fetchUserFoldersApi,
+  fetchFolderById as fetchFolderByIdApi,
+  createUserFolder as createUserFolderApi,
+  updateUserFolder as updateUserFolderApi,
+  deleteUserFolder as deleteUserFolderApi,
+  updateFolderPublicStatus as updateFolderPublicStatusApi,
+} from "./folder.service";
+import {
   db,
   auth,
   collection,
@@ -33,24 +41,7 @@ import { extractReadingArticlesMap } from "@/features/reading/types";
 // ============================================================
 
 export async function fetchUserFolders(): Promise<UserFolder[]> {
-  const currentUser = auth.currentUser;
-  if (!currentUser) return [];
-
-  try {
-    const foldersCol = collection(db, "user_folders");
-    const q = query(foldersCol, where("userId", "==", currentUser.uid));
-    const snapshot = await getDocs(q);
-
-    const folders: UserFolder[] = [];
-    snapshot.forEach((d) => {
-      folders.push({ ...(d.data() as UserFolder), id: d.id });
-    });
-
-    return folders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  } catch (err) {
-    console.error("Error fetching user folders:", err);
-    return [];
-  }
+  return fetchUserFoldersApi();
 }
 
 export async function createUserFolder(
@@ -58,93 +49,25 @@ export async function createUserFolder(
   description?: string,
   isPublic: boolean = true
 ): Promise<UserFolder | null> {
-  const currentUser = auth.currentUser;
-  if (!currentUser) return null;
-
-  try {
-    const folderId = `folder_${Date.now()}`;
-    const authorName = currentUser.displayName || currentUser.email?.split("@")[0] || "Học viên TOEIC";
-    const newFolder: UserFolder = {
-      id: folderId,
-      userId: currentUser.uid,
-      authorName,
-      name: name.trim(),
-      description: description?.trim() || "",
-      isPublic,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-
-    const folderDocRef = doc(db, "user_folders", folderId);
-    await setDoc(folderDocRef, removeUndefinedFields(newFolder));
-    return newFolder;
-  } catch (err) {
-    console.error("Error creating user folder:", err);
-    return null;
-  }
+  return createUserFolderApi(name, description, isPublic);
 }
 
 export async function updateFolderPublicStatus(
   folderId: string,
   isPublic: boolean
 ): Promise<boolean> {
-  try {
-    const folderDocRef = doc(db, "user_folders", folderId);
-    await setDoc(
-      folderDocRef,
-      removeUndefinedFields({
-        isPublic,
-        updatedAt: new Date().toISOString()
-      }),
-      { merge: true }
-    );
-    return true;
-  } catch (err) {
-    console.error("Error updating folder public status:", err);
-    return false;
-  }
+  return updateFolderPublicStatusApi(folderId, isPublic);
 }
 
 export async function updateUserFolder(
   folderId: string,
   data: Partial<UserFolder>
 ): Promise<boolean> {
-  try {
-    const folderDocRef = doc(db, "user_folders", folderId);
-    await setDoc(
-      folderDocRef,
-      removeUndefinedFields({
-        ...data,
-        updatedAt: new Date().toISOString()
-      }),
-      { merge: true }
-    );
-    return true;
-  } catch (err) {
-    console.error("Error updating user folder:", err);
-    return false;
-  }
+  return updateUserFolderApi(folderId, data);
 }
 
 export async function deleteUserFolder(folderId: string): Promise<boolean> {
-  try {
-    const folderDocRef = doc(db, "user_folders", folderId);
-    await deleteDoc(folderDocRef);
-
-    const modulesCol = collection(db, "user_modules");
-    const q = query(modulesCol, where("folderId", "==", folderId));
-    const snap = await getDocs(q);
-
-    for (const d of snap.docs) {
-      await deleteDoc(doc(db, "user_modules", d.id));
-      await deleteDoc(doc(db, "tests", `custom_module_test_${d.id}`));
-    }
-
-    return true;
-  } catch (err) {
-    console.error("Error deleting folder:", err);
-    return false;
-  }
+  return deleteUserFolderApi(folderId);
 }
 
 export async function fetchModulesByFolder(folderId: string): Promise<UserStudyModule[]> {
@@ -1069,17 +992,15 @@ export async function fetchAllModulesFromFirestore(): Promise<UserStudyModule[]>
  */
 export async function fetchCommunityFolders(): Promise<Array<UserFolder & { modulesCount: number; questionsCount: number; authorName?: string }>> {
   try {
-    const foldersCol = collection(db, "user_folders");
-    const snapshot = await getDocs(foldersCol);
+    const userFolders = await fetchUserFoldersApi();
 
     const foldersMap = new Map<string, UserFolder & { modulesCount: number; questionsCount: number; authorName?: string }>();
-    snapshot.forEach((d) => {
-      const data = d.data() as UserFolder;
+    userFolders.forEach((data) => {
       // Chỉ lấy các thư mục công khai (mặc định true nếu chưa set)
       if (data.isPublic !== false) {
-        foldersMap.set(d.id, {
+        foldersMap.set(data.id, {
           ...data,
-          id: d.id,
+          id: data.id,
           isPublic: true,
           authorName: data.authorName || "",
           modulesCount: 0,
@@ -1220,29 +1141,8 @@ export async function fetchFolderById(
   folderId: string
 ): Promise<(UserFolder & { authorName?: string; modulesCount?: number; questionsCount?: number }) | null> {
   try {
-    const folderDocRef = doc(db, "user_folders", folderId);
-    const snap = await getDoc(folderDocRef);
-    if (snap.exists()) {
-      const data = snap.data() as UserFolder;
-      let authorName = data.authorName;
-      if (!authorName && data.userId) {
-        try {
-          const uDoc = await getDoc(doc(db, "users", data.userId));
-          if (uDoc.exists()) {
-            const uData = uDoc.data();
-            authorName = uData?.displayName || uData?.nickname || uData?.email?.split("@")[0];
-          }
-        } catch {
-          // ignore
-        }
-      }
-      return {
-        ...data,
-        id: snap.id,
-        isPublic: data.isPublic !== false,
-        authorName: authorName || "Học viên TOEIC"
-      };
-    }
+    const folder = await fetchFolderByIdApi(folderId);
+    if (folder) return folder;
 
     // Fallback: Tìm trong danh sách thư mục cộng đồng
     const communityFolders = await fetchCommunityFolders();
