@@ -39,7 +39,7 @@
 **Files:**
 - Create: `tests/study-module.test.ts`
 
-- [ ] **Step 1.1: Write failing unit tests for study-module REST APIs**
+- [x] **Step 1.1: Write failing unit tests for study-module REST APIs**
   - Test 1: `fetchUserModules`: calls `GET /study-modules`, unwraps raw array & `{ data: [...] }`, writes to `localStorage`, falls back to cache on API error.
   - Test 2: `createStudyModule`: calls `POST /study-modules` with payload object; also tests legacy positional arguments; guards against empty title.
   - Test 3: `updateStudyModule`: calls `PUT /study-modules/:id` with URI encoding; verifies `updateStudyModuleMetadata` alias works identically; guards against empty ID.
@@ -47,7 +47,7 @@
   - Test 5: `updateModulePublicStatus`: calls `PATCH /study-modules/:id/public` with `{ isPublic }`; updates cache; guards against empty ID.
   - Test 6: `studyModuleService` namespace: exports all 5 functions on the namespace object.
 
-- [ ] **Step 1.2: Run test suite to verify tests fail initially (Red)**
+- [x] **Step 1.2: Run test suite to verify tests fail initially (Red)**
   - Run `npm test -- tests/study-module.test.ts`.
   - Expect failure because `services/study-module.service.ts` does not yet exist.
 
@@ -60,7 +60,7 @@
 - Modify: `services/module.service.ts`
 - Modify: `services/index.ts`
 
-- [ ] **Step 2.1: Implement `services/study-module.service.ts`**
+- [x] **Step 2.1: Implement `services/study-module.service.ts`**
   - Define `CreateStudyModulePayload`, `UpdateStudyModulePayload`.
   - Add cache helpers: `saveLocalUserModules`, `getLocalUserModules`.
   - Implement `fetchUserModules(): Promise<UserStudyModule[]>`.
@@ -71,19 +71,19 @@
   - Implement `updateModulePublicStatus(moduleId: string, isPublic: boolean): Promise<boolean>`.
   - Export namespace `studyModuleService`.
 
-- [ ] **Step 2.2: Delegate in `services/module.service.ts` and eradicate Firestore calls**
+- [x] **Step 2.2: Delegate in `services/module.service.ts` and eradicate Firestore calls**
   - Import all 5 functions from `./study-module.service`.
   - Replace `fetchUserModules`, `createStudyModule`, `updateStudyModuleMetadata`, `deleteStudyModule`, `updateModulePublicStatus` implementations with direct calls to `study-module.service`.
   - Remove all lines querying Firestore `user_modules` in these 5 functions.
 
-- [ ] **Step 2.3: Re-export in `services/index.ts`**
+- [x] **Step 2.3: Re-export in `services/index.ts`**
   - Export `fetchUserModules`, `createStudyModule`, `updateStudyModule`, `updateStudyModuleMetadata`, `deleteStudyModule`, `updateModulePublicStatus`, `studyModuleService`, and payload types from `./study-module.service`.
 
-- [ ] **Step 2.4: Run unit tests to verify they pass (Green)**
+- [x] **Step 2.4: Run unit tests to verify they pass (Green)**
   - Run `npm test -- tests/study-module.test.ts`.
   - Confirm all tests pass.
 
-- [ ] **Step 2.5: Commit Task 2 changes**
+- [x] **Step 2.5: Commit Task 2 changes**
   - `git add services/study-module.service.ts services/module.service.ts services/index.ts tests/study-module.test.ts`
   - `git commit -m "feat(studymodules): implement study-module REST service and eradicate Firestore CRUD"`
 
@@ -97,11 +97,11 @@
 - Verify: `features/module-detail/hooks/useModuleDetail.tsx`
 - Verify: `features/test-detail/hooks/useUnifiedTestDetail.ts`
 
-- [ ] **Step 3.1: Verify UI component imports and data flow**
+- [x] **Step 3.1: Verify UI component imports and data flow**
   - Check that all callers of `fetchUserModules`, `createStudyModule`, `deleteStudyModule`, `updateStudyModuleMetadata`, `updateModulePublicStatus` continue functioning smoothly.
   - Verify that no compilation or runtime errors occur in `useMySpace`, `useModuleDetail`, `useUnifiedTestDetail`, `app/folder/[id]/page.tsx`.
 
-- [ ] **Step 3.2: Verify TypeScript types**
+- [x] **Step 3.2: Verify TypeScript types**
   - Run `npx tsc --noEmit`.
   - Fix any type errors or warnings.
 
@@ -112,18 +112,18 @@
 **Files:**
 - Review: `docs/superpowers/plans/2026-11-24-fe-35-study-modules-crud.md`
 
-- [ ] **Step 4.1: Comprehensive test & type check**
+- [x] **Step 4.1: Comprehensive test & type check**
   - Run `npm test`.
   - Run `npx tsc --noEmit`.
   - Confirm 0 failures and 0 type errors.
 
-- [ ] **Step 4.2: Firebase eradication verification**
+- [x] **Step 4.2: Firebase eradication verification**
   - Verify 0 Firestore `user_modules` calls remain in study module CRUD functions.
 
-- [ ] **Step 4.3: Diff and PR size check**
+- [x] **Step 4.3: Diff and PR size check**
   - Run `git diff --stat origin/main...HEAD`.
   - Verify files changed ≤ 15, product lines diff ≤ 400.
 
-- [ ] **Step 4.4: Push branch & create Pull Request**
+- [x] **Step 4.4: Push branch & create Pull Request**
   - `git push -u origin feat/FE-35-study-modules-crud`
   - Create PR with title `[FE] FE-35 - CRUD Học phần Flashcard Cá nhân & Công khai` using `gh pr create`.
