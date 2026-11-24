@@ -1,4 +1,4 @@
-# ĐẶC TẢ CHI TIẾT 55 TICKETS FRONTEND SCORE UP TOEIC (FE-01 ĐẾN FE-55)
+# ĐẶC TẢ CHI TIẾT 60 TICKETS FRONTEND SCORE UP TOEIC (FE-01 ĐẾN FE-60)
 ## Bao phủ 100% (110/110) Backend API Endpoints & Chuyển đổi Kiến trúc Decoupling
 
 ---
@@ -1308,6 +1308,126 @@ Cung cấp chức năng cho phép thí sinh làm lại và ôn tập chuyên sâ
 - [ ] Kết nối hook useLearnSession với API để lưu trữ và phục hồi trạng thái độ thuộc từ vựng not_studied, familiar, mastered sau mỗi vòng học.
 - [ ] Cập nhật đồng bộ và chính xác qua `PUT /api/v1/study-modules/:id/mastery`.
 - [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/study-modules/:id/mastery, PUT /api/v1/study-modules/:id/mastery`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-56: Gamification] — Tích hợp Chuỗi Ngày học (Daily Streaks) & Cấp độ Linh vật Scory
+
+- [ ]
+- **Phụ trách:** Huy & Han
+- **Branch:** `feat/FE-56-mascot-gamification-streaks`
+- **Pull Request:** `[FE] FE-56 - Tích hợp Chuỗi Ngày học (Daily Streaks) & Cấp độ Linh vật Scory`
+- **Labels:** `module: gamification`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/users/me/mascot-stats, POST /api/v1/users/me/mascot-xp`
+
+## Description
+Kết nối widget linh vật ScoryCompanionWidget và trang /mascot với dữ liệu thực từ Backend: hiển thị chuỗi ngày học liên tục (Streak Flame), thanh điểm kinh nghiệm (XP) và cấp bậc linh vật học tập.
+
+## Requirements
+- Gọi API `GET /api/v1/users/me/mascot-stats` để hiển thị: currentStreak, maxStreak, currentXp, nextLevelXp, companionLevel, companionMood.
+- Hiển thị pop-up chúc mừng thăng cấp linh vật hoặc duy trì chuỗi ngày học sau khi nộp bài thi hoặc hoàn thành bài học.
+- Đồng bộ hiệu ứng hình ảnh ScoryAvatar tương ứng với tâm trạng và cấp độ học viên.
+
+## Acceptance Criteria
+- [ ] Widget Scory phản ánh chính xác chuỗi ngày học thật của tài khoản từ Backend.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-57: Analytics] — Biểu đồ Xu hướng Điểm TOEIC & Khuyến nghị Ôn tập theo Part
+
+- [ ]
+- **Phụ trách:** Huy & Han
+- **Branch:** `feat/FE-57-toeic-analytics-part-recommendations`
+- **Pull Request:** `[FE] FE-57 - Biểu đồ Xu hướng Điểm TOEIC & Khuyến nghị Ôn tập theo Part`
+- **Labels:** `module: analytics`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/exam-results/analytics/trends`
+
+## Description
+Xây dựng biểu đồ xu hướng điểm số TOEIC hai kỹ năng Listening & Reading qua các bài thi đã làm, đồng thời phân tích nhận diện điểm yếu theo từng Part trong 7 Part để gợi ý bài học phù hợp.
+
+## Requirements
+- Gọi API `GET /api/v1/exam-results/analytics/trends` để lấy dữ liệu tiến trình điểm số và tỷ lệ chính xác từng Part.
+- Render biểu đồ đường (Line Chart) hoặc cột xu hướng điểm Listening, Reading và Tổng điểm (thang 990).
+- Hiển thị khối "Điểm yếu cần khắc phục": phân tích 2 Part có tỷ lệ đúng thấp nhất kèm nút bấm mở ngay đề thi/học phần tương ứng để ôn tập.
+
+## Acceptance Criteria
+- [ ] Biểu đồ hiển thị mượt mà trên cả Desktop và Mobile với dữ liệu thời gian thực.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-58: Social] — Trạng thái Trực tuyến (Online/Offline) & Soạn tin nhắn (Typing Indicator)
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-58-social-presence-typing-indicator`
+- **Pull Request:** `[FE] FE-58 - Trạng thái Trực tuyến (Online/Offline) & Soạn tin nhắn (Typing Indicator)`
+- **Labels:** `module: social`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `Socket.io Gateway (user_status_changed, typing_start, typing_stop)`
+
+## Description
+Bổ sung chấm tròn xanh hiển thị trạng thái trực tuyến của bạn bè và hiệu ứng đang soạn tin nhắn trong giao diện chat cộng đồng.
+
+## Requirements
+- Lắng nghe sự kiện WebSocket `user_status_changed`: cập nhật trạng thái online/offline của bạn bè trong danh sách sidebar.
+- Gửi sự kiện `typing_start` khi người dùng nhập văn bản và `typing_stop` khi dừng nhập 1.5 giây.
+- Hiển thị hiệu ứng ba chấm động (`...`) trong khung chat khi người đối diện đang soạn tin.
+
+## Acceptance Criteria
+- [ ] Trạng thái online/offline cập nhật tức thời khi bạn bè kết nối hoặc ngắt kết nối.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-59: Search] — Thanh Tìm kiếm Toàn cục với Gợi ý Phân loại Đa đối tượng
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-59-search-with-classified-suggestions`
+- **Pull Request:** `[FE] FE-59 - Thanh Tìm kiếm Toàn cục với Gợi ý Phân loại Đa đối tượng`
+- **Labels:** `module: search`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/tests, GET /api/v1/study-modules/community, GET /api/v1/folders/community`
+
+## Description
+Tích hợp SearchWithSuggestions vào thanh Navbar và Thư viện đề: tự động gợi ý phân nhóm (Đề thi TOEIC, Bộ từ vựng, Thư mục chia sẻ) khi người dùng gõ từ khóa.
+
+## Requirements
+- Tự động debounce 300ms khi gõ tìm kiếm.
+- Dropdown kết quả hiển thị chia thành 3 nhóm rõ ràng với icon đại diện và số lượng kết quả.
+- Hỗ trợ phím mũi tên Lên/Xuống để duyệt danh sách và Enter để truy cập nhanh trang chi tiết.
+
+## Acceptance Criteria
+- [ ] Tìm kiếm phản hồi nhanh, không lag giật giao diện khi nhập ký tự.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-60: Community] — Chức năng Sao chép Học phần Công khai về Không gian Cá nhân (Fork/Clone)
+
+- [ ]
+- **Phụ trách:** Huy & Han
+- **Branch:** `feat/FE-60-clone-community-study-module`
+- **Pull Request:** `[FE] FE-60 - Chức năng Sao chép Học phần Công khai về Không gian Cá nhân (Fork/Clone)`
+- **Labels:** `module: community`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `POST /api/v1/study-modules/:id/clone`
+
+## Description
+Cho phép học viên lưu bản sao của bất kỳ học phần công khai nào từ cộng đồng về "My Space" của mình để tự do chỉnh sửa, bổ sung từ vựng và luyện tập riêng.
+
+## Requirements
+- Thêm nút hành động "Sao chép về học phần của tôi" trên thẻ học phần cộng đồng và trang chi tiết học phần.
+- Gọi API `POST /api/v1/study-modules/:id/clone`: sao chép toàn bộ danh sách từ vựng, bài đọc và câu hỏi trắc nghiệm sang quyền sở hữu của user hiện tại.
+- Hiển thị thông báo thành công và điều hướng học viên đến học phần mới tạo.
+
+## Acceptance Criteria
+- [ ] Học phần clone xuất hiện ngay trong tab Học phần của My Space.
 - [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
 - [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
