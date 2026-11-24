@@ -98,6 +98,9 @@ describe("FE-31: Personal Exam Archive - fetchUserExamResults with Options & Fal
         testTitle: "ETS TOEIC 2024 Test 1",
         totalScore: 650,
         score: 130,
+        totalQuestions: 200,
+        accuracyPct: 65,
+        userAnswers: {},
         completedAt: "2026-03-01T10:00:00.000Z",
       },
       {
@@ -106,6 +109,9 @@ describe("FE-31: Personal Exam Archive - fetchUserExamResults with Options & Fal
         testTitle: "Hacker TOEIC Practice 2",
         totalScore: 850,
         score: 170,
+        totalQuestions: 200,
+        accuracyPct: 85,
+        userAnswers: {},
         completedAt: "2026-03-05T10:00:00.000Z",
       },
       {
@@ -114,6 +120,9 @@ describe("FE-31: Personal Exam Archive - fetchUserExamResults with Options & Fal
         testTitle: "ETS TOEIC 2024 Test 3",
         totalScore: 720,
         score: 144,
+        totalQuestions: 200,
+        accuracyPct: 72,
+        userAnswers: {},
         completedAt: "2026-03-02T10:00:00.000Z",
       },
     ];

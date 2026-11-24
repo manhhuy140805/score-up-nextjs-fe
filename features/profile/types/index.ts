@@ -2,7 +2,7 @@ import React from "react";
 import { AuthUser as FirebaseUser } from "@/context/AuthContext";
 import { UserLearningStats, UserProfile } from "@/types";
 
-export type ProfileTab = "stats" | "account" | "avatar";
+export type ProfileTab = "stats" | "history" | "account" | "avatar";
 
 export interface ProfileState {
   // Tab điều hướng

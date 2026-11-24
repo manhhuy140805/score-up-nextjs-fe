@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { BarChart3, User, Palette } from "lucide-react";
+import { BarChart3, User, Palette, History } from "lucide-react";
 import { ProfileTab } from "../types";
 
 interface ProfileTabNavProps {
@@ -62,6 +62,23 @@ export function ProfileTabNav({ activeTab, onTabChange }: ProfileTabNavProps) {
             className={activeTab === "avatar" ? "text-[#0B2F64]" : "text-[#64748B]"}
           />
           <span>Ảnh đại diện (Avatar)</span>
+        </button>
+
+        {/* Tab 4: Lịch sử thi (FE-31) */}
+        <button
+          type="button"
+          onClick={() => onTabChange("history")}
+          className={`flex items-center gap-2 py-4 px-1 text-sm font-extrabold uppercase tracking-wider border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === "history"
+              ? "border-[#FFB800] text-[#0B2F64]"
+              : "border-transparent text-[#64748B] hover:text-[#0B2F64] hover:border-slate-300"
+          }`}
+        >
+          <History
+            size={18}
+            className={activeTab === "history" ? "text-[#0B2F64]" : "text-[#64748B]"}
+          />
+          <span>Lịch sử thi</span>
         </button>
       </nav>
     </div>
