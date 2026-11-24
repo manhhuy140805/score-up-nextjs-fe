@@ -41,6 +41,7 @@ import {
   addMcQuestionToModuleApi,
   updateMcQuestionInModuleApi,
   deleteMcQuestionFromModuleApi,
+  addBatchQuestionsToModuleApi,
   CreateVocabularyPayload,
   UpdateVocabularyPayload,
   CreateMcQuestionPayload,
@@ -338,18 +339,13 @@ export async function addMcQuestionToModule(
 
 /**
  * THÊM NHIỀU CÂU HỎI TRẮC NGHIỆM TỪ SMART PARSER VÀO HỌC PHẦN
+ * ĐÃ CHUYỂN SANG BATCH REST API: POST /api/v1/study-modules/:id/questions/batch (FE-44)
  */
 export async function addParsedQuestionsToModule(
   moduleId: string,
   questions: CreateMcQuestionPayload[]
 ): Promise<boolean> {
-  if (!moduleId?.trim() || !Array.isArray(questions) || questions.length === 0) return false;
-  let allSuccess = true;
-  for (const q of questions) {
-    const ok = await addMcQuestionToModuleApi(moduleId, q);
-    if (!ok) allSuccess = false;
-  }
-  return allSuccess;
+  return addBatchQuestionsToModuleApi(moduleId, questions);
 }
 
 /**
@@ -752,5 +748,6 @@ export async function fetchCommunityModules(
 
 export {
   type CommunityStudyModulesQueryParams,
+  addBatchQuestionsToModuleApi,
 };
 

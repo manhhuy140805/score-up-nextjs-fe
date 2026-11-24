@@ -1,6 +1,7 @@
 import React from "react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
-import { FileText, X, Sparkles, Check, Copy, Rocket } from "lucide-react";
+import { FileText, X, Sparkles, Check, Copy, Rocket, FileSpreadsheet, Download, Upload } from "lucide-react";
+import { parseExamExcelFile, downloadExamExcelTemplate } from "@/features/my-space/utils/excelParser";
 import { ParsedExamItem } from "../types";
 
 interface McParserModalProps {
@@ -28,6 +29,45 @@ export function McParserModal({
 }: McParserModalProps) {
   useBodyScrollLock(isOpen);
 
+  const [isParsingFile, setIsParsingFile] = React.useState(false);
+  const [fileMsg, setFileMsg] = React.useState<string | null>(null);
+  const [isFileError, setIsFileError] = React.useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsParsingFile(true);
+    setFileMsg(null);
+    setIsFileError(false);
+    try {
+      const items = await parseExamExcelFile(file);
+      if (!items || items.length === 0) {
+        setIsFileError(true);
+        setFileMsg("Không tìm thấy câu hỏi trắc nghiệm hợp lệ trong file!");
+      } else {
+        const formattedText = items
+          .map((it, idx) => {
+            const opts = it.options
+              .map((opt, oIdx) => `(${["A", "B", "C", "D"][oIdx]}) ${opt}`)
+              .join("\n");
+            const ans = ["A", "B", "C", "D"][it.answer] || "A";
+            const exp = it.explanation ? `\nExplanation: ${it.explanation}` : "";
+            return `${idx + 1}. ${it.question}\n${opts}\nAnswer: ${ans}${exp}`;
+          })
+          .join("\n\n");
+        onChangeText(rawExamText ? `${rawExamText.trim()}\n\n${formattedText}` : formattedText);
+        setFileMsg(`Đã nhập thành công ${items.length} câu từ file!`);
+      }
+    } catch (err: any) {
+      setIsFileError(true);
+      setFileMsg(err?.message || "Lỗi khi đọc file Excel/CSV");
+    } finally {
+      setIsParsingFile(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -48,6 +88,104 @@ export function McParserModal({
           </button>
         </div>
         <div className="modal-body">
+          {/* EXCEL / CSV IMPORT BAR */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              backgroundColor: "#F8FAFC",
+              border: "1.5px solid #E2E8F0",
+              borderRadius: "8px",
+              padding: "8px 12px",
+              marginBottom: "10px",
+              gap: "10px",
+              flexWrap: "wrap",
+              boxSizing: "border-box",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <FileSpreadsheet size={16} color="#0D9488" style={{ flexShrink: 0 }} />
+              <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155" }}>
+                Nhập từ Excel / CSV (.xlsx, .csv):
+              </span>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <button
+                type="button"
+                onClick={downloadExamExcelTemplate}
+                style={{
+                  padding: "4px 10px",
+                  fontSize: "0.74rem",
+                  fontWeight: 700,
+                  backgroundColor: "#FFFFFF",
+                  color: "#0F172A",
+                  border: "1.5px solid #CBD5E1",
+                  borderRadius: "6px",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  transition: "all 0.15s ease",
+                }}
+                title="Tải file Excel mẫu câu hỏi trắc nghiệm"
+              >
+                <Download size={13} />
+                <span>Mẫu .xlsx</span>
+              </button>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                style={{ display: "none" }}
+                onChange={handleFileSelect}
+              />
+
+              <button
+                type="button"
+                disabled={isParsingFile}
+                onClick={() => fileInputRef.current?.click()}
+                style={{
+                  padding: "4px 10px",
+                  fontSize: "0.74rem",
+                  fontWeight: 700,
+                  backgroundColor: "var(--color-lime)",
+                  color: "var(--color-dark)",
+                  border: "1.5px solid var(--color-dark)",
+                  borderRadius: "6px",
+                  cursor: isParsingFile ? "not-allowed" : "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  boxShadow: "0 1px 0 var(--color-dark)",
+                  opacity: isParsingFile ? 0.7 : 1,
+                }}
+              >
+                <Upload size={13} />
+                <span>{isParsingFile ? "Đang đọc file..." : "Chọn file"}</span>
+              </button>
+            </div>
+          </div>
+
+          {fileMsg && (
+            <div
+              style={{
+                fontSize: "0.75rem",
+                fontWeight: 600,
+                padding: "6px 10px",
+                borderRadius: "6px",
+                marginBottom: "10px",
+                backgroundColor: isFileError ? "#FEF2F2" : "#F0FDF4",
+                color: isFileError ? "#DC2626" : "#16A34A",
+                border: `1px solid ${isFileError ? "#FECACA" : "#BBF7D0"}`,
+              }}
+            >
+              {fileMsg}
+            </div>
+          )}
+
           {/* AI PROMPT HELPER BANNER */}
           <div
             style={{

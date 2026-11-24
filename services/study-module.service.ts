@@ -667,6 +667,45 @@ export async function deleteMcQuestionFromModuleApi(
 }
 
 /**
+ * THÊM HÀNG LOẠT CÂU HỎI TRẮC NGHIỆM VÀO HỌC PHẦN QUA REST API (FE-44)
+ * POST /api/v1/study-modules/:id/questions/batch
+ */
+export async function addBatchQuestionsToModuleApi(
+  moduleId: string,
+  questions: CreateMcQuestionPayload[]
+): Promise<boolean> {
+  const cleanId = moduleId?.trim();
+  if (!cleanId || !Array.isArray(questions) || questions.length === 0) return false;
+
+  const cleanList = questions
+    .map((q) => {
+      const question = q.question?.trim() || "";
+      const options = Array.isArray(q.options)
+        ? q.options.map((opt) => String(opt ?? "").trim())
+        : [];
+      const answer =
+        typeof q.answer === "number" && q.answer >= 0 && q.answer < options.length
+          ? q.answer
+          : 0;
+      const explanation = q.explanation?.trim() || "";
+      return { question, options, answer, explanation };
+    })
+    .filter((q) => q.question.length > 0 && q.options.length >= 2);
+
+  if (cleanList.length === 0) return false;
+
+  try {
+    await api.post(`/study-modules/${encodeURIComponent(cleanId)}/questions/batch`, {
+      questions: cleanList,
+    });
+    return true;
+  } catch (err) {
+    console.warn("Backend addBatchQuestionsToModuleApi failed:", err);
+    return false;
+  }
+}
+
+/**
  * Namespace export
  */
 export const studyModuleService = {
@@ -686,4 +725,5 @@ export const studyModuleService = {
   addMcQuestionToModuleApi,
   updateMcQuestionInModuleApi,
   deleteMcQuestionFromModuleApi,
+  addBatchQuestionsToModuleApi,
 };
