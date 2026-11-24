@@ -43,6 +43,28 @@ function getLocalUserModules(userId?: string): UserStudyModule[] {
   return [];
 }
 
+export interface CreateVocabularyPayload {
+  word: string;
+  pos: string;
+  meaning: string;
+  example?: string;
+  exampleVi?: string;
+  note?: string;
+  ipa?: string;
+  distractors?: string[];
+}
+
+export interface UpdateVocabularyPayload {
+  word?: string;
+  pos?: string;
+  meaning?: string;
+  example?: string;
+  exampleVi?: string;
+  note?: string;
+  ipa?: string;
+  distractors?: string[];
+}
+
 export interface CreateStudyModulePayload {
   title: string;
   description?: string;
@@ -422,6 +444,96 @@ export async function saveStudyModuleReadingArticleApi(
 }
 
 /**
+ * THÊM THẺ TỪ VỰNG MỚI VÀO HỌC PHẦN QUA REST API
+ * POST /api/v1/study-modules/:id/vocabularies
+ */
+export async function addVocabularyToModuleApi(
+  moduleId: string,
+  vocab: CreateVocabularyPayload
+): Promise<boolean> {
+  const cleanId = moduleId?.trim();
+  const cleanWord = vocab?.word?.trim();
+  if (!cleanId || !cleanWord) return false;
+
+  const payload: CreateVocabularyPayload = {
+    word: cleanWord,
+    pos: vocab.pos?.trim() || "n.",
+    meaning: vocab.meaning?.trim() || "",
+    example: vocab.example?.trim() || "",
+    exampleVi: vocab.exampleVi?.trim() || "",
+    note: vocab.note?.trim() || "",
+    ipa: vocab.ipa?.trim() || "",
+    distractors: Array.isArray(vocab.distractors) && vocab.distractors.length > 0 ? vocab.distractors : [],
+  };
+
+  try {
+    await api.post(`/study-modules/${encodeURIComponent(cleanId)}/vocabularies`, payload);
+    return true;
+  } catch (err) {
+    console.warn("Backend addVocabularyToModuleApi failed:", err);
+    return false;
+  }
+}
+
+/**
+ * CẬP NHẬT THẺ TỪ VỰNG TRONG HỌC PHẦN QUA REST API
+ * PUT /api/v1/study-modules/:id/vocabularies/:vocabId
+ */
+export async function updateVocabularyInModuleApi(
+  moduleId: string,
+  vocabId: string,
+  updatedData: UpdateVocabularyPayload
+): Promise<boolean> {
+  const cleanId = moduleId?.trim();
+  const cleanVocabId = vocabId?.trim();
+  if (!cleanId || !cleanVocabId) return false;
+
+  const payload: UpdateVocabularyPayload = {};
+  if (updatedData.word !== undefined) payload.word = updatedData.word.trim();
+  if (updatedData.pos !== undefined) payload.pos = updatedData.pos.trim();
+  if (updatedData.meaning !== undefined) payload.meaning = updatedData.meaning.trim();
+  if (updatedData.example !== undefined) payload.example = updatedData.example.trim();
+  if (updatedData.exampleVi !== undefined) payload.exampleVi = updatedData.exampleVi.trim();
+  if (updatedData.note !== undefined) payload.note = updatedData.note.trim();
+  if (updatedData.ipa !== undefined) payload.ipa = updatedData.ipa.trim();
+  if (updatedData.distractors !== undefined) payload.distractors = updatedData.distractors;
+
+  try {
+    await api.put(
+      `/study-modules/${encodeURIComponent(cleanId)}/vocabularies/${encodeURIComponent(cleanVocabId)}`,
+      payload
+    );
+    return true;
+  } catch (err) {
+    console.warn("Backend updateVocabularyInModuleApi failed:", err);
+    return false;
+  }
+}
+
+/**
+ * XÓA THẺ TỪ VỰNG KHỎI HỌC PHẦN QUA REST API
+ * DELETE /api/v1/study-modules/:id/vocabularies/:vocabId
+ */
+export async function deleteVocabularyFromModuleApi(
+  moduleId: string,
+  vocabId: string
+): Promise<boolean> {
+  const cleanId = moduleId?.trim();
+  const cleanVocabId = vocabId?.trim();
+  if (!cleanId || !cleanVocabId) return false;
+
+  try {
+    await api.delete(
+      `/study-modules/${encodeURIComponent(cleanId)}/vocabularies/${encodeURIComponent(cleanVocabId)}`
+    );
+    return true;
+  } catch (err) {
+    console.warn("Backend deleteVocabularyFromModuleApi failed:", err);
+    return false;
+  }
+}
+
+/**
  * Namespace export
  */
 export const studyModuleService = {
@@ -434,4 +546,7 @@ export const studyModuleService = {
   cloneTestToStudyModule,
   fetchCommunityModules,
   saveStudyModuleReadingArticleApi,
+  addVocabularyToModuleApi,
+  updateVocabularyInModuleApi,
+  deleteVocabularyFromModuleApi,
 };
