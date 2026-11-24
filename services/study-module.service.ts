@@ -103,6 +103,11 @@ export interface CloneTestToStudyModulePayload {
   customTitle?: string;
 }
 
+export interface CloneStudyModulePayload {
+  folderId?: string;
+  title?: string;
+}
+
 export interface CommunityStudyModulesQueryParams {
   search?: string;
   author?: string;
@@ -378,6 +383,135 @@ export async function cloneTestToStudyModule(
   }
 
   return null;
+}
+
+/**
+ * 8. SAO CHÉP HỌC PHẦN CỘNG ĐỒNG VỀ KHÔNG GIAN CÁ NHÂN (FE-60)
+ * Endpoint: POST /api/v1/study-modules/:id/clone
+ */
+export async function cloneStudyModule(
+  moduleId: string,
+  payload?: CloneStudyModulePayload
+): Promise<UserStudyModule> {
+  const cleanId = moduleId?.trim().replace(/^custom_module_test_/, "");
+  if (!cleanId) {
+    throw new AppException("Module ID không hợp lệ", { status: 400 });
+  }
+
+  const currentUser = auth.currentUser;
+  const currentUserId = currentUser?.uid;
+  const authorName = currentUser?.displayName || currentUser?.email?.split("@")[0] || "Tôi";
+
+  // 1. Thử gọi REST API endpoint: POST /api/v1/study-modules/:id/clone
+  try {
+    const res = await api.post<any>(`/study-modules/${encodeURIComponent(cleanId)}/clone`, {
+      folderId: payload?.folderId?.trim() || undefined,
+      title: payload?.title?.trim() || undefined,
+    });
+
+    const clonedModule: UserStudyModule = res && res.data ? res.data : res;
+
+    if (clonedModule && clonedModule.id) {
+      const currentList = getLocalUserModules(currentUserId);
+      saveLocalUserModules(
+        [clonedModule, ...currentList.filter((m) => m.id !== clonedModule.id)],
+        currentUserId
+      );
+      return clonedModule;
+    }
+  } catch (err: any) {
+    console.warn(`Backend POST /study-modules/${cleanId}/clone failed, falling back to local clone:`, err);
+  }
+
+  // 2. Fallback: Lấy dữ liệu học phần nguồn từ cache hoặc API
+  let sourceModule: UserStudyModule | null = null;
+  const communityList = getLocalCommunityModules();
+  sourceModule = communityList.find((m) => m.id === cleanId) || null;
+
+  if (!sourceModule) {
+    const userModules = getLocalUserModules(currentUserId);
+    sourceModule = userModules.find((m) => m.id === cleanId) || null;
+  }
+
+  if (!sourceModule) {
+    try {
+      const res = await api.get<any>(`/study-modules/${encodeURIComponent(cleanId)}`);
+      sourceModule = (res && res.data ? res.data : res) as UserStudyModule;
+    } catch {}
+  }
+
+  if (!sourceModule) {
+    const seed1 = getSampleModulesForSeedFolder("community_folder_part5");
+    const seed2 = getSampleModulesForSeedFolder("community_folder_vocab600");
+    sourceModule = [...seed1, ...seed2].find((m) => m.id === cleanId) || null;
+  }
+
+  const defaultTitle = sourceModule
+    ? `${sourceModule.title} (Bản sao)`
+    : `Bản sao học phần ${cleanId}`;
+  const targetTitle = payload?.title?.trim() || defaultTitle;
+
+  const newModulePayload: CreateStudyModulePayload = {
+    title: targetTitle,
+    description: sourceModule?.description || "Học phần được sao chép từ cộng đồng",
+    folderId: payload?.folderId || "",
+    moduleType: sourceModule?.moduleType || "vocabulary",
+    isPublic: false,
+    allowedModes: sourceModule?.allowedModes,
+  };
+
+  const createdModule = await createStudyModule(newModulePayload);
+
+  const clonedVocabs = (sourceModule?.vocabularies || []).map((v, i) => ({
+    ...v,
+    id: `cloned_vocab_${Date.now()}_${i}`,
+  }));
+
+  const clonedMcQuestions = (sourceModule?.mcQuestions || []).map((q, i) => ({
+    ...q,
+    id: `cloned_mc_${Date.now()}_${i}`,
+  }));
+
+  const fallbackId = `local_mod_${Date.now()}`;
+  const baseModule: UserStudyModule = createdModule || {
+    id: fallbackId,
+    folderId: payload?.folderId || "",
+    userId: currentUserId || "local_user",
+    authorName,
+    title: targetTitle,
+    description: sourceModule?.description || "Học phần được sao chép từ cộng đồng",
+    moduleType: sourceModule?.moduleType || "vocabulary",
+    isPublic: false,
+    allowedModes:
+      sourceModule?.allowedModes ||
+      (sourceModule?.moduleType === "real_exam"
+        ? ALL_REAL_EXAM_STUDY_MODES
+        : ALL_VOCAB_STUDY_MODES),
+    vocabularies: [],
+    mcQuestions: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  const fullClonedModule: UserStudyModule = {
+    ...baseModule,
+    id: baseModule.id || fallbackId,
+    authorName,
+    userId: currentUserId || "current_user",
+    vocabularies: clonedVocabs,
+    mcQuestions: clonedMcQuestions,
+    readingArticles: sourceModule?.readingArticles,
+    readingArticle: sourceModule?.readingArticle,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const currentList = getLocalUserModules(currentUserId);
+  saveLocalUserModules(
+    [fullClonedModule, ...currentList.filter((m) => m.id !== fullClonedModule.id)],
+    currentUserId
+  );
+
+  return fullClonedModule;
 }
 
 /**
@@ -718,6 +852,7 @@ export const studyModuleService = {
   deleteStudyModule,
   updateModulePublicStatus,
   cloneTestToStudyModule,
+  cloneStudyModule,
   fetchCommunityModules,
   saveStudyModuleReadingArticleApi,
   autoGenerateReadingArticleForModuleApi,

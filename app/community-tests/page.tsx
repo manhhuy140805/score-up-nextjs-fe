@@ -33,6 +33,8 @@ function CommunityTestsContent() {
     pageSize = 9,
     loading = false,
     handleResetFilter,
+    cloningTestId,
+    handleCloneTest,
   } = useCommunityTests();
 
   return (
@@ -133,6 +135,8 @@ function CommunityTestsContent() {
               tests={paginatedTests}
               loading={loading}
               variant="community"
+              onCloneClick={handleCloneTest}
+              cloningTestId={cloningTestId}
               emptyTitle={
                 searchQuery
                   ? `Không tìm thấy học phần phù hợp với "${searchQuery}"`

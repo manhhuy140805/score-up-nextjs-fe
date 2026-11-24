@@ -37,6 +37,7 @@ import {
   deleteStudyModule as deleteStudyModuleApi,
   updateModulePublicStatus as updateModulePublicStatusApi,
   cloneTestToStudyModule as cloneTestToStudyModuleApi,
+  cloneStudyModule as cloneStudyModuleApi,
   fetchCommunityModules as fetchCommunityModulesApi,
   saveStudyModuleReadingArticleApi,
   addVocabularyToModuleApi,
@@ -55,6 +56,7 @@ import {
   CreateStudyModulePayload,
   UpdateStudyModulePayload,
   CloneTestToStudyModulePayload,
+  CloneStudyModulePayload,
   CommunityStudyModulesQueryParams,
 } from "./study-module.service";
 import {
@@ -633,7 +635,9 @@ export async function saveTestToUserModule(
 
 export {
   cloneTestToStudyModuleApi as cloneTestToStudyModule,
+  cloneStudyModuleApi as cloneStudyModule,
   type CloneTestToStudyModulePayload,
+  type CloneStudyModulePayload,
 };
 
 /**

@@ -10,11 +10,13 @@ export {
   deleteStudyModule,
   updateModulePublicStatus,
   cloneTestToStudyModule,
+  cloneStudyModule,
   fetchCommunityModules,
   studyModuleService,
   type CreateStudyModulePayload,
   type UpdateStudyModulePayload,
   type CloneTestToStudyModulePayload,
+  type CloneStudyModulePayload,
   type CommunityStudyModulesQueryParams,
 } from "./study-module.service";
 export * from "./folder.service";

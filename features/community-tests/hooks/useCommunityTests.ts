@@ -2,11 +2,13 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
 import {
   fetchAllTestsMetadata,
   getLocalCachedTests,
   fetchCommunityFolders,
   fetchCommunityModules,
+  cloneStudyModule,
   moduleToToeicTest,
   setToMemoryCache,
   updateSingleLocalTest,
@@ -22,9 +24,11 @@ const PAGE_SIZE = 9;
 
 export function useCommunityTests(): UseCommunityTestsReturn {
   const router = useRouter();
+  const { user } = useAuth();
 
   const [tests, setTests] = useState<ToeicTest[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [cloningTestId, setCloningTestId] = useState<string | null>(null);
 
   // Type Filter State (Tất cả / Từ vựng / Đề thi)
   const [typeFilter, setTypeFilter] = useState<CommunityTypeFilter>("all");
@@ -238,6 +242,34 @@ export function useCommunityTests(): UseCommunityTestsReturn {
     setCurrentPage(1);
   }, []);
 
+  const handleCloneTest = useCallback(
+    async (test: ToeicTest) => {
+      if (!user) {
+        router.push("/auth/login?redirect=/community-tests");
+        return;
+      }
+      if (!test || cloningTestId) return;
+
+      const targetId = test.moduleSetId || test.id.replace(/^custom_module_test_/, "");
+      setCloningTestId(test.id);
+
+      try {
+        const cloned = await cloneStudyModule(targetId, {
+          title: `${test.title} (Bản sao)`,
+        });
+
+        if (cloned && cloned.id) {
+          router.push(`/test/${encodeURIComponent(cloned.id)}`);
+        }
+      } catch (err) {
+        console.error("Failed to clone community module from card:", err);
+      } finally {
+        setCloningTestId(null);
+      }
+    },
+    [user, router, cloningTestId]
+  );
+
   return {
     tests: communityTests,
     filteredTests,
@@ -263,5 +295,7 @@ export function useCommunityTests(): UseCommunityTestsReturn {
     handleConfirmCount,
     handleCloseModal,
     handleResetFilter,
+    cloningTestId,
+    handleCloneTest,
   };
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ToeicTest } from "@/types";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, GitFork, Loader2 } from "lucide-react";
 import { isVocabularyTest, cleanExamTitle } from "@/features/test-library";
 
 interface TestCardProps {
@@ -10,9 +10,17 @@ interface TestCardProps {
   index?: number;
   onStartClick?: (test: ToeicTest) => void;
   categoryBadge?: string;
+  onCloneClick?: (test: ToeicTest, e: React.MouseEvent) => void;
+  isCloning?: boolean;
 }
 
-export default function TestCard({ test, index = 0, categoryBadge }: TestCardProps) {
+export default function TestCard({
+  test,
+  index: _index = 0,
+  categoryBadge,
+  onCloneClick,
+  isCloning = false,
+}: TestCardProps) {
   const isVocab = isVocabularyTest(test);
 
   const displayTitle = cleanExamTitle(test.title);
@@ -108,9 +116,32 @@ export default function TestCard({ test, index = 0, categoryBadge }: TestCardPro
           </span>
         </div>
 
-        <div className="flex items-center gap-1 font-bold text-xs text-slate-600 group-hover:text-blue-700 transition-colors shrink-0">
-          <span>{isVocab ? "Học từ vựng" : "Làm bài"}</span>
-          <ArrowUpRight size={14} className="text-slate-400 group-hover:text-blue-700 transition-colors" />
+        <div className="flex items-center gap-2">
+          {onCloneClick && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onCloneClick(test, e);
+              }}
+              disabled={isCloning}
+              title="Sao chép về học phần của tôi"
+              className="px-2.5 py-1 rounded-lg bg-blue-50/80 hover:bg-blue-100 text-blue-700 font-bold text-[11px] inline-flex items-center gap-1 transition-colors cursor-pointer border border-blue-200/60 disabled:opacity-50"
+            >
+              {isCloning ? (
+                <Loader2 size={12} className="animate-spin text-blue-600" />
+              ) : (
+                <GitFork size={12} className="text-blue-600" />
+              )}
+              <span>Sao chép</span>
+            </button>
+          )}
+
+          <div className="flex items-center gap-1 font-bold text-xs text-slate-600 group-hover:text-blue-700 transition-colors shrink-0">
+            <span>{isVocab ? "Học từ vựng" : "Làm bài"}</span>
+            <ArrowUpRight size={14} className="text-slate-400 group-hover:text-blue-700 transition-colors" />
+          </div>
         </div>
       </div>
     </Link>

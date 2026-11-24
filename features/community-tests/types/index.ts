@@ -39,4 +39,6 @@ export interface UseCommunityTestsReturn {
   handleConfirmCount: (testId: string, limit: number | null, studyMode: StudyMode) => void;
   handleCloseModal: () => void;
   handleResetFilter: () => void;
+  cloningTestId?: string | null;
+  handleCloneTest?: (test: ToeicTest) => Promise<void>;
 }
