@@ -267,7 +267,146 @@ describe("FE-45: Bookmarks Service - REST API & Offline Fallback", () => {
     });
   });
 
-  describe("4. Pure Helper Functions", () => {
+  describe("4. fetchSavedFolders - GET /bookmarks/folders (FE-46)", () => {
+    test("should fetch saved folders via GET /bookmarks/folders and normalize stats", async () => {
+      let requestedUrl = "";
+      api.get = async <T = unknown>(url: string): Promise<T> => {
+        requestedUrl = url;
+        return [
+          {
+            id: "saved-f1",
+            userId: "author-1",
+            name: "ETS 2024 Saved",
+            description: "Saved description",
+            modulesCount: 5,
+            questionsCount: 50,
+            authorName: "Thầy Toeic",
+            isPublic: true,
+            createdAt: "2026-11-20T00:00:00Z",
+            updatedAt: "2026-11-20T00:00:00Z",
+          },
+          {
+            id: "saved-f2",
+            userId: "author-2",
+            name: "Vocab 900",
+            createdAt: "2026-11-20T00:00:00Z",
+            updatedAt: "2026-11-20T00:00:00Z",
+          },
+        ] as T;
+      };
+
+      const results = await bookmarkService.fetchSavedFolders();
+
+      assert.equal(requestedUrl, "/bookmarks/folders");
+      assert.equal(results.length, 2);
+      assert.equal(results[0].id, "saved-f1");
+      assert.equal(results[0].modulesCount, 5);
+      assert.equal(results[0].questionsCount, 50);
+      assert.equal(results[0].authorName, "Thầy Toeic");
+
+      // Verify safe defaults for missing optional stats
+      assert.equal(results[1].id, "saved-f2");
+      assert.equal(results[1].modulesCount, 0);
+      assert.equal(results[1].questionsCount, 0);
+      assert.equal(results[1].authorName, "Học viên TOEIC");
+    });
+
+    test("should unwrap envelope response { data: [...] } or { folders: [...] }", async () => {
+      api.get = async <T = unknown>(): Promise<T> => {
+        return {
+          data: [
+            {
+              id: "saved-envelope-1",
+              name: "Envelope Folder",
+            },
+          ],
+        } as T;
+      };
+
+      const results = await bookmarkService.fetchSavedFolders();
+      assert.equal(results.length, 1);
+      assert.equal(results[0].id, "saved-envelope-1");
+      assert.equal(results[0].name, "Envelope Folder");
+    });
+
+    test("should handle empty response or backend failure gracefully", async () => {
+      api.get = async (): Promise<never> => {
+        throw new AppException("API unavailable", { status: 500 });
+      };
+
+      const results = await bookmarkService.fetchSavedFolders();
+      assert.deepEqual(results, []);
+    });
+  });
+
+  describe("5. fetchSavedModules - GET /bookmarks/study-modules (FE-46)", () => {
+    test("should fetch saved study modules via GET /bookmarks/study-modules", async () => {
+      let requestedUrl = "";
+      api.get = async <T = unknown>(url: string): Promise<T> => {
+        requestedUrl = url;
+        return [
+          {
+            id: "saved-mod-1",
+            userId: "user-x",
+            folderId: "f1",
+            title: "600 Essential Words",
+            moduleType: "vocabulary",
+            vocabularies: [{ id: "v1", word: "accommodate", meaning: "đáp ứng" }],
+            createdAt: "2026-11-20T00:00:00Z",
+            updatedAt: "2026-11-20T00:00:00Z",
+          },
+          {
+            id: "saved-mod-2",
+            userId: "user-y",
+            folderId: "f2",
+            title: "Part 5 Actual Test",
+            moduleType: "real_exam",
+            mcQuestions: [],
+            createdAt: "2026-11-20T00:00:00Z",
+            updatedAt: "2026-11-20T00:00:00Z",
+          },
+        ] as T;
+      };
+
+      const results = await bookmarkService.fetchSavedModules();
+
+      assert.equal(requestedUrl, "/bookmarks/study-modules");
+      assert.equal(results.length, 2);
+      assert.equal(results[0].id, "saved-mod-1");
+      assert.equal(results[0].title, "600 Essential Words");
+      assert.equal(results[1].id, "saved-mod-2");
+      assert.equal(results[1].moduleType, "real_exam");
+    });
+
+    test("should unwrap envelope response { data: [...] } or { studyModules: [...] }", async () => {
+      api.get = async <T = unknown>(): Promise<T> => {
+        return {
+          studyModules: [
+            {
+              id: "envelope-mod-1",
+              title: "Wrapped Module",
+            },
+          ],
+        } as T;
+      };
+
+      const results = await bookmarkService.fetchSavedModules();
+      assert.equal(results.length, 1);
+      assert.equal(results[0].id, "envelope-mod-1");
+      assert.equal(results[0].title, "Wrapped Module");
+    });
+
+    test("should handle backend failure gracefully and return empty array", async () => {
+      api.get = async (): Promise<never> => {
+        throw new AppException("Network Error", { status: 503 });
+      };
+
+      const results = await bookmarkService.fetchSavedModules();
+      assert.deepEqual(results, []);
+    });
+  });
+
+  describe("6. Pure Helper Functions", () => {
     test("isFolderSaved correctly checks if folderId is in savedFolderIds", () => {
       const bookmarks: UserBookmarks = {
         savedFolderIds: ["f1", "f2"],
@@ -291,7 +430,7 @@ describe("FE-45: Bookmarks Service - REST API & Offline Fallback", () => {
     });
   });
 
-  describe("5. Service export consistency", () => {
+  describe("7. Service export consistency", () => {
     test("bookmarkService export should contain all expected methods", () => {
       assert.equal(typeof bookmarkService.getUserBookmarks, "function");
       assert.equal(typeof bookmarkService.toggleSaveFolder, "function");

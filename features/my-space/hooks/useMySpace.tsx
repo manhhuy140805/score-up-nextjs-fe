@@ -126,10 +126,12 @@ export function useMySpace() {
       let isMounted = true;
       const init = async () => {
         try {
-          const [fData, mData, bData] = await Promise.all([
+          const [fData, mData, bData, savedF, savedM] = await Promise.all([
             fetchUserFolders(),
             fetchUserModules(),
-            getUserBookmarks()
+            getUserBookmarks(),
+            fetchSavedFolders(),
+            fetchSavedModules()
           ]);
           if (!isMounted) return;
           setFolders(fData);
@@ -137,12 +139,6 @@ export function useMySpace() {
           setModules(mData);
           setLoadingModules(false);
           setBookmarksState(bData);
-
-          const [savedF, savedM] = await Promise.all([
-            fetchSavedFolders(bData.savedFolderIds),
-            fetchSavedModules(bData.savedModuleIds)
-          ]);
-          if (!isMounted) return;
           setSavedFolders(savedF);
           setSavedModules(savedM);
           setLoadingSaved(false);
@@ -175,6 +171,23 @@ export function useMySpace() {
     }
   }, [user, authLoading, paramFolderId]);
 
+  // Nạp lại dữ liệu đã lưu khi người dùng chuyển tab hoặc làm mới
+  const loadSavedContent = useCallback(async () => {
+    setLoadingSaved(true);
+    try {
+      const [savedF, savedM] = await Promise.all([
+        fetchSavedFolders(),
+        fetchSavedModules()
+      ]);
+      setSavedFolders(savedF);
+      setSavedModules(savedM);
+    } catch (err) {
+      console.error("Lỗi nạp danh sách đã lưu:", err);
+    } finally {
+      setLoadingSaved(false);
+    }
+  }, []);
+
   // Reset selectedFolder khi đổi tab
   const handleTabChange = (tab: MySpaceActiveTab) => {
     setActiveTab(tab);
@@ -182,6 +195,9 @@ export function useMySpace() {
     setSearchQuery("");
     setModuleTypeFilter("all");
     setCurrentPage(1);
+    if (tab === "saved-content") {
+      loadSavedContent();
+    }
   };
 
   // Chọn / bỏ chọn thư mục để lọc học phần
@@ -568,6 +584,7 @@ export function useMySpace() {
     loadingFolders: activeTab === "my-content" ? loadingFolders : loadingSaved,
     loadingModules: activeTab === "my-content" ? loadingModules : loadingSaved,
     bookmarksState,
+    loadSavedContent,
     handleToggleSaveFolder,
     handleToggleSaveModule,
     // Modals & controls
