@@ -3,9 +3,10 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useNotificationSocket } from "@/hooks/useNotificationSocket";
+import { SearchWithSuggestions } from "./SearchWithSuggestions";
 import {
   BookOpen,
   Sparkles,
@@ -51,6 +52,7 @@ function formatShortDisplayName(name: string): string {
 export default function Navbar() {
   const { user, profile, logout, loading, isAdmin } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -142,7 +144,7 @@ export default function Navbar() {
           <div className="flex items-center justify-between h-20">
             
             {/* BRAND LOGO */}
-            <Link href="/" className="flex items-center group">
+            <Link href="/" className="flex items-center group shrink-0">
               <Image
                 src="/logo-new.png"
                 alt="ScoreUp TOEIC"
@@ -152,6 +154,20 @@ export default function Navbar() {
                 className="h-9 sm:h-10 w-auto object-contain group-hover:scale-105 transition-transform"
               />
             </Link>
+
+            {/* GLOBAL SEARCH WITH CLASSIFIED SUGGESTIONS (FE-59) */}
+            <div className="hidden md:flex flex-1 max-w-xs lg:max-w-sm mx-4">
+              <SearchWithSuggestions
+                searchQuery=""
+                onSearchChange={(q) => {
+                  if (q.trim()) router.push(`/?search=${encodeURIComponent(q.trim())}`);
+                }}
+                placeholder="Tìm đề thi, học phần, thư mục..."
+                showPills={false}
+                inputClassName="!py-1.5 !text-xs !bg-white/10 !text-white !placeholder-white/60 !border-white/20 focus:!bg-white focus:!text-slate-900 focus:!placeholder-slate-400 focus:!border-white"
+                enableClassifiedSuggestions={true}
+              />
+            </div>
 
             {/* RIGHT SECTION: NAV LINKS + USER ACTIONS */}
             <div className="flex items-center gap-4 sm:gap-6 lg:gap-8">
@@ -450,6 +466,24 @@ export default function Navbar() {
         {/* MOBILE DRAWER */}
         {isMobileMenuOpen && (
           <div className="lg:hidden bg-[var(--color-primary-dark)] border-t border-white/10 px-4 pt-4 pb-6 space-y-3 animate-fadeIn">
+            {/* Mobile Global Search (FE-59) */}
+            <div className="pb-1">
+              <SearchWithSuggestions
+                searchQuery=""
+                onSearchChange={(q) => {
+                  if (q.trim()) {
+                    setIsMobileMenuOpen(false);
+                    router.push(`/?search=${encodeURIComponent(q.trim())}`);
+                  }
+                }}
+                placeholder="Tìm đề thi, học phần, thư mục..."
+                showPills={false}
+                inputClassName="!py-2 !text-xs !bg-white/10 !text-white !placeholder-white/60 !border-white/20 focus:!bg-white focus:!text-slate-900"
+                enableClassifiedSuggestions={true}
+                onSelectItem={() => setIsMobileMenuOpen(false)}
+              />
+            </div>
+
             {/* Mobile Links */}
             <ul className="flex flex-col space-y-1 list-none p-0 m-0">
               <li>

@@ -1387,7 +1387,7 @@ Bổ sung chấm tròn xanh hiển thị trạng thái trực tuyến của bạ
 
 # [FE-59: Search] — Thanh Tìm kiếm Toàn cục với Gợi ý Phân loại Đa đối tượng
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-59-search-with-classified-suggestions`
 - **Pull Request:** `[FE] FE-59 - Thanh Tìm kiếm Toàn cục với Gợi ý Phân loại Đa đối tượng`
@@ -1403,9 +1403,9 @@ Tích hợp SearchWithSuggestions vào thanh Navbar và Thư viện đề: tự 
 - Hỗ trợ phím mũi tên Lên/Xuống để duyệt danh sách và Enter để truy cập nhanh trang chi tiết.
 
 ## Acceptance Criteria
-- [ ] Tìm kiếm phản hồi nhanh, không lag giật giao diện khi nhập ký tự.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tìm kiếm phản hồi nhanh, không lag giật giao diện khi nhập ký tự.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
