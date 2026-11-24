@@ -1,6 +1,6 @@
 "use client";
 
-import React, { use, Suspense, useEffect } from "react";
+import React, { use, Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -10,12 +10,14 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertCircle,
-  Sparkles
+  Sparkles,
+  HelpCircle
 } from "lucide-react";
 import { useReadingSession } from "@/features/reading/hooks/useReadingSession";
 import {
   ReadingHeader,
   ReadingSidebar,
+  ReadingComprehensionQuestions,
   ContextualLookupPopover
 } from "@/features/reading/components";
 import { ReadingArticleModal } from "@/features/test-detail/components";
@@ -43,6 +45,14 @@ function ReadingSessionContent({
   const detailId = decodeURIComponent(resolvedParams.id);
 
   const session = useReadingSession(detailId);
+  const [activeRightTab, setActiveRightTab] = useState<"questions" | "vocabs">("questions");
+
+  // Default to vocabulary tab if there are no questions
+  useEffect(() => {
+    if (session.questions.length === 0 && session.vocabs.length > 0) {
+      setActiveRightTab("vocabs");
+    }
+  }, [session.questions.length, session.vocabs.length]);
 
   // Auto scroll active sentence into view when sentence index changes
   useEffect(() => {
@@ -175,12 +185,12 @@ function ReadingSessionContent({
         onOpenArticleModal={() => session.openArticleModalForLevel(session.currentLevel)}
       />
 
-      {/* 2. BODY: CANVAS + SIDEBAR */}
-      <div className="flex-1 max-w-7xl w-full mx-auto flex overflow-hidden">
-        {/* MAIN READING CANVAS */}
-        <main className="flex-1 overflow-y-auto px-0 sm:px-8 pt-2 sm:pt-8 pb-24 sm:pb-28 flex flex-col bg-white sm:bg-transparent">
-          <div className="max-w-3xl w-full mx-auto flex-1 flex flex-col justify-between space-y-6">
-            <article className="bg-white rounded-none sm:rounded-3xl border-0 sm:border sm:border-slate-200/90 shadow-none sm:shadow-sm px-4 sm:px-10 py-4 sm:py-10 space-y-6">
+      {/* 2. BODY: SPLIT-SCREEN 2-COLUMN LAYOUT (DESKTOP) / STACKED (MOBILE) */}
+      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 sm:pb-28">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* LEFT COLUMN: READING PASSAGE (55-60% on desktop) */}
+          <main className="lg:col-span-7 xl:col-span-7 space-y-4">
+            <article className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-sm px-4 sm:px-8 py-5 sm:py-8 space-y-6">
               {/* Article Header & Summary */}
               <div className="space-y-4 pb-5 border-b border-[rgba(11,47,100,0.08)]">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -352,7 +362,7 @@ function ReadingSessionContent({
             {/* FLOATING ACTIVE SENTENCE ACTION DOCK (PINNED AT BOTTOM OF SCREEN) */}
             <div
               translate="no"
-              className="notranslate select-none fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 lg:left-[calc(50%-10rem)] xl:left-[calc(50%-12rem)] z-30 w-[calc(100%-1.5rem)] sm:w-auto sm:min-w-[420px] max-w-lg flex items-center justify-between gap-2 px-3 sm:px-4 py-2 rounded-full bg-[#0B2F64]/95 backdrop-blur-md border border-white/15 shadow-2xl text-xs font-bold text-white transition-all"
+              className="notranslate select-none fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 lg:left-[30%] lg:-translate-x-1/2 z-30 w-[calc(100%-1.5rem)] sm:w-auto sm:min-w-[420px] max-w-lg flex items-center justify-between gap-2 px-3 sm:px-4 py-2 rounded-full bg-[#0B2F64]/95 backdrop-blur-md border border-white/15 shadow-2xl text-xs font-bold text-white transition-all"
             >
               <div className="flex items-center gap-2 pl-2">
                 <span className="text-white/60 text-[11px] font-semibold hidden sm:inline uppercase tracking-wider">
@@ -404,17 +414,76 @@ function ReadingSessionContent({
                 </button>
               </div>
             </div>
-          </div>
-        </main>
+          </main>
 
-        {/* DESKTOP SIDEBAR */}
-        <div className="hidden lg:block w-80 xl:w-96 shrink-0 h-[calc(100vh-4rem)] sticky top-16">
-          <ReadingSidebar
-            vocabs={session.vocabs}
-            encounteredWordIds={session.encounteredWordIds}
-            onSelectVocab={session.scrollToVocab}
-            onToggleWordStatus={session.toggleWordStatus}
-          />
+          {/* RIGHT COLUMN: QUESTIONS & VOCABULARY TABS (40-45% on desktop) */}
+          <aside className="lg:col-span-5 xl:col-span-5 space-y-4 lg:sticky lg:top-20">
+            {/* Tab switch header */}
+            <div className="bg-white p-1.5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveRightTab("questions")}
+                className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                  activeRightTab === "questions"
+                    ? "bg-[var(--color-primary)] text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/70"
+                }`}
+              >
+                <HelpCircle size={15} />
+                <span>Câu hỏi đọc hiểu</span>
+                <span
+                  className={`text-[11px] px-1.5 py-0.2 rounded-full font-bold ${
+                    activeRightTab === "questions"
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-200/70 text-slate-700"
+                  }`}
+                >
+                  {session.questions.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveRightTab("vocabs")}
+                className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                  activeRightTab === "vocabs"
+                    ? "bg-[var(--color-primary)] text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/70"
+                }`}
+              >
+                <BookOpen size={15} />
+                <span>Từ vựng bài đọc</span>
+                <span
+                  className={`text-[11px] px-1.5 py-0.2 rounded-full font-bold ${
+                    activeRightTab === "vocabs"
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-200/70 text-slate-700"
+                  }`}
+                >
+                  {session.vocabs.length}
+                </span>
+              </button>
+            </div>
+
+            {/* Tab content */}
+            <div className="min-h-[420px] max-h-[calc(100vh-10rem)] overflow-y-auto pr-1">
+              {activeRightTab === "questions" ? (
+                <ReadingComprehensionQuestions
+                  questions={session.questions}
+                  passageTitle={session.articleTitle}
+                />
+              ) : (
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                  <ReadingSidebar
+                    vocabs={session.vocabs}
+                    encounteredWordIds={session.encounteredWordIds}
+                    onSelectVocab={session.scrollToVocab}
+                    onToggleWordStatus={session.toggleWordStatus}
+                  />
+                </div>
+              )}
+            </div>
+          </aside>
         </div>
       </div>
 

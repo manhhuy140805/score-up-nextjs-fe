@@ -12,3 +12,8 @@ export {
   ReadingSidebar,
   type ReadingSidebarProps
 } from "./ReadingSidebar";
+
+export {
+  ReadingComprehensionQuestions,
+  type ReadingComprehensionQuestionsProps
+} from "./ReadingComprehensionQuestions";
