@@ -1,6 +1,16 @@
 export * from "./cache.service";
 export * from "./exam.service";
 export * from "./module.service";
+export * from "./folder.service";
+export {
+  fetchUserFolders,
+  fetchFolderById,
+  createUserFolder,
+  updateUserFolder,
+  deleteUserFolder,
+  updateFolderPublicStatus,
+  folderService,
+} from "./folder.service";
 export * from "./category.service";
 export * from "./user.service";
 export * from "./bookmark.service";

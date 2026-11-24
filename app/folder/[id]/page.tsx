@@ -19,13 +19,17 @@ import {
   BookPlus,
   Loader2,
   AlertTriangle,
-  Languages
+  Languages,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import {
   fetchFolderById,
   fetchPublicModulesByFolder,
   createStudyModule,
   updateFolderPublicStatus,
+  updateUserFolder,
+  deleteUserFolder,
   addMultipleVocabulariesToModule,
   addParsedQuestionsToModule,
   autoGenerateAndSaveReadingArticle,
@@ -33,7 +37,8 @@ import {
 } from "@/services/module.service";
 import { getUserBookmarks, toggleSaveFolder, isFolderSaved } from "@/services/bookmark.service";
 import { CreateModuleModal } from "@/features/my-space/components/CreateModuleModal";
-import { CreateModuleFormData } from "@/features/my-space/types";
+import { CreateFolderModal } from "@/features/my-space/components/CreateFolderModal";
+import { CreateModuleFormData, CreateFolderFormData } from "@/features/my-space/types";
 import { parseRawVocabText, parseRawExamQuestions } from "@/features/my-space/utils/parser";
 import { TestGrid } from "@/features/test-library";
 import {
@@ -73,6 +78,8 @@ function FolderDetailContent({ params }: { params: Promise<{ id: string }> }) {
   // QuestionCountModal state
   const [selectedModalTest, setSelectedModalTest] = useState<ToeicTest | null>(null);
   const [isCountModalOpen, setIsCountModalOpen] = useState<boolean>(false);
+  const [isEditFolderOpen, setIsEditFolderOpen] = useState<boolean>(false);
+  const [isDeletingFolder, setIsDeletingFolder] = useState<boolean>(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -222,6 +229,50 @@ function FolderDetailContent({ params }: { params: Promise<{ id: string }> }) {
     } finally {
       setIsUpdatingPublic(false);
     }
+  };
+
+  // Chỉnh sửa thông tin thư mục
+  const handleUpdateFolder = async (formData: CreateFolderFormData) => {
+    if (!folder) return;
+    const success = await updateUserFolder(folderId, {
+      name: formData.name,
+      description: formData.description,
+      isPublic: formData.isPublic,
+    });
+    if (success) {
+      setFolder((prev) =>
+        prev
+          ? {
+              ...prev,
+              name: formData.name,
+              description: formData.description,
+              isPublic: formData.isPublic !== false,
+            }
+          : null
+      );
+      setIsEditFolderOpen(false);
+    }
+  };
+
+  // Xóa thư mục
+  const handleDeleteFolder = () => {
+    if (!folder || !isOwner) return;
+    setConfirmModalConfig({
+      isOpen: true,
+      title: "Xóa thư mục học tập?",
+      message: `Bạn có chắc chắn muốn xóa thư mục "${folder.name}" không? Toàn bộ các học phần bên trong cũng sẽ bị gỡ bỏ.`,
+      confirmText: "Xóa thư mục",
+      cancelText: "Hủy",
+      type: "danger",
+      icon: <Trash2 size={20} className="text-red-600" />,
+      onClose: () => setConfirmModalConfig(null),
+      onConfirm: async () => {
+        setIsDeletingFolder(true);
+        setConfirmModalConfig(null);
+        await deleteUserFolder(folderId);
+        router.push("/my-space");
+      },
+    });
   };
 
   // Tạo học phần mới cho thư mục này
@@ -466,6 +517,29 @@ function FolderDetailContent({ params }: { params: Promise<{ id: string }> }) {
                         <span>{isFolderPublic ? "Công Khai" : "Riêng Tư"}</span>
                       </button>
 
+                      {/* Nút Sửa Thư Mục */}
+                      <button
+                        type="button"
+                        onClick={() => setIsEditFolderOpen(true)}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-all cursor-pointer active:scale-95 shadow-2xs"
+                        title="Chỉnh sửa tên và mô tả thư mục"
+                      >
+                        <Pencil size={14} className="text-slate-500" />
+                        <span>Sửa</span>
+                      </button>
+
+                      {/* Nút Xóa Thư Mục */}
+                      <button
+                        type="button"
+                        onClick={handleDeleteFolder}
+                        disabled={isDeletingFolder}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-semibold transition-all cursor-pointer active:scale-95 shadow-2xs disabled:opacity-50"
+                        title="Xóa thư mục này"
+                      >
+                        <Trash2 size={14} className="text-rose-600" />
+                        <span>Xóa</span>
+                      </button>
+
                       {/* Nút Thêm Học Phần */}
                       <button
                         type="button"
@@ -593,6 +667,17 @@ function FolderDetailContent({ params }: { params: Promise<{ id: string }> }) {
           </div>
         </section>
       </main>
+
+      {/* Modal Chỉnh Sửa Thư Mục */}
+      {isEditFolderOpen && folder && (
+        <CreateFolderModal
+          isOpen={isEditFolderOpen}
+          onClose={() => setIsEditFolderOpen(false)}
+          onSubmit={handleUpdateFolder}
+          initialData={folder}
+          mode="edit"
+        />
+      )}
 
       {/* Modal Tạo Học Phần Mới */}
       <CreateModuleModal

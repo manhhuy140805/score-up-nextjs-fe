@@ -2,25 +2,45 @@
 
 import React, { useState, useEffect } from "react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
-import { FolderPlus, X, Check, Globe, Lock } from "lucide-react";
+import { FolderPlus, FolderEdit, X, Check, Globe, Lock } from "lucide-react";
 import { CreateFolderFormData } from "../types";
+import { UserFolder } from "@/types";
 
 interface CreateFolderModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (data: CreateFolderFormData) => void;
+  initialData?: UserFolder | null;
+  mode?: "create" | "edit";
 }
 
 export function CreateFolderModal({
   isOpen,
   onClose,
-  onSubmit
+  onSubmit,
+  initialData,
+  mode = "create",
 }: CreateFolderModalProps) {
   useBodyScrollLock(isOpen);
 
+  const isEdit = mode === "edit";
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [isPublic, setIsPublic] = useState(true);
+
+  useEffect(() => {
+    if (isOpen) {
+      if (initialData && isEdit) {
+        setName(initialData.name || "");
+        setDescription(initialData.description || "");
+        setIsPublic(initialData.isPublic !== false);
+      } else {
+        setName("");
+        setDescription("");
+        setIsPublic(true);
+      }
+    }
+  }, [isOpen, initialData, isEdit]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -37,9 +57,6 @@ export function CreateFolderModal({
     e.preventDefault();
     if (!name.trim()) return;
     onSubmit({ name: name.trim(), description: description.trim(), isPublic });
-    setName("");
-    setDescription("");
-    setIsPublic(true);
   };
 
   return (
@@ -60,17 +77,19 @@ export function CreateFolderModal({
         <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-blue-50 text-[var(--color-primary)] border border-blue-100/80 flex items-center justify-center shrink-0">
-              <FolderPlus size={18} />
+              {isEdit ? <FolderEdit size={18} /> : <FolderPlus size={18} />}
             </div>
             <div>
               <h2
                 id="folder-modal-title"
                 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight m-0"
               >
-                Tạo Thư Mục Mới
+                {isEdit ? "Chỉnh Sửa Thư Mục" : "Tạo Thư Mục Mới"}
               </h2>
               <p className="text-xs text-slate-500 m-0 mt-0.5">
-                Gom nhóm và phân loại các học phần theo từng chủ đề
+                {isEdit
+                  ? "Cập nhật thông tin và quyền riêng tư của thư mục"
+                  : "Gom nhóm và phân loại các học phần theo từng chủ đề"}
               </p>
             </div>
           </div>
@@ -166,7 +185,7 @@ export function CreateFolderModal({
             className="px-5 py-2.5 rounded-xl bg-[var(--color-primary)] hover:bg-blue-900 text-white font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center gap-2 cursor-pointer active:scale-95"
           >
             <Check size={16} />
-            <span>Tạo Thư Mục</span>
+            <span>{isEdit ? "Lưu Thay Đổi" : "Tạo Thư Mục"}</span>
           </button>
         </div>
       </div>
