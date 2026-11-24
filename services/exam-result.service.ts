@@ -6,6 +6,7 @@ import {
   ExamResultHistory,
   StudyMode,
 } from "@/types";
+import { getExamAnalyticsTrends, computeAnalyticsTrendsFallback } from "./exam.service";
 
 const LOCAL_RESULTS_KEY_PREFIX = "scoreup_user_results_";
 
@@ -276,6 +277,8 @@ export async function saveExamResult(result: ExamResultHistory): Promise<void> {
   });
 }
 
+export { getExamAnalyticsTrends, computeAnalyticsTrendsFallback };
+
 /**
  * Namespace export
  */
@@ -285,4 +288,6 @@ export const examResultService = {
   fetchExamResultById,
   saveExamResult,
   calculateToeicScoreFallback,
+  getExamAnalyticsTrends,
+  computeAnalyticsTrendsFallback,
 };
