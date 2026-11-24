@@ -269,10 +269,12 @@ describe("FE-41: ModuleItems - Quản lý Thẻ Từ vựng trong Học phần (
       assert.strictEqual(capturedPath, "/study-modules/mod-delegate/vocabularies/vocab-555");
     });
 
-    test("addMultipleVocabulariesToModule should delegate each item via REST API", async () => {
-      const capturedPaths: string[] = [];
-      api.post = (async (path: string) => {
-        capturedPaths.push(path);
+    test("addMultipleVocabulariesToModule should delegate via batch REST API", async () => {
+      let capturedPath = "";
+      let capturedBody: any = null;
+      api.post = (async (path: string, body: any) => {
+        capturedPath = path;
+        capturedBody = body;
         return { success: true };
       }) as any;
 
@@ -282,9 +284,8 @@ describe("FE-41: ModuleItems - Quản lý Thẻ Từ vựng trong Học phần (
       ]);
 
       assert.strictEqual(res, true);
-      assert.strictEqual(capturedPaths.length, 2);
-      assert.strictEqual(capturedPaths[0], "/study-modules/mod-multi/vocabularies");
-      assert.strictEqual(capturedPaths[1], "/study-modules/mod-multi/vocabularies");
+      assert.strictEqual(capturedPath, "/study-modules/mod-multi/vocabularies/batch");
+      assert.strictEqual(capturedBody.vocabularies.length, 2);
     });
 
     test("deleteMultipleVocabulariesFromModule should delegate each item via REST API", async () => {

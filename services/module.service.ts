@@ -37,6 +37,7 @@ import {
   addVocabularyToModuleApi,
   updateVocabularyInModuleApi,
   deleteVocabularyFromModuleApi,
+  addBatchVocabulariesToModuleApi,
   CreateVocabularyPayload,
   UpdateVocabularyPayload,
   studyModuleService,
@@ -319,19 +320,14 @@ export async function addVocabularyToModule(
 }
 
 /**
- * THÊM NHIỀU TỪ VỰNG VÀO HỌC PHẦN
+ * THÊM NHIỀU TỪ VỰNG VÀO HỌC PHẦN (BATCH IMPORT QUA REST API)
+ * POST /api/v1/study-modules/:id/vocabularies/batch
  */
 export async function addMultipleVocabulariesToModule(
   moduleId: string,
   vocabList: CreateVocabularyPayload[]
 ): Promise<boolean> {
-  if (!moduleId?.trim() || !Array.isArray(vocabList) || vocabList.length === 0) return false;
-  let allSuccess = true;
-  for (const item of vocabList) {
-    const ok = await addVocabularyToModuleApi(moduleId, item);
-    if (!ok) allSuccess = false;
-  }
-  return allSuccess;
+  return addBatchVocabulariesToModuleApi(moduleId, vocabList);
 }
 
 /**

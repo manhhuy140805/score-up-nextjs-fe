@@ -1,6 +1,20 @@
-import React from "react";
+import React, { useRef, useState } from "react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
-import { Zap, X, Sparkles, Check, Copy, Rocket } from "lucide-react";
+import {
+  Zap,
+  X,
+  Sparkles,
+  Check,
+  Copy,
+  Rocket,
+  FileSpreadsheet,
+  Download,
+  Upload,
+} from "lucide-react";
+import {
+  parseVocabExcelFile,
+  downloadVocabExcelTemplate,
+} from "@/features/my-space/utils/excelParser";
 
 interface BatchVocabModalProps {
   isOpen: boolean;
@@ -27,6 +41,46 @@ export function BatchVocabModal({
 }: BatchVocabModalProps) {
   useBodyScrollLock(isOpen);
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isParsingFile, setIsParsingFile] = useState(false);
+  const [fileMsg, setFileMsg] = useState("");
+  const [isFileError, setIsFileError] = useState(false);
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsParsingFile(true);
+    setFileMsg("");
+    setIsFileError(false);
+
+    try {
+      const items = await parseVocabExcelFile(file);
+      if (items.length === 0) {
+        setIsFileError(true);
+        setFileMsg("Không tìm thấy từ vựng hợp lệ trong file Excel/CSV.");
+        return;
+      }
+
+      const formattedText = items
+        .map(
+          (it) =>
+            `${it.word} - ${it.pos || "n"} - ${it.meaning} - ${it.example || ""} - ${it.exampleVi || ""}`
+        )
+        .join("\n");
+
+      onChangeText(batchText ? `${batchText.trim()}\n${formattedText}` : formattedText);
+      setIsFileError(false);
+      setFileMsg(`Đã trích xuất ${items.length} từ từ file "${file.name}"!`);
+    } catch (err: any) {
+      setIsFileError(true);
+      setFileMsg(err?.message || "Đã xảy ra lỗi khi phân tích file Excel/CSV.");
+    } finally {
+      setIsParsingFile(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -47,6 +101,57 @@ export function BatchVocabModal({
           </button>
         </div>
         <form onSubmit={onSubmit} className="modal-body">
+          {/* EXCEL / CSV IMPORT BAR */}
+          <div className="flex items-center justify-between gap-2 p-2.5 mb-3 bg-slate-50 border border-slate-200/90 rounded-xl text-xs">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <FileSpreadsheet size={16} className="text-emerald-600 shrink-0" />
+              <span className="font-semibold text-slate-700 truncate">Nhập từ tệp Excel / CSV:</span>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={downloadVocabExcelTemplate}
+                className="px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                title="Tải tệp mẫu ScoreUp_Mau_Nhap_Tu_Vung.xlsx"
+              >
+                <Download size={12} />
+                <span>Mẫu .xlsx</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={isParsingFile}
+                onClick={() => fileInputRef.current?.click()}
+                className="px-2.5 py-1 text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-60 shadow-xs"
+              >
+                <Upload size={12} className={isParsingFile ? "animate-bounce" : ""} />
+                <span>{isParsingFile ? "Đang đọc..." : "Chọn file"}</span>
+              </button>
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx, .xls, .csv"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+          </div>
+
+          {fileMsg && (
+            <div
+              className={`p-2 mb-2 text-xs rounded-lg flex items-center gap-1.5 ${
+                isFileError
+                  ? "bg-rose-50 text-rose-700 border border-rose-200"
+                  : "bg-emerald-50 text-emerald-800 border border-emerald-200"
+              }`}
+            >
+              <Check size={13} className={isFileError ? "hidden" : "shrink-0"} />
+              <span>{fileMsg}</span>
+            </div>
+          )}
+
           {/* AI PROMPT HELPER BANNER */}
           <div
             style={{
