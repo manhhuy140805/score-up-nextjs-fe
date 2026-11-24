@@ -586,7 +586,7 @@ Chuyển đổi nút lưu/bỏ lưu thư mục và học phần sang API backend
 
 # [FE-46: Bookmarks] — Xem Danh sách Thư mục & Học phần Đã lưu
 
-- [ ]
+- [x]
 - **Phụ trách:** Han
 - **Branch:** `feat/FE-46-bookmarks-saved-items-view`
 - **Pull Request:** `[FE] FE-46 - Xem Danh sách Thư mục & Học phần Đã lưu`
@@ -601,9 +601,9 @@ Hiển thị danh sách chi tiết các thư mục và học phần đã đánh 
 - Danh sách học phần đã lưu: `GET /api/v1/bookmarks/study-modules`.
 
 ## Acceptance Criteria
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/bookmarks/folders, GET /api/v1/bookmarks/study-modules`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/bookmarks/folders, GET /api/v1/bookmarks/study-modules`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
