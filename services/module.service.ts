@@ -11,9 +11,9 @@ import {
   ALL_VOCAB_STUDY_MODES,
   ALL_REAL_EXAM_STUDY_MODES
 } from "@/types";
-import { db, auth } from "@/lib/firebase";
-import { fetchWordIPA } from "@/lib/ipa";
 import {
+  db,
+  auth,
   collection,
   doc,
   getDoc,
@@ -23,7 +23,8 @@ import {
   deleteDoc,
   query,
   where
-} from "firebase/firestore";
+} from "@/lib/local-db";
+import { fetchWordIPA } from "@/lib/ipa";
 import { removeUndefinedFields } from "./cache.service";
 import { extractReadingArticlesMap } from "@/features/reading/types";
 

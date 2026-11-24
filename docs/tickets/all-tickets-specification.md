@@ -1153,7 +1153,7 @@ Chuyển đổi upload ảnh đại diện và âm thanh sang API Files của Ba
 
 # [FE-50: E2E] — Gỡ bỏ Firebase Client SDK & Nghiệm thu Liên thông Toàn diện
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy & Han
 - **Branch:** `chore/FE-50-remove-firebase-e2e-audit`
 - **Pull Request:** `[FE] FE-50 - Gỡ bỏ Firebase Client SDK & Nghiệm thu Liên thông Toàn diện`
@@ -1170,8 +1170,8 @@ Gỡ bỏ `firebase` và `firebase-admin` khỏi `package.json`, xóa toàn bộ
 - Kiểm thử liên thông toàn bộ 19 luồng giao diện người dùng.
 
 ## Acceptance Criteria
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `Toàn bộ 110 endpoints Backend`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `Toàn bộ 110 endpoints Backend`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---

@@ -1,6 +1,5 @@
 import { UserBookmarks, UserFolder, UserStudyModule } from "@/types";
-import { db, auth } from "@/lib/firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { db, auth, doc, getDoc, setDoc } from "@/lib/local-db";
 import { fetchFolderById, fetchStudyModuleById } from "./module.service";
 import { removeUndefinedFields } from "./cache.service";
 
