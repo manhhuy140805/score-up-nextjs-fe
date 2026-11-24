@@ -1289,7 +1289,7 @@ Cung cấp chức năng cho phép thí sinh làm lại và ôn tập chuyên sâ
 
 # [FE-55: Learn] — Đồng bộ Trạng thái Độ thuộc Từ vựng trong Học phần
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy & Han
 - **Branch:** `feat/FE-55-learn-mastery-persistence`
 - **Pull Request:** `[FE] FE-55 - Đồng bộ Trạng thái Độ thuộc Từ vựng trong Học phần`
@@ -1305,11 +1305,11 @@ Cung cấp chức năng cho phép thí sinh làm lại và ôn tập chuyên sâ
 - Cập nhật trạng thái độ thuộc từ vựng mới qua `PUT /api/v1/study-modules/:id/mastery`.
 
 ## Acceptance Criteria
-- [ ] Kết nối hook useLearnSession với API để lưu trữ và phục hồi trạng thái độ thuộc từ vựng not_studied, familiar, mastered sau mỗi vòng học.
-- [ ] Cập nhật đồng bộ và chính xác qua `PUT /api/v1/study-modules/:id/mastery`.
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/study-modules/:id/mastery, PUT /api/v1/study-modules/:id/mastery`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Kết nối hook useLearnSession với API để lưu trữ và phục hồi trạng thái độ thuộc từ vựng not_studied, familiar, mastered sau mỗi vòng học.
+- [x] Cập nhật đồng bộ và chính xác qua `PUT /api/v1/study-modules/:id/mastery`.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/study-modules/:id/mastery, PUT /api/v1/study-modules/:id/mastery`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 

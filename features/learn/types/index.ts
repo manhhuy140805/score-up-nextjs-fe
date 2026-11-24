@@ -92,7 +92,10 @@ export interface UseLearnSessionReturn {
   accuracyPct?: number;
   timeSpentSeconds?: number;
   updateConfig: (newConfig: Partial<LearnConfig>) => void;
-  startSession: (overrideConfig?: LearnConfig) => void;
+  startSession: (
+    overrideConfig?: LearnConfig,
+    overrideProgress?: Record<number, LearnWordProgress>
+  ) => void;
   submitAnswer: (answer: string) => void;
   skipAsUnknown: () => void;
   acknowledgeCorrection: () => void;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { ToeicTest, Question } from "@/types";
+import { ToeicTest, Question, type UpdateMasteryItemDto } from "@/types";
 import {
   LearnConfig,
   DEFAULT_LEARN_CONFIG,
@@ -23,7 +23,12 @@ import {
   shuffleArray,
 } from "../utils/learnRoundHelper";
 import { playCorrectSound, playIncorrectSound } from "../utils/soundEffects";
-import { fetchTestById, saveExamResult } from "@/services";
+import {
+  fetchTestById,
+  saveExamResult,
+  getModuleMastery,
+  updateModuleMastery,
+} from "@/services";
 import { playSpeechAudio } from "@/features/exam/utils/speech";
 
 /**
@@ -90,7 +95,64 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
 
   const sessionStartTimeRef = useRef<number>(0);
 
-  // 1. Fetch test details on mount / testId change
+  // Helper to sync mastery status to backend
+  const syncMasteryToBackend = useCallback(
+    async (progressToSync?: Record<number, LearnWordProgress>) => {
+      if (!testData || !testData.questions || testData.questions.length === 0) return;
+
+      const cleanId =
+        testData.moduleSetId ||
+        (testData.id.startsWith("custom_module_test_")
+          ? testData.id.replace(/^custom_module_test_/, "")
+          : testData.id);
+
+      if (!cleanId) return;
+
+      const currentProgress = progressToSync || wordProgress;
+      const items: UpdateMasteryItemDto[] = [];
+
+      for (const q of testData.questions) {
+        const prog = currentProgress[q.id];
+        if (!prog) continue;
+
+        const word = (q.word || q.targetWord || q.question || "").trim();
+        const stage = prog.stage;
+        const status =
+          stage === "mastered"
+            ? "mastered"
+            : stage === "familiar"
+            ? "learning"
+            : "not_learned";
+
+        let correctCount = 0;
+        let incorrectCount = 0;
+        prog.history.forEach((h) => {
+          if (h.isCorrect) correctCount++;
+          else incorrectCount++;
+        });
+
+        items.push({
+          itemId: String(q.id),
+          word: word || undefined,
+          stage,
+          status,
+          correctCount,
+          incorrectCount,
+        });
+      }
+
+      if (items.length === 0) return;
+
+      try {
+        await updateModuleMastery(cleanId, { items });
+      } catch (err) {
+        console.warn("Failed to sync module mastery to backend:", err);
+      }
+    },
+    [testData, wordProgress]
+  );
+
+  // 1. Fetch test details on mount / testId change and restore initial mastery
   useEffect(() => {
     let isMounted = true;
     if (!testId) {
@@ -108,8 +170,58 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
             // ignore
           }
         }
-        if (isMounted) {
-          setTestData(data || null);
+        if (isMounted && data) {
+          setTestData(data);
+
+          // Restore initial mastery from backend
+          const cleanModuleId =
+            data.moduleSetId ||
+            (testId.startsWith("custom_module_test_")
+              ? testId.replace(/^custom_module_test_/, "")
+              : testId);
+
+          if (cleanModuleId && data.questions && data.questions.length > 0) {
+            try {
+              const masteryRes = await getModuleMastery(cleanModuleId);
+              if (masteryRes?.data?.items && isMounted) {
+                const itemsMap = masteryRes.data.items;
+                const restoredProgress: Record<number, LearnWordProgress> = {};
+
+                for (const q of data.questions) {
+                  const qKeyId = String(q.id);
+                  const wordKey = (q.word || q.targetWord || q.question || "").trim();
+                  const rawStatus =
+                    itemsMap[qKeyId] ||
+                    itemsMap[wordKey] ||
+                    itemsMap[wordKey.toLowerCase()];
+
+                  let stage: WordMasteryStage = "not_studied";
+                  let streak = 0;
+
+                  if (rawStatus === "mastered") {
+                    stage = "mastered";
+                    streak = 2;
+                  } else if (rawStatus === "learning" || rawStatus === "familiar") {
+                    stage = "familiar";
+                    streak = 1;
+                  }
+
+                  restoredProgress[q.id] = {
+                    stage,
+                    correctStreak: streak,
+                    lastAttemptWrong: false,
+                    history: [],
+                  };
+                }
+
+                setWordProgress(restoredProgress);
+              }
+            } catch (err) {
+              console.warn("Failed to fetch initial module mastery:", err);
+            }
+          }
+        } else if (isMounted) {
+          setTestData(null);
         }
       } catch (err) {
         console.error("Failed to load test data for learn session:", err);
@@ -394,66 +506,83 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
   );
 
   // 2. Start session: partition questions into rounds and populate the first round queue
-  const startSession = useCallback((overrideConfig?: LearnConfig) => {
-    if (!testData || !testData.questions || testData.questions.length === 0) return;
+  const startSession = useCallback(
+    (
+      overrideConfig?: LearnConfig,
+      overrideProgress?: Record<number, LearnWordProgress>
+    ) => {
+      if (!testData || !testData.questions || testData.questions.length === 0) return;
 
-    const activeConfig = overrideConfig || config;
-    const questions = testData.questions;
-    const total = questions.length;
-    // When using smart_hybrid, partition into focused rounds. When selecting a single format (mc_only or written_only), study all terms in one round.
-    const effectiveRoundSize =
-      activeConfig.questionFormat === "smart_hybrid"
-        ? Math.max(1, Math.min(activeConfig.roundSize, total))
-        : total;
-    const newRounds = partitionIntoRounds(questions, effectiveRoundSize);
+      const activeConfig = overrideConfig || config;
+      const questions = testData.questions;
+      const baseProgress = overrideProgress || wordProgress;
 
-    // Initialize progress map
-    const initialProgress: Record<number, LearnWordProgress> = {};
-    for (const q of questions) {
-      initialProgress[q.id] = {
-        stage: "not_studied",
-        correctStreak: 0,
-        lastAttemptWrong: false,
-        history: [],
-      };
-    }
+      // Initialize progress map while retaining any restored progress
+      const initialProgress: Record<number, LearnWordProgress> = {};
+      for (const q of questions) {
+        initialProgress[q.id] = baseProgress[q.id] || {
+          stage: "not_studied",
+          correctStreak: 0,
+          lastAttemptWrong: false,
+          history: [],
+        };
+      }
 
-    setWordProgress(initialProgress);
-    setRounds(newRounds);
-    setCurrentRoundIndex(0);
-    setRoundFirstTryMap({});
-    setLastUserAnswer(null);
-    setIsCorrect(null);
-    setRoundStats(null);
-    sessionStartTimeRef.current = Date.now();
-    setFinalTimeSpent(0);
+      setWordProgress(initialProgress);
 
-    if (newRounds.length > 0 && newRounds[0].length > 0) {
-      const firstRoundQuestions = newRounds[0];
-      const initialQueue = firstRoundQuestions.map((q) => {
-        const qType = getQuestionType(activeConfig.questionFormat, "not_studied");
-        return buildQueueItem(q, qType, questions, activeConfig.promptDirection);
-      });
-      setRoundQueue(initialQueue);
-      setPhase("learning");
+      // Questions to study: prioritize unmastered questions; review all if already 100% mastered
+      const unmasteredQuestions = questions.filter(
+        (q) => (initialProgress[q.id]?.stage || "not_studied") !== "mastered"
+      );
+      const questionsToStudy =
+        unmasteredQuestions.length > 0 ? unmasteredQuestions : questions;
 
-      // Audio autoplay for the very first item if prompt is English
-      if (activeConfig.audioAutoplay && initialQueue.length > 0) {
-        const firstItem = initialQueue[0];
-        if (isPromptInEnglish(firstItem, testData)) {
-          const word = getEnglishWord(firstItem, testData);
-          if (word) {
-            setTimeout(() => {
-              playSpeechAudio(word, "en-US", 1.0);
-            }, 150);
+      const total = questionsToStudy.length;
+      // When using smart_hybrid, partition into focused rounds. When selecting a single format (mc_only or written_only), study all terms in one round.
+      const effectiveRoundSize =
+        activeConfig.questionFormat === "smart_hybrid"
+          ? Math.max(1, Math.min(activeConfig.roundSize, total))
+          : total;
+      const newRounds = partitionIntoRounds(questionsToStudy, effectiveRoundSize);
+
+      setRounds(newRounds);
+      setCurrentRoundIndex(0);
+      setRoundFirstTryMap({});
+      setLastUserAnswer(null);
+      setIsCorrect(null);
+      setRoundStats(null);
+      sessionStartTimeRef.current = Date.now();
+      setFinalTimeSpent(0);
+
+      if (newRounds.length > 0 && newRounds[0].length > 0) {
+        const firstRoundQuestions = newRounds[0];
+        const initialQueue = firstRoundQuestions.map((q) => {
+          const stage = initialProgress[q.id]?.stage || "not_studied";
+          const qType = getQuestionType(activeConfig.questionFormat, stage);
+          return buildQueueItem(q, qType, questions, activeConfig.promptDirection);
+        });
+        setRoundQueue(initialQueue);
+        setPhase("learning");
+
+        // Audio autoplay for the very first item if prompt is English
+        if (activeConfig.audioAutoplay && initialQueue.length > 0) {
+          const firstItem = initialQueue[0];
+          if (isPromptInEnglish(firstItem, testData)) {
+            const word = getEnglishWord(firstItem, testData);
+            if (word) {
+              setTimeout(() => {
+                playSpeechAudio(word, "en-US", 1.0);
+              }, 150);
+            }
           }
         }
+      } else {
+        setRoundQueue([]);
+        setPhase("learning");
       }
-    } else {
-      setRoundQueue([]);
-      setPhase("learning");
-    }
-  }, [testData, config]);
+    },
+    [testData, config, wordProgress]
+  );
 
   // 3. Submit answer: evaluate, update streak/stage, pop or re-append
   const submitAnswer = useCallback(
@@ -638,6 +767,7 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
         setFinalTimeSpent(elapsed);
         setPhase("completed");
         persistExamResult(elapsed);
+        void syncMasteryToBackend();
         return;
       }
 
@@ -682,6 +812,7 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
       });
 
       setPhase("round_summary");
+      void syncMasteryToBackend();
     } else {
       setPhase("learning");
       if (config.audioAutoplay) {
@@ -704,6 +835,7 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
     roundFirstTryMap,
     config,
     persistExamResult,
+    syncMasteryToBackend,
   ]);
 
   // 6. Proceed to next round or complete module
@@ -794,6 +926,7 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
         setFinalTimeSpent(elapsed);
         setPhase("completed");
         persistExamResult(elapsed);
+        void syncMasteryToBackend();
       }
     }
   }, [
@@ -803,6 +936,7 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
     wordProgress,
     config,
     persistExamResult,
+    syncMasteryToBackend,
   ]);
 
   // 7. Retry missed terms in current round
@@ -864,8 +998,19 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
   // 8. Restart module: reset all progress and restart practice session directly
   const restartModule = useCallback(() => {
     if (!testData || !testData.questions) return;
-    startSession();
-  }, [testData, startSession]);
+    const resetProgress: Record<number, LearnWordProgress> = {};
+    for (const q of testData.questions) {
+      resetProgress[q.id] = {
+        stage: "not_studied",
+        correctStreak: 0,
+        lastAttemptWrong: false,
+        history: [],
+      };
+    }
+    setWordProgress(resetProgress);
+    void syncMasteryToBackend(resetProgress);
+    startSession(config, resetProgress);
+  }, [testData, config, syncMasteryToBackend, startSession]);
 
   return {
     loading,
