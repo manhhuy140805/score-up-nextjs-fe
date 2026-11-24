@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Pencil, Target, Loader2, Save } from "lucide-react";
+import Image from "next/image";
+import { Pencil, Target, Loader2, Save, Upload } from "lucide-react";
 import { ProfileState, ProfileActions } from "../types";
 
 interface ProfileAccountTabProps {
@@ -131,6 +132,55 @@ export function ProfileAccountTab({ state, actions }: ProfileAccountTabProps) {
       ) : (
         /* CHẾ ĐỘ CHỈNH SỬA (KHI BẤM NÚT SỬA) */
         <form onSubmit={actions.handleSaveProfile} className="space-y-5 animate-fadeIn">
+          {/* Ảnh đại diện & Tải ảnh nhanh */}
+          <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div
+                className="w-12 h-12 rounded-full overflow-hidden flex items-end justify-center shadow-xs ring-2 ring-[#0B2F64]/10 shrink-0"
+                style={{ backgroundColor: state.selectedBg }}
+              >
+                <Image
+                  src={state.selectedAvatarUrl}
+                  alt="Avatar"
+                  width={48}
+                  height={48}
+                  unoptimized={state.selectedAvatarUrl.startsWith("blob:") || state.selectedAvatarUrl.startsWith("data:")}
+                  className="w-full h-full object-contain object-bottom pointer-events-none"
+                />
+              </div>
+              <div>
+                <span className="text-xs font-bold text-slate-800 block">
+                  Ảnh đại diện học viên
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  {state.customUploaded
+                    ? "Đã chọn ảnh mới từ thiết bị"
+                    : "Tải ảnh từ thiết bị hoặc chọn từ bộ sưu tập mẫu"}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-[#0B2F64] text-[#0B2F64] text-xs font-semibold shadow-2xs transition-all cursor-pointer">
+                <Upload size={13} />
+                <span>Tải ảnh</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={actions.handleCustomImageUpload}
+                  className="hidden"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => actions.setActiveTab("avatar")}
+                className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200 text-xs font-medium transition-colors cursor-pointer"
+              >
+                Mẫu có sẵn
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Họ và tên đầy đủ */}
             <div>

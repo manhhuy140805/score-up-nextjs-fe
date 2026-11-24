@@ -13,3 +13,4 @@ export * from "./test.service";
 export * from "./social.service";
 export * from "./chat.service";
 export * from "./admin.service";
+export * from "./upload.service";

@@ -3,15 +3,16 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, ShieldCheck } from "lucide-react";
-import { ProfileState } from "../types";
+import { ChevronRight, ShieldCheck, Camera } from "lucide-react";
+import { ProfileState, ProfileActions } from "../types";
 
 interface ProfileHeroProps {
   state: ProfileState;
   isAdmin: boolean;
+  actions?: ProfileActions;
 }
 
-export function ProfileHero({ state, isAdmin }: ProfileHeroProps) {
+export function ProfileHero({ state, isAdmin, actions }: ProfileHeroProps) {
   const {
     fullNameInput,
     nicknameInput,
@@ -66,6 +67,17 @@ export function ProfileHero({ state, isAdmin }: ProfileHeroProps) {
                 </div>
               )}
             </div>
+            {actions && (
+              <button
+                type="button"
+                onClick={() => actions.setActiveTab("avatar")}
+                className="absolute inset-0 rounded-full bg-slate-900/40 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center text-white transition-opacity cursor-pointer text-[10px] font-bold gap-1"
+                title="Thay đổi ảnh đại diện"
+              >
+                <Camera size={18} />
+                <span>Đổi ảnh</span>
+              </button>
+            )}
             <span className="absolute bottom-1 right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-[#0B2F64] shadow-xs" title="Đang trực tuyến" />
           </div>
 

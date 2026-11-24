@@ -480,7 +480,7 @@ Giao diện CRUD đề thi, quản lý ngân hàng câu hỏi Part 1-7 và nội
 
 # [FE-49: Upload] — Tải lên Tệp Đa phương tiện (Media & Avatar Upload)
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy & Han
 - **Branch:** `feat/FE-49-media-files-upload`
 - **Pull Request:** `[FE] FE-49 - Tải lên Tệp Đa phương tiện (Media & Avatar Upload)`
@@ -495,9 +495,9 @@ Chuyển đổi upload ảnh đại diện và âm thanh sang API Files của Ba
 - Truy xuất file tĩnh: `GET /api/v1/files/:path`.
 
 ## Acceptance Criteria
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/files/upload, GET /api/v1/files/:path`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/files/upload, GET /api/v1/files/:path`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 

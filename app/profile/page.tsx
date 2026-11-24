@@ -56,7 +56,7 @@ export default function ProfilePage() {
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col justify-between">
       <div>
         <Navbar />
-        <ProfileHero state={state} isAdmin={isAdmin} />
+        <ProfileHero state={state} isAdmin={isAdmin} actions={actions} />
 
         <section className="bg-[#F8FAFC] py-10 min-h-[550px]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
