@@ -672,8 +672,23 @@ export function useExamSession(testId: string) {
       setFirstAttemptAnswers((prev) => ({ ...prev, [currentQ.id]: memorized ? 1 : 0 }));
     }
 
-    setIsCardFlipped(false);
     const nextIdx = currentQuestionIndex + 1;
+
+    // Lưu ngay tiến trình học tức thì lên Backend API (FE-38)
+    const nextUserAnswers = { ...userAnswers, [currentQ.id]: memorized ? 1 : 0 };
+    const start = sessionStartTimeRef.current || Date.now();
+    const timeSpent = Math.max(1, Math.round((Date.now() - start) / 1000));
+
+    void saveExamProgress(testId, {
+      userAnswers: nextUserAnswers,
+      flaggedQuestions,
+      currentQuestionIndex: nextIdx < originalTotalQuestions ? nextIdx : currentQuestionIndex,
+      timeLeft,
+      timeSpentSeconds: timeSpent,
+      studyMode: activeMode,
+    });
+
+    setIsCardFlipped(false);
     if (nextIdx >= originalTotalQuestions) {
       // Đã đi hết 1 vòng học -> Kết thúc bài thi và chuyển sang trang kết quả
       void handleFinishExam(updatedSolved, updatedWrong);
