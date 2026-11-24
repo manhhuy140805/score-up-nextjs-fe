@@ -19,6 +19,7 @@ import {
   ExamResultView,
   ExamTestSheetView,
   ExamTestConfigModal,
+  ExamMatchGame,
 } from "@/features/exam/components";
 
 function ExamContent({ params }: { params: Promise<{ id: string }> }) {
@@ -203,6 +204,18 @@ function ExamContent({ params }: { params: Promise<{ id: string }> }) {
       testData?.id;
     router.push(`/test/${encodeURIComponent(targetDetailId)}`);
   };
+
+  // Chế độ Trò chơi Ghép thẻ (Match Game Mode)
+  if (activeMode === "match") {
+    return (
+      <ExamMatchGame
+        questions={originalQuestionsList}
+        testId={testId}
+        testData={testData}
+        onBack={handleExitTestSheet}
+      />
+    );
+  }
 
   // Chế độ Bài kiểm tra cuộn dọc toàn diện (Quizlet Test Mode)
   if (isTestSheetMode) {
