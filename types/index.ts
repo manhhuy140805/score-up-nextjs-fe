@@ -395,3 +395,53 @@ export interface Conversation {
   [key: string]: unknown;
 }
 
+// ============================================================
+// TOEIC Analytics & Score Trends (FE-57)
+// ============================================================
+
+export type TimeRangeFilter = "7d" | "30d" | "all";
+
+export interface ScoreTrendPoint {
+  id?: string;
+  testId?: string;
+  testTitle?: string;
+  date: string;
+  listeningScore: number;
+  readingScore: number;
+  totalScore: number;
+  accuracyPct?: number;
+}
+
+export interface PartAccuracyBreakdown {
+  part: number;
+  partName: string;
+  section: "listening" | "reading";
+  totalQuestions: number;
+  correctCount: number;
+  accuracyPct: number;
+}
+
+export interface WeakPartRecommendation {
+  part: number;
+  partName: string;
+  section: "listening" | "reading";
+  accuracyPct: number;
+  recommendationReason: string;
+  targetPracticeUrl: string;
+}
+
+export interface ExamAnalyticsTrendsResponse {
+  timeRange: TimeRangeFilter;
+  trends: ScoreTrendPoint[];
+  partBreakdown: PartAccuracyBreakdown[];
+  weakParts: WeakPartRecommendation[];
+  summary: {
+    totalExams: number;
+    averageTotalScore: number;
+    highestTotalScore: number;
+    averageListeningScore: number;
+    averageReadingScore: number;
+  };
+}
+
+

@@ -1339,7 +1339,7 @@ Kết nối widget linh vật ScoryCompanionWidget và trang /mascot với dữ 
 
 # [FE-57: Analytics] — Biểu đồ Xu hướng Điểm TOEIC & Khuyến nghị Ôn tập theo Part
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy & Han
 - **Branch:** `feat/FE-57-toeic-analytics-part-recommendations`
 - **Pull Request:** `[FE] FE-57 - Biểu đồ Xu hướng Điểm TOEIC & Khuyến nghị Ôn tập theo Part`
@@ -1355,9 +1355,9 @@ Xây dựng biểu đồ xu hướng điểm số TOEIC hai kỹ năng Listening
 - Hiển thị khối "Điểm yếu cần khắc phục": phân tích 2 Part có tỷ lệ đúng thấp nhất kèm nút bấm mở ngay đề thi/học phần tương ứng để ôn tập.
 
 ## Acceptance Criteria
-- [ ] Biểu đồ hiển thị mượt mà trên cả Desktop và Mobile với dữ liệu thời gian thực.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Biểu đồ hiển thị mượt mà trên cả Desktop và Mobile với dữ liệu thời gian thực.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
