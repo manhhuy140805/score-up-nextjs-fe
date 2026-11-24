@@ -41,7 +41,7 @@
 - Produces:
   - Unit tests validating flashcard grading logic, immediate persistence call, and redirect route formatting
 
-- [ ] **Step 1: Write failing unit tests for flashcard grading and progress saving**
+- [x] **Step 1: Write failing unit tests for flashcard grading and progress saving**
 
 Tạo file `tests/flashcard-mode.test.ts` kiểm thử các trường hợp:
 1. `saveExamProgress` gửi payload `{ userAnswers, flaggedQuestions, currentQuestionIndex, timeLeft, timeSpentSeconds, studyMode: "flashcard" }` lên API backend.
@@ -49,7 +49,7 @@ Tạo file `tests/flashcard-mode.test.ts` kiểm thử các trường hợp:
 3. Đánh dấu Chưa nhớ (memorized: false) cập nhật `userAnswers[qId] = 0`, đưa vào `wrongQuestionIds`.
 4. Logic chuyển tiếp thông minh của `ModuleRedirect`: nhận diện query `mode=flashcard` để tạo URL đích `/exam/:id?mode=flashcard`.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npx tsx --test tests/flashcard-mode.test.ts`
 Expected: FAIL trước khi hoàn thiện logic tích hợp.
@@ -73,7 +73,7 @@ Expected: FAIL trước khi hoàn thiện logic tích hợp.
   - Immediate progress persistence on card grade
   - Smart redirect for `/module/[id]?mode=flashcard`
 
-- [ ] **Step 1: Update `ExamFlashcard.tsx` to play audio on flip to back**
+- [x] **Step 1: Update `ExamFlashcard.tsx` to play audio on flip to back**
 
 1. Khai báo `prevFlippedRef = useRef(isCardFlipped)`.
 2. Bổ sung `useEffect`:
@@ -87,7 +87,7 @@ Expected: FAIL trước khi hoàn thiện logic tích hợp.
    ```
 3. Đảm bảo cấu trúc CSS 3D: `perspective: 1200px`, `transform-style: preserve-3d`, và class `is-flipped`.
 
-- [ ] **Step 2: Update `useExamSession.tsx` to persist progress immediately on grade**
+- [x] **Step 2: Update `useExamSession.tsx` to persist progress immediately on grade**
 
 Trong hàm `handleFlashcardGrade(memorized: boolean)`:
 1. Tính `nextUserAnswers = { ...userAnswers, [currentQ.id]: memorized ? 1 : 0 }`.
@@ -104,18 +104,18 @@ Trong hàm `handleFlashcardGrade(memorized: boolean)`:
    });
    ```
 
-- [ ] **Step 3: Update `app/module/[id]/page.tsx` with smart query redirect**
+- [x] **Step 3: Update `app/module/[id]/page.tsx` with smart query redirect**
 
 1. Nhận `searchParams?: Promise<{ mode?: string; [key: string]: string | undefined }>`.
 2. Kiểm tra nếu `resolvedQuery.mode === "flashcard"`, redirect đến `/exam/${encodeURIComponent(resolved.id)}${suffix}`.
 3. Nếu không, redirect đến `/test/${encodeURIComponent(resolved.id)}${suffix}`.
 
-- [ ] **Step 4: Run unit tests to verify they pass**
+- [x] **Step 4: Run unit tests to verify they pass**
 
 Run: `npx tsx --test tests/flashcard-mode.test.ts`
 Expected: PASS toàn bộ các test cases.
 
-- [ ] **Step 5: Commit Task 2 changes**
+- [x] **Step 5: Commit Task 2 changes**
 
 ```bash
 git add features/exam/components/ExamFlashcard.tsx features/exam/hooks/useExamSession.tsx app/module/[id]/page.tsx tests/flashcard-mode.test.ts
@@ -129,22 +129,22 @@ git commit -m "feat(studymodes): implement 3D flashcard flip audio, immediate pr
 **Files:**
 - Modify: `docs/superpowers/plans/2026-11-24-fe-38-flashcard-flip-mode.md`
 
-- [ ] **Step 1: Run complete test suite and TypeScript check**
+- [x] **Step 1: Run complete test suite and TypeScript check**
 
 Run: `npm test ; npx tsc --noEmit`
 Expected: 100% tests pass, 0 type errors.
 
-- [ ] **Step 2: Verify zero Firestore queries in flashcard progress flow**
+- [x] **Step 2: Verify zero Firestore queries in flashcard progress flow**
 
 Run: `git grep -n "saveExamProgress"`
 Expected: Sử dụng API REST Backend `POST /api/v1/exam-progress`.
 
-- [ ] **Step 3: Verify PR size limits**
+- [x] **Step 3: Verify PR size limits**
 
 Run: `git diff --stat origin/main...HEAD`
 Expected: $\le 15$ files, product code diff $\le 400$ lines.
 
-- [ ] **Step 4: Push branch and create Pull Request**
+- [x] **Step 4: Push branch and create Pull Request**
 
 1. Đẩy branch lên GitHub: `git push -u origin feat/FE-38-flashcard-flip-mode`.
 2. Tạo file nội dung PR `temp_pr_body.md` và chạy `gh pr create --title "[FE] FE-38 - Chế độ Học Flashcard Lật Thẻ 3D & Phát âm" --body-file temp_pr_body.md`.
