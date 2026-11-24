@@ -92,7 +92,7 @@ export function ProfileAvatarTab({ state, actions }: ProfileAvatarTabProps) {
           </div>
 
           <p className="text-[11px] text-slate-400">
-            Định dạng hỗ trợ: JPG, PNG, WEBP (tối đa 5MB). Tính năng lưu trữ đám mây sẽ sớm hoàn thiện.
+            Định dạng hỗ trợ: JPG, PNG, WEBP (tối đa 5MB). Ảnh được tải lên và lưu trữ an toàn trên máy chủ ScoreUp.
           </p>
 
           {customUploaded && (

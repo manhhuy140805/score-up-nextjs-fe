@@ -8,6 +8,7 @@ import {
   UseProfileParams
 } from "../types";
 import { profileService } from "../services/profile.service";
+import { uploadService } from "@/services/upload.service";
 import {
   BOY_AVATARS,
   GIRL_AVATARS,
@@ -52,6 +53,7 @@ export function useProfile({
   const [selectedBg, setSelectedBg] = useState(initialBg);
   const [targetScore, setTargetScore] = useState("750");
   const [customUploaded, setCustomUploaded] = useState(false);
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
 
   // Feedback states
   const [isSaving, setIsSaving] = useState(false);
@@ -135,8 +137,9 @@ export function useProfile({
 
     const previewUrl = URL.createObjectURL(file);
     setSelectedAvatarUrl(previewUrl);
+    setPendingAvatarFile(file);
     setCustomUploaded(true);
-    setSuccessMsg("Đã chọn ảnh xem trước! Nhấn 'Lưu ảnh đại diện' để áp dụng.");
+    setSuccessMsg("Đã chọn ảnh xem trước! Nhấn 'Lưu ảnh đại diện' để tải lên máy chủ.");
 
     setTimeout(() => {
       setSuccessMsg("");
@@ -146,6 +149,7 @@ export function useProfile({
   // Khôi phục avatar về mẫu mặc định
   const handleResetToDefaultAvatar = () => {
     setSelectedAvatarUrl(gender === "boy" ? BOY_AVATARS[0] : GIRL_AVATARS[0]);
+    setPendingAvatarFile(null);
     setCustomUploaded(false);
   };
 
@@ -160,6 +164,7 @@ export function useProfile({
   // Chọn mẫu avatar mặc định
   const handleSelectDefaultAvatar = (url: string) => {
     setSelectedAvatarUrl(url);
+    setPendingAvatarFile(null);
     setCustomUploaded(false);
   };
 
@@ -167,6 +172,7 @@ export function useProfile({
   const handleSelectGender = (newGender: "boy" | "girl") => {
     setGender(newGender);
     setSelectedAvatarUrl(newGender === "boy" ? BOY_AVATARS[0] : GIRL_AVATARS[0]);
+    setPendingAvatarFile(null);
     setCustomUploaded(false);
   };
 
@@ -178,9 +184,28 @@ export function useProfile({
     setErrorMsg("");
 
     try {
+      let finalAvatarUrl = selectedAvatarUrl;
+
+      // Nếu có tệp ảnh mới tải lên từ máy tính, gửi lên backend qua uploadService
+      if (pendingAvatarFile) {
+        try {
+          const uploadedUrl = await uploadService.uploadAvatar(pendingAvatarFile);
+          if (uploadedUrl) {
+            finalAvatarUrl = uploadedUrl;
+            setSelectedAvatarUrl(uploadedUrl);
+            setPendingAvatarFile(null);
+          }
+        } catch (uploadErr) {
+          console.error("Lỗi khi tải ảnh đại diện lên máy chủ:", uploadErr);
+          setErrorMsg("Không thể tải ảnh lên máy chủ. Vui lòng kiểm tra kết nối!");
+          setIsSaving(false);
+          return;
+        }
+      }
+
       const finalFullName = fullNameInput.trim();
       const finalNickname = nicknameInput.trim() || finalFullName || "User";
-      const fullPhotoURL = buildAvatarPhotoURL(selectedAvatarUrl, selectedBg);
+      const fullPhotoURL = buildAvatarPhotoURL(finalAvatarUrl, selectedBg);
 
       await profileService.updateUserProfile(updateUserProfile, {
         nickname: finalNickname,
@@ -222,6 +247,7 @@ export function useProfile({
       selectedAvatarUrl,
       selectedBg,
       customUploaded,
+      pendingAvatarFile,
       stats,
       loadingStats,
       isSaving,

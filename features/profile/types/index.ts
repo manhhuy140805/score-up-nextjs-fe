@@ -26,6 +26,7 @@ export interface ProfileState {
   selectedAvatarUrl: string;
   selectedBg: string;
   customUploaded: boolean;
+  pendingAvatarFile: File | null;
 
   // Thống kê học tập & phản hồi
   stats: UserLearningStats;
