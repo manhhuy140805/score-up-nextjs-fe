@@ -135,58 +135,13 @@ export async function updateToeicTestQuestionsInFirestore(
 }
 
 /**
- * Helper ID tiến trình
+ * 3. TIẾN TRÌNH LÀM BÀI DỞ DANG (FE-28: Ủy nhiệm hoàn toàn sang exam-progress.service)
  */
-function getProgressDocId(testId: string): string {
-  const currentUser = auth.currentUser;
-  const userIdentifier = currentUser ? currentUser.uid : "guest_session";
-  return `${userIdentifier}_${testId}`;
-}
-
-/**
- * 3. LƯU TIẾN TRÌNH LÀM BÀI DỞ DANG
- */
-export async function saveExamProgress(testId: string, progress: ExamProgress): Promise<void> {
-  try {
-    const docId = getProgressDocId(testId);
-    const progressDocRef = doc(db, "exam_progress", docId);
-    const currentUser = auth.currentUser;
-
-    await setDoc(progressDocRef, {
-      testId,
-      userId: currentUser ? currentUser.uid : "guest",
-      ...progress,
-      updatedAt: new Date().toISOString()
-    }, { merge: true });
-  } catch (err) {
-    console.warn("Error saving exam progress to Firebase:", err);
-  }
-}
-
-export async function getExamProgress(testId: string): Promise<ExamProgress | null> {
-  try {
-    const docId = getProgressDocId(testId);
-    const progressDocRef = doc(db, "exam_progress", docId);
-    const snap = await getDoc(progressDocRef);
-
-    if (snap.exists()) {
-      return snap.data() as ExamProgress;
-    }
-  } catch (err) {
-    console.warn("Error reading exam progress from Firebase:", err);
-  }
-  return null;
-}
-
-export async function clearExamProgress(testId: string): Promise<void> {
-  try {
-    const docId = getProgressDocId(testId);
-    const progressDocRef = doc(db, "exam_progress", docId);
-    await deleteDoc(progressDocRef);
-  } catch (err) {
-    console.warn("Error clearing exam progress on Firebase:", err);
-  }
-}
+export {
+  saveExamProgress,
+  getExamProgress,
+  clearExamProgress,
+} from "./exam-progress.service";
 
 /**
  * 4. LƯU KẾT QUẢ BÀI THI
