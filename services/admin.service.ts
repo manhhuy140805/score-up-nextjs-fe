@@ -2,7 +2,7 @@
 // 🛡️ ADMIN PORTAL & SYSTEM DASHBOARD SERVICE (FE-16)
 // ============================================================
 
-import { api } from "@/lib/api-client";
+import { api, AppException } from "@/lib/api-client";
 import {
   UserProfile,
   ToeicTest,
@@ -326,26 +326,82 @@ export async function unlockAdminUser(userId: string): Promise<boolean> {
   return true;
 }
 
-/**
- * Lấy danh sách lịch sử làm bài thi toàn hệ thống
- * Endpoint: GET /api/v1/admin/exam-results
- */
-export async function getAdminExamResults(
-  limit = 80
-): Promise<ExamResultHistory[]> {
-  const results = await api.get<ExamResultHistory[]>("/admin/exam-results", {
-    params: { limit },
-  });
-  return Array.isArray(results) ? results : [];
+export interface GetAdminExamResultsParams {
+  limit?: number;
+  page?: number;
+  search?: string;
+  testId?: string;
+  userId?: string;
+  [key: string]: unknown;
+}
+
+export interface GetAdminStudyModulesParams {
+  limit?: number;
+  page?: number;
+  search?: string;
+  isPublic?: boolean;
+  [key: string]: unknown;
 }
 
 /**
- * Lấy danh sách học phần công khai toàn hệ thống
+ * Lấy danh sách lịch sử làm bài thi toàn hệ thống (FE-18)
+ * Endpoint: GET /api/v1/admin/exam-results
+ */
+export async function getAdminExamResults(
+  optionsOrLimit: number | GetAdminExamResultsParams = 80
+): Promise<ExamResultHistory[]> {
+  const params =
+    typeof optionsOrLimit === "number"
+      ? { limit: optionsOrLimit }
+      : optionsOrLimit;
+
+  const res = await api.get<
+    | ExamResultHistory[]
+    | { results?: ExamResultHistory[]; data?: ExamResultHistory[] }
+  >("/admin/exam-results", { params });
+
+  if (Array.isArray(res)) return res;
+  if (res && typeof res === "object") {
+    if (Array.isArray(res.results)) return res.results;
+    if (Array.isArray(res.data)) return res.data;
+  }
+  return [];
+}
+
+/**
+ * Lấy danh sách học phần công khai toàn hệ thống (FE-18)
  * Endpoint: GET /api/v1/admin/study-modules
  */
-export async function getAdminStudyModules(): Promise<UserStudyModule[]> {
-  const modules = await api.get<UserStudyModule[]>("/admin/study-modules");
-  return Array.isArray(modules) ? modules : [];
+export async function getAdminStudyModules(
+  params?: GetAdminStudyModulesParams
+): Promise<UserStudyModule[]> {
+  const res = await api.get<
+    | UserStudyModule[]
+    | { modules?: UserStudyModule[]; data?: UserStudyModule[] }
+  >("/admin/study-modules", { params });
+
+  if (Array.isArray(res)) return res;
+  if (res && typeof res === "object") {
+    if (Array.isArray(res.modules)) return res.modules;
+    if (Array.isArray(res.data)) return res.data;
+  }
+  return [];
+}
+
+/**
+ * Xóa hoặc gỡ học phần vi phạm khỏi hệ thống (FE-18)
+ * Endpoint: DELETE /api/v1/admin/study-modules/:id
+ */
+export async function deleteAdminStudyModule(moduleId: string): Promise<boolean> {
+  const trimmed = moduleId ? moduleId.trim() : "";
+  if (!trimmed) {
+    throw new AppException("Module ID is required to delete", {
+      status: 400,
+      code: "INVALID_MODULE_ID",
+    });
+  }
+  await api.delete(`/admin/study-modules/${encodeURIComponent(trimmed)}`);
+  return true;
 }
 
 /**
@@ -435,6 +491,7 @@ export const adminService = {
   unlockUser: unlockAdminUser,
   getExamResults: getAdminExamResults,
   getStudyModules: getAdminStudyModules,
+  deleteStudyModule: deleteAdminStudyModule,
   createTest: createAdminTest,
   updateTestMetadata: updateAdminTestMetadata,
   deleteTest: deleteAdminTest,
