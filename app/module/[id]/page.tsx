@@ -2,9 +2,24 @@ import { redirect } from "next/navigation";
 
 export default async function ModuleRedirect({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<{ mode?: string; [key: string]: string | undefined }>;
 }) {
   const resolved = await params;
-  redirect(`/test/${encodeURIComponent(resolved.id)}`);
+  const resolvedQuery = searchParams ? await searchParams : {};
+  const queryParts: string[] = [];
+  Object.entries(resolvedQuery).forEach(([key, val]) => {
+    if (val !== undefined && val !== "") {
+      queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
+    }
+  });
+  const suffix = queryParts.length > 0 ? `?${queryParts.join("&")}` : "";
+
+  if (resolvedQuery.mode === "flashcard") {
+    redirect(`/exam/${encodeURIComponent(resolved.id)}${suffix}`);
+  }
+
+  redirect(`/test/${encodeURIComponent(resolved.id)}${suffix}`);
 }

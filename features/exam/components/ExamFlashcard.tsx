@@ -106,6 +106,15 @@ export function ExamFlashcard({
     }
   }, [currentQuestionIndex, autoPlayAudio, englishWord, onPlayAudio]);
 
+  // Tự động phát âm audio chuẩn khi lật sang mặt sau của thẻ (FE-38)
+  const prevFlippedRef = useRef(isCardFlipped);
+  useEffect(() => {
+    if (!prevFlippedRef.current && isCardFlipped) {
+      onPlayAudio();
+    }
+    prevFlippedRef.current = isCardFlipped;
+  }, [isCardFlipped, onPlayAudio]);
+
   // Close settings popover on click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
