@@ -191,6 +191,8 @@ export function ResultSummaryCard({
             {totalNeedingPractice > 0 && onRetakeWrongOnly && (
               <button
                 type="button"
+                data-testid="retake-wrong-button"
+                aria-label="Luyện tập lại các câu sai"
                 onClick={onRetakeWrongOnly}
                 className="h-10 px-4 rounded-xl bg-[#0B2F64] hover:bg-[#071F43] text-white text-xs font-bold transition-all active:scale-98 cursor-pointer flex items-center gap-1.5"
               >
@@ -508,6 +510,8 @@ export function ResultSummaryCard({
               {totalNeedingPractice > 0 && onRetakeWrongOnly && (
                 <button
                   type="button"
+                  data-testid="retake-wrong-button"
+                  aria-label="Luyện tập lại các câu sai"
                   onClick={onRetakeWrongOnly}
                   className="h-10 sm:h-11 px-3 sm:px-4 rounded-xl bg-[#0B2F64] hover:bg-[#071F43] text-white text-xs sm:text-[13px] font-bold shadow-xs transition-all active:scale-98 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >

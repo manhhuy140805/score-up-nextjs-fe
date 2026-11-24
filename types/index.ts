@@ -444,4 +444,35 @@ export interface ExamAnalyticsTrendsResponse {
   };
 }
 
+// ============================================================
+// 🎯 FE-54 / BE-23 RETAKE WRONG QUESTIONS DTOs
+// ============================================================
+
+export interface WrongQuestionDto {
+  id: number;
+  part: number;
+  partName?: string;
+  question: string;
+  options: string[];
+  answer: number;
+  userSelected: number | null;
+  explanation: string;
+  audioUrl?: string;
+  imageUrl?: string;
+  questionNumber?: number;
+  distractors?: string[];
+}
+
+export interface WrongQuestionsDataDto {
+  resultId: string;
+  testId: string;
+  totalWrong: number;
+  questions: WrongQuestionDto[];
+}
+
+export interface WrongQuestionsResponseDto {
+  statusCode: number;
+  message: string;
+  data: WrongQuestionsDataDto;
+}
 

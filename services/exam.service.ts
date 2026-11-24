@@ -91,6 +91,8 @@ export {
   saveExamResult,
   fetchUserExamResults,
   submitExamResult,
+  fetchExamResultById,
+  getWrongQuestions,
 } from "./exam-result.service";
 
 /**

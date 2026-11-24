@@ -95,6 +95,7 @@ function ExamContent({ params }: { params: Promise<{ id: string }> }) {
     handlePromptStopExam,
     handleRetake,
     handleRetakeWrongOnly,
+    isRetakeSession,
     playbackRate,
     setPlaybackRate,
   } = useExamSession(testId);
@@ -481,6 +482,7 @@ function ExamContent({ params }: { params: Promise<{ id: string }> }) {
           filterType={filterType}
           activeMode={activeMode}
           timeSpentSeconds={timeSpentSeconds}
+          isRetakeSession={isRetakeSession}
           onFilterChange={setFilterType}
           onRetake={handleRetake}
           onRetakeWrongOnly={handleRetakeWrongOnly}
