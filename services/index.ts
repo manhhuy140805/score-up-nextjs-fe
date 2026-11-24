@@ -1,6 +1,18 @@
 export * from "./cache.service";
 export * from "./exam.service";
 export * from "./module.service";
+export * from "./study-module.service";
+export {
+  fetchUserModules,
+  createStudyModule,
+  updateStudyModule,
+  updateStudyModuleMetadata,
+  deleteStudyModule,
+  updateModulePublicStatus,
+  studyModuleService,
+  type CreateStudyModulePayload,
+  type UpdateStudyModulePayload,
+} from "./study-module.service";
 export * from "./folder.service";
 export {
   fetchUserFolders,

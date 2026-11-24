@@ -25,6 +25,17 @@ import {
   CommunityFolderItem,
 } from "./folder.service";
 import {
+  fetchUserModules as fetchUserModulesApi,
+  createStudyModule as createStudyModuleApi,
+  updateStudyModule as updateStudyModuleApi,
+  updateStudyModuleMetadata as updateStudyModuleMetadataApi,
+  deleteStudyModule as deleteStudyModuleApi,
+  updateModulePublicStatus as updateModulePublicStatusApi,
+  studyModuleService,
+  CreateStudyModulePayload,
+  UpdateStudyModulePayload,
+} from "./study-module.service";
+import {
   db,
   auth,
   collection,
@@ -97,29 +108,17 @@ export async function fetchModulesByFolder(folderId: string): Promise<UserStudyM
 }
 
 /**
- * NẠP TOÀN BỘ HỌC PHẦN CỦA NGƯỜI DÙNG HIỆN TẠI
+ * NẠP TOÀN BỘ HỌC PHẦN CỦA NGƯỜI DÙNG HIỆN TẠI (FE-35)
+ * Chuyển giao hoàn toàn sang REST API: GET /api/v1/study-modules
  */
 export async function fetchUserModules(): Promise<UserStudyModule[]> {
-  const currentUser = auth.currentUser;
-  if (!currentUser) return [];
-
-  try {
-    const modulesCol = collection(db, "user_modules");
-    const q = query(modulesCol, where("userId", "==", currentUser.uid));
-    const snapshot = await getDocs(q);
-
-    const modules: UserStudyModule[] = [];
-    snapshot.forEach((d) => {
-      modules.push({ ...(d.data() as UserStudyModule), id: d.id });
-    });
-
-    return modules.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  } catch (err) {
-    console.error("Error fetching all user modules:", err);
-    return [];
-  }
+  return fetchUserModulesApi();
 }
 
+/**
+ * TẠO MỚI HỌC PHẦN (FE-35)
+ * Chuyển giao hoàn toàn sang REST API: POST /api/v1/study-modules
+ */
 export async function createStudyModule(
   folderId: string,
   title: string,
@@ -128,104 +127,32 @@ export async function createStudyModule(
   moduleType: "vocabulary" | "real_exam" = "vocabulary",
   isPublic: boolean = true
 ): Promise<UserStudyModule | null> {
-  const currentUser = auth.currentUser;
-  if (!currentUser) return null;
-
-  try {
-    const moduleId = `module_${Date.now()}`;
-    const authorName =
-      currentUser.displayName || currentUser.email?.split("@")[0] || "Cá nhân";
-    const newModule: UserStudyModule = {
-      id: moduleId,
-      folderId,
-      userId: currentUser.uid,
-      authorName,
-      title: title.trim(),
-      description: description?.trim() || "",
-      moduleType,
-      isPublic: isPublic !== false,
-      allowedModes:
-        allowedModes && allowedModes.length > 0
-          ? allowedModes
-          : moduleType === "real_exam"
-            ? ALL_REAL_EXAM_STUDY_MODES
-            : ALL_VOCAB_STUDY_MODES,
-      vocabularies: [],
-      mcQuestions: [],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await setDoc(moduleDocRef, removeUndefinedFields(newModule));
-    return newModule;
-  } catch (err) {
-    console.error("Error creating study module:", err);
-    return null;
-  }
+  return createStudyModuleApi(folderId, title, allowedModes, description, moduleType, isPublic);
 }
 
+/**
+ * BẬT/TẮT CHIA SẺ CÔNG KHAI HỌC PHẦN (FE-35)
+ * Chuyển giao hoàn toàn sang REST API: PATCH /api/v1/study-modules/:id/public
+ */
 export async function updateModulePublicStatus(
   moduleId: string,
   isPublic: boolean
 ): Promise<boolean> {
-  try {
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await setDoc(
-      moduleDocRef,
-      removeUndefinedFields({
-        isPublic,
-        updatedAt: new Date().toISOString()
-      }),
-      { merge: true }
-    );
-
-    // Cập nhật cả đề thi synced nếu có
-    const testDocRef = doc(db, "tests", `custom_module_test_${moduleId}`);
-    await setDoc(
-      testDocRef,
-      removeUndefinedFields({
-        isPublic,
-        updatedAt: new Date().toISOString()
-      }),
-      { merge: true }
-    );
-
-    return true;
-  } catch (err) {
-    console.error("Error updating module public status:", err);
-    return false;
-  }
+  return updateModulePublicStatusApi(moduleId, isPublic);
 }
 
+/**
+ * CẬP NHẬT THÔNG TIN HỌC PHẦN (FE-35)
+ * Chuyển giao hoàn toàn sang REST API: PUT /api/v1/study-modules/:id
+ */
 export async function updateStudyModuleMetadata(
   moduleId: string,
-  data: {
-    title?: string;
-    description?: string;
-    isPublic?: boolean;
-    allowedModes?: StudyMode[];
-  }
+  data: UpdateStudyModulePayload
 ): Promise<boolean> {
-  try {
-    const payload = removeUndefinedFields({
-      ...data,
-      updatedAt: new Date().toISOString()
-    });
-
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await setDoc(moduleDocRef, payload, { merge: true });
-
-    // Cập nhật cả đề thi synced nếu có
-    const testDocRef = doc(db, "tests", `custom_module_test_${moduleId}`);
-    await setDoc(testDocRef, payload, { merge: true });
-
-    return true;
-  } catch (err) {
-    console.error("Error updating study module metadata:", err);
-    return false;
-  }
+  return updateStudyModuleMetadataApi(moduleId, data);
 }
+
+export const updateStudyModule = updateStudyModuleMetadata;
 
 /**
  * LƯU BÀI ĐỌC (READING ARTICLE) CHO HỌC PHẦN (THEO CẤP ĐỘ A1-A2, A1-B2, B2-C1)
@@ -342,18 +269,12 @@ export async function autoGenerateAndSaveReadingArticle(
   }
 }
 
+/**
+ * XÓA HỌC PHẦN (FE-35)
+ * Chuyển giao hoàn toàn sang REST API: DELETE /api/v1/study-modules/:id
+ */
 export async function deleteStudyModule(moduleId: string): Promise<boolean> {
-  try {
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await deleteDoc(moduleDocRef);
-
-    const testDocRef = doc(db, "tests", `custom_module_test_${moduleId}`);
-    await deleteDoc(testDocRef);
-    return true;
-  } catch (err) {
-    console.error("Error deleting study module:", err);
-    return false;
-  }
+  return deleteStudyModuleApi(moduleId);
 }
 
 export async function fetchStudyModuleById(moduleId: string): Promise<UserStudyModule | null> {
