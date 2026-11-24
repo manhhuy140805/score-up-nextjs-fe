@@ -33,14 +33,14 @@
 **Files:**
 - Create: `tests/community-folders.test.ts`
 
-- [ ] **Step 1.1: Write failing unit tests for `fetchCommunityFolders`**
+- [x] **Step 1.1: Write failing unit tests for `fetchCommunityFolders`**
   - Test 1: Successful API call with direct array response returns `CommunityFolderItem[]` and verifies endpoint is `/community/folders`.
   - Test 2: Successful API call with envelope `{ data: [...] }` unwraps properly and writes to `localStorage`.
   - Test 3: API failure falls back to `localStorage` cache if available.
   - Test 4: API failure with empty cache falls back to 5 default seed folders (`getDefaultCommunitySeedFolders`).
   - Test 5: Fallback functions safely even when `localStorage` throws an exception or is unavailable.
 
-- [ ] **Step 1.2: Run test suite to verify tests fail initially (Red)**
+- [x] **Step 1.2: Run test suite to verify tests fail initially (Red)**
   - Run `npm test -- tests/community-folders.test.ts`.
   - Expect failure because `fetchCommunityFolders` in `folder.service.ts` is not yet implemented or imported.
 
@@ -53,7 +53,7 @@
 - Modify: `services/module.service.ts`
 - Modify: `services/index.ts`
 
-- [ ] **Step 2.1: Implement `CommunityFolderItem`, cache helpers, seed folders & `fetchCommunityFolders` in `services/folder.service.ts`**
+- [x] **Step 2.1: Implement `CommunityFolderItem`, cache helpers, seed folders & `fetchCommunityFolders` in `services/folder.service.ts`**
   - Define `export interface CommunityFolderItem extends UserFolder { modulesCount?: number; questionsCount?: number; authorName?: string; }`.
   - Add `LOCAL_COMMUNITY_FOLDERS_KEY = "scoreup_community_folders"`.
   - Add `saveLocalCommunityFolders(list: CommunityFolderItem[]): void`.
@@ -62,19 +62,19 @@
   - Implement `fetchCommunityFolders(): Promise<CommunityFolderItem[]>`.
   - Add to `folderService` export object.
 
-- [ ] **Step 2.2: Delegate in `services/module.service.ts` and remove Firestore queries**
+- [x] **Step 2.2: Delegate in `services/module.service.ts` and remove Firestore queries**
   - Import `fetchCommunityFolders as fetchCommunityFoldersApi` from `./folder.service`.
   - Replace implementation of `fetchCommunityFolders()` in `services/module.service.ts` with direct delegation: `return fetchCommunityFoldersApi();`.
   - Remove all lines querying Firestore `user_modules` and `users` in `fetchCommunityFolders()`.
 
-- [ ] **Step 2.3: Re-export in `services/index.ts`**
+- [x] **Step 2.3: Re-export in `services/index.ts`**
   - Add `fetchCommunityFolders`, `getDefaultCommunitySeedFolders` and `CommunityFolderItem` to exports.
 
-- [ ] **Step 2.4: Run unit tests to verify they pass (Green)**
+- [x] **Step 2.4: Run unit tests to verify they pass (Green)**
   - Run `npm test -- tests/community-folders.test.ts`.
   - Confirm all tests pass.
 
-- [ ] **Step 2.5: Commit Task 2 changes**
+- [x] **Step 2.5: Commit Task 2 changes**
   - `git add services/folder.service.ts services/module.service.ts services/index.ts tests/community-folders.test.ts`
   - `git commit -m "feat(folders): implement fetchCommunityFolders REST API and eradicate Firestore queries"`
 
@@ -87,12 +87,12 @@
 - Verify: `features/community-tests/components/CommunityFoldersSection.tsx`
 - Verify: `app/community-tests/page.tsx`
 
-- [ ] **Step 3.1: Verify hook and UI component data flow**
+- [x] **Step 3.1: Verify hook and UI component data flow**
   - Verify that `useCommunityTests` receives community folders seamlessly and search filtering works.
   - Verify `CommunityFoldersSection` pagination and responsive carousel.
   - Confirm `/folder/:id` link on `CommunityFolderCard` functions and allows bookmarking.
 
-- [ ] **Step 3.2: Verify TypeScript types**
+- [x] **Step 3.2: Verify TypeScript types**
   - Run `npx tsc --noEmit`.
   - Fix any type errors or warnings.
 
@@ -103,18 +103,18 @@
 **Files:**
 - Review: `docs/superpowers/plans/2026-11-24-fe-34-community-folders-discovery.md`
 
-- [ ] **Step 4.1: Comprehensive test & type check**
+- [x] **Step 4.1: Comprehensive test & type check**
   - Run `npm test`.
   - Run `npx tsc --noEmit`.
   - Confirm 0 failures and 0 type errors.
 
-- [ ] **Step 4.2: Firebase eradication verification**
+- [x] **Step 4.2: Firebase eradication verification**
   - Run `git grep -n 'user_modules' services/module.service.ts` to ensure 0 folder queries remain.
 
-- [ ] **Step 4.3: Diff and PR size check**
+- [x] **Step 4.3: Diff and PR size check**
   - Run `git diff --stat origin/main...HEAD`.
   - Verify files changed ≤ 15, product lines diff ≤ 400.
 
-- [ ] **Step 4.4: Push branch & create Pull Request**
+- [x] **Step 4.4: Push branch & create Pull Request**
   - `git push -u origin feat/FE-34-community-folders-discovery`
   - Create PR with title `[FE] FE-34 - Khám phá Thư mục Học tập Cộng đồng` using `gh pr create`.
