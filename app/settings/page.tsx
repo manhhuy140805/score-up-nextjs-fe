@@ -514,7 +514,7 @@ export default function SettingsPage() {
                 <div className="bg-white rounded-2xl p-6 text-[#64748B] text-xs space-y-2 border border-[#0B2F64]/8 shadow-xs">
                   <p className="font-extrabold text-[#0B2F64] uppercase tracking-wider">ScoreUp TOEIC Web App</p>
                   <p>Phiên bản hệ thống: <strong>v2.4.0 (EdTech Modern)</strong></p>
-                  <p>Môi trường lưu trữ: Firestore Cloud Database & Firebase Auth</p>
+                  <p>Môi trường lưu trữ: ScoreUp Backend API Cloud & JWT Auth</p>
                 </div>
               </div>
             </div>

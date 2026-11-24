@@ -83,7 +83,7 @@ export default function Footer({ compact = false }: FooterProps) {
         </div>
 
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-white/60 gap-3">
-          <p>© 2026 ScoreUp TOEIC Master (Firebase Edition). Mọi quyền được bảo lưu.</p>
+          <p>© 2026 ScoreUp TOEIC Master. Mọi quyền được bảo lưu.</p>
           <p>Chúc bạn luyện TOEIC hiệu quả và tiến bộ mỗi ngày.</p>
         </div>
       </div>

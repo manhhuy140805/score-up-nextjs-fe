@@ -3,11 +3,11 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  fetchAllTestsFromFirebase,
+  fetchAllTestsMetadata,
+  fetchCategories,
   getLocalCachedTests,
-  fetchAllCategoriesFromFirestore,
   DEFAULT_CATEGORIES,
-} from "@/lib/storage";
+} from "@/services";
 import { DEFAULT_TOEIC_TESTS, DEFAULT_VOCABULARY_TESTS } from "@/data";
 import { ToeicTest, CategoryItem, StudyMode } from "@/types";
 import { VocabularyCategoryTab, UseVocabularyReturn } from "../types";
@@ -70,8 +70,8 @@ export function useVocabulary(): UseVocabularyReturn {
       // 2. Fetch dữ liệu mới nhất từ Firebase trong background
       try {
         const [testsData, catsData] = await Promise.all([
-          fetchAllTestsFromFirebase(true),
-          fetchAllCategoriesFromFirestore(),
+          fetchAllTestsMetadata(true),
+          fetchCategories(),
         ]);
 
         if (!isMounted) return;

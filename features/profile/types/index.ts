@@ -1,5 +1,5 @@
 import React from "react";
-import { AuthUser as FirebaseUser } from "@/context/AuthContext";
+import { AuthUser } from "@/context/AuthContext";
 import { UserLearningStats, UserProfile } from "@/types";
 
 export type ProfileTab = "stats" | "history" | "account" | "avatar";
@@ -55,7 +55,7 @@ export interface ProfileActions {
 }
 
 export interface UseProfileParams {
-  user: FirebaseUser | null;
+  user: AuthUser | null;
   profile: UserProfile | null;
   isAdmin: boolean;
   updateUserProfile: (displayName: string, photoURL?: string, fullName?: string, bio?: string) => Promise<void>;
