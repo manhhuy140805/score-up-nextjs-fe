@@ -1,8 +1,12 @@
 "use client";
 
-import React from "react";
+import React, { useState, useMemo } from "react";
 import { X, Star, Send } from "lucide-react";
-import { UserAnswers, FlaggedQuestions } from "@/types";
+import { UserAnswers, FlaggedQuestions, Question } from "@/types";
+import {
+  getPartStats,
+  filterPaletteQuestions,
+} from "../utils/examPaletteHelpers";
 
 interface ExamQuestionPaletteProps {
   totalQuestions: number;
@@ -11,6 +15,7 @@ interface ExamQuestionPaletteProps {
   flaggedQuestions: FlaggedQuestions;
   isSimulationMode: boolean;
   questionIds?: number[];
+  questions?: Question[];
   solvedQuestionIds?: Set<number>;
   wrongQuestionIds?: Set<number>;
   onJumpToQuestion: (index: number) => void;
@@ -25,12 +30,15 @@ export function ExamQuestionPalette({
   flaggedQuestions = {},
   isSimulationMode,
   questionIds,
+  questions,
   solvedQuestionIds,
   wrongQuestionIds,
   onJumpToQuestion,
   onSubmitExam,
   onClose,
 }: ExamQuestionPaletteProps) {
+  const [activePartTab, setActivePartTab] = useState<number>(0);
+
   const safeAnswers = userAnswers || {};
   const safeFlags = flaggedQuestions || {};
   const answeredCount = Object.keys(safeAnswers).filter((k) => {
@@ -38,6 +46,21 @@ export function ExamQuestionPalette({
     return val !== undefined && val !== null && String(val).trim() !== "";
   }).length;
   const flaggedCount = Object.values(safeFlags).filter(Boolean).length;
+
+  const partStats = useMemo(() => {
+    if (!questions || questions.length === 0) return null;
+    return getPartStats(questions, safeAnswers);
+  }, [questions, safeAnswers]);
+
+  const displayList = useMemo(() => {
+    if (questions && questions.length > 0) {
+      return filterPaletteQuestions(questions, activePartTab);
+    }
+    return Array.from({ length: totalQuestions }, (_, idx) => ({
+      question: { id: questionIds ? questionIds[idx] : idx + 1 } as Question,
+      originalIndex: idx,
+    }));
+  }, [questions, activePartTab, totalQuestions, questionIds]);
 
   return (
     <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 sm:p-4 shadow-academic-card flex flex-col h-full">
@@ -47,7 +70,7 @@ export function ExamQuestionPalette({
       )}
 
       {/* PALETTE HEADER */}
-      <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-100">
+      <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-slate-100">
         <div>
           <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0B2F64] m-0">
             Danh sách câu hỏi
@@ -74,64 +97,114 @@ export function ExamQuestionPalette({
         )}
       </div>
 
-      {/* PALETTE QUESTION GRID */}
-      <div className="flex-1 overflow-y-auto max-h-[48vh] sm:max-h-[420px] pr-1">
-        <div className="grid grid-cols-5 gap-1.5 sm:gap-1.5">
-          {Array.from({ length: totalQuestions }, (_, idx) => {
-            const qId = questionIds ? questionIds[idx] : idx + 1;
-            const ansVal = safeAnswers[qId];
-            const isAnswered =
-              ansVal !== undefined && ansVal !== null && String(ansVal).trim() !== "";
-            const isCurrent = idx === currentQuestionIndex;
-            const isFlagged = !!safeFlags[qId];
-
-            let buttonClass = "bg-white text-slate-600 border-slate-200 hover:border-slate-300";
-
-            if (!isSimulationMode) {
-              if (solvedQuestionIds?.has(qId)) {
-                buttonClass = "bg-emerald-50 text-emerald-800 border-slate-200 font-bold";
-              } else if (wrongQuestionIds?.has(qId)) {
-                buttonClass = "bg-rose-50 text-rose-800 border-slate-200 font-bold";
-              } else if (isAnswered) {
-                buttonClass = "bg-blue-50 text-[#0B2F64] border-slate-200 font-bold";
-              }
-            } else {
-              if (isAnswered) {
-                buttonClass = "bg-blue-50 text-[#0B2F64] border-slate-200 font-bold";
-              }
-            }
-
-            if (isCurrent) {
-              buttonClass = `${buttonClass} ring-2 ring-[#0B2F64] shadow-xs`;
-              if (!isAnswered) {
-                buttonClass = "bg-[#0B2F64] text-white border-transparent shadow-2xs font-extrabold ring-2 ring-[#0B2F64]/40";
-              }
-            }
-
+      {/* 7 PART TABS (PART 1 -> PART 7) */}
+      {partStats && (
+        <div className="flex items-center gap-1 overflow-x-auto pb-2 mb-2 scrollbar-none border-b border-slate-100 text-xs">
+          <button
+            type="button"
+            onClick={() => setActivePartTab(0)}
+            className={`px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+              activePartTab === 0
+                ? "bg-[#0B2F64] text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Tất cả
+          </button>
+          {[1, 2, 3, 4, 5, 6, 7].map((p) => {
+            const stat = partStats[p];
+            if (!stat || stat.total === 0) return null;
+            const isTabActive = activePartTab === p;
             return (
               <button
-                key={idx}
+                key={p}
                 type="button"
-                onClick={() => onJumpToQuestion(idx)}
-                className={`h-8 sm:h-8.5 rounded-lg border text-xs flex items-center justify-center relative transition-all cursor-pointer font-numeric ${buttonClass}`}
-                title={`Câu ${idx + 1}${isFlagged ? " (Đã cắm cờ)" : ""}${
-                  !isSimulationMode && solvedQuestionIds?.has(qId)
-                    ? " - Đúng"
-                    : !isSimulationMode && wrongQuestionIds?.has(qId)
-                    ? " - Sai"
-                    : ""
+                onClick={() => setActivePartTab(p)}
+                className={`px-2 py-1 rounded-md text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer flex items-center gap-1 ${
+                  isTabActive
+                    ? "bg-[#0B2F64] text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
-                <span>{idx + 1}</span>
-                {isFlagged && (
-                  <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-amber-400 flex items-center justify-center text-white shadow-2xs">
-                    <Star size={8} fill="currentColor" />
-                  </span>
-                )}
+                <span>P{p}</span>
+                <span
+                  className={`text-[9px] px-1 py-0.2 rounded font-normal ${
+                    isTabActive ? "bg-white/20 text-white" : "bg-white text-slate-500"
+                  }`}
+                >
+                  {stat.answered}/{stat.total}
+                </span>
               </button>
             );
           })}
         </div>
+      )}
+
+      {/* PALETTE QUESTION GRID */}
+      <div className="flex-1 overflow-y-auto max-h-[48vh] sm:max-h-[420px] pr-1">
+        {displayList.length === 0 ? (
+          <div className="text-center py-6 text-xs text-slate-400">
+            Không có câu hỏi nào trong Part này.
+          </div>
+        ) : (
+          <div className="grid grid-cols-5 gap-1.5 sm:gap-1.5">
+            {displayList.map(({ question, originalIndex }) => {
+              const qId = question.id;
+              const ansVal = safeAnswers[qId];
+              const isAnswered =
+                ansVal !== undefined && ansVal !== null && String(ansVal).trim() !== "";
+              const isCurrent = originalIndex === currentQuestionIndex;
+              const isFlagged = !!safeFlags[qId];
+
+              let buttonClass = "bg-white text-slate-600 border-slate-200 hover:border-slate-300";
+
+              if (!isSimulationMode) {
+                if (solvedQuestionIds?.has(qId)) {
+                  buttonClass = "bg-emerald-50 text-emerald-800 border-slate-200 font-bold";
+                } else if (wrongQuestionIds?.has(qId)) {
+                  buttonClass = "bg-rose-50 text-rose-800 border-slate-200 font-bold";
+                } else if (isAnswered) {
+                  buttonClass = "bg-blue-50 text-[#0B2F64] border-slate-200 font-bold";
+                }
+              } else {
+                if (isAnswered) {
+                  buttonClass = "bg-blue-50 text-[#0B2F64] border-slate-200 font-bold";
+                }
+              }
+
+              if (isCurrent) {
+                buttonClass = `${buttonClass} ring-2 ring-[#0B2F64] shadow-xs`;
+                if (!isAnswered) {
+                  buttonClass =
+                    "bg-[#0B2F64] text-white border-transparent shadow-2xs font-extrabold ring-2 ring-[#0B2F64]/40";
+                }
+              }
+
+              return (
+                <button
+                  key={originalIndex}
+                  type="button"
+                  onClick={() => onJumpToQuestion(originalIndex)}
+                  className={`h-8 sm:h-8.5 rounded-lg border text-xs flex items-center justify-center relative transition-all cursor-pointer font-numeric ${buttonClass}`}
+                  title={`Câu ${originalIndex + 1}${isFlagged ? " (Đã cắm cờ)" : ""}${
+                    !isSimulationMode && solvedQuestionIds?.has(qId)
+                      ? " - Đúng"
+                      : !isSimulationMode && wrongQuestionIds?.has(qId)
+                      ? " - Sai"
+                      : ""
+                  }`}
+                >
+                  <span>{originalIndex + 1}</span>
+                  {isFlagged && (
+                    <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-amber-400 flex items-center justify-center text-white shadow-2xs">
+                      <Star size={8} fill="currentColor" />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* PALETTE LEGEND */}
