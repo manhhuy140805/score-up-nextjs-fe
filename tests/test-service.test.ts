@@ -5,6 +5,7 @@ import {
   testService,
   fetchTests,
   fetchAllTestsMetadata,
+  fetchTestById,
   QueryToeicTestParams,
 } from "../services/test.service";
 import { DEFAULT_TOEIC_TESTS } from "../data";
@@ -167,9 +168,89 @@ describe("testService - FE-25 Tests Library Pagination & Search", () => {
   });
 
   describe("testService - Service Object Export", () => {
-    test("should provide testService namespace with fetchTests and fetchAllTestsMetadata", () => {
+    test("should provide testService namespace with fetchTests, fetchAllTestsMetadata and fetchTestById", () => {
       assert.equal(typeof testService.fetchTests, "function");
       assert.equal(typeof testService.fetchAllTestsMetadata, "function");
+      assert.equal(typeof testService.fetchTestById, "function");
+    });
+  });
+
+  describe("fetchTestById - Single Test Detail API with Cache & Fallback", () => {
+    test("should call GET /tests/:id and cache the result in memory", async () => {
+      let capturedUrl = "";
+      const mockTest: ToeicTest = {
+        id: "ets-2024-test-1",
+        title: "ETS TOEIC 2024 Test 1",
+        category: "ETS TOEIC",
+        difficulty: "Khó",
+        timeLimit: 120,
+        authorName: "ScoreUp Team",
+        questions: [
+          {
+            id: 1,
+            part: 1,
+            partName: "Part 1: Photographs",
+            question: "Look at the image and choose the best statement.",
+            options: ["A", "B", "C", "D"],
+            answer: 0,
+            explanation: "Choice A accurately describes the photo.",
+          },
+        ],
+      };
+
+      api.get = (async (url: string) => {
+        capturedUrl = url;
+        return mockTest;
+      }) as any;
+
+      const result = await fetchTestById("ets-2024-test-1");
+
+      assert.equal(capturedUrl, "/tests/ets-2024-test-1");
+      assert.ok(result);
+      assert.equal(result?.id, "ets-2024-test-1");
+      assert.equal(result?.title, "ETS TOEIC 2024 Test 1");
+      assert.equal(result?.questions.length, 1);
+    });
+
+    test("should return from in-memory cache if test_<id> is already cached without extra API call", async () => {
+      let apiCallCount = 0;
+      const cachedTest: ToeicTest = {
+        id: "mem-test-cached",
+        title: "In-Memory Cached Test",
+        questions: [],
+      };
+      setToMemoryCache("test_mem-test-cached", cachedTest);
+
+      api.get = (async () => {
+        apiCallCount++;
+        return null;
+      }) as any;
+
+      const result = await fetchTestById("mem-test-cached");
+
+      assert.equal(apiCallCount, 0, "API should not be called when cached in memory");
+      assert.equal(result?.id, "mem-test-cached");
+      assert.equal(result?.title, "In-Memory Cached Test");
+    });
+
+    test("should fallback to DEFAULT_TOEIC_TESTS when backend API fails", async () => {
+      api.get = (async () => {
+        throw new AppException("Test not found or Server 500", { status: 500 });
+      }) as any;
+
+      const defaultId = DEFAULT_TOEIC_TESTS[0].id;
+      const result = await fetchTestById(defaultId);
+
+      assert.ok(result, "Should fallback to default test");
+      assert.equal(result?.id, defaultId);
+    });
+
+    test("should return null when id is empty or invalid", async () => {
+      const result1 = await fetchTestById("");
+      const result2 = await fetchTestById("   ");
+
+      assert.equal(result1, null);
+      assert.equal(result2, null);
     });
   });
 });
