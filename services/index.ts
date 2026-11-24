@@ -11,6 +11,9 @@ export {
   updateFolderPublicStatus,
   fetchFolderModules,
   getSampleModulesForSeedFolder,
+  fetchCommunityFolders,
+  getDefaultCommunitySeedFolders,
+  type CommunityFolderItem,
   folderService,
 } from "./folder.service";
 export * from "./category.service";
