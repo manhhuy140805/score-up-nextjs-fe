@@ -282,8 +282,10 @@ export async function fetchTestById(id: string): Promise<ToeicTest | null> {
       updateSingleLocalTest(testData);
       return testData;
     }
-  } catch (err) {
-    console.warn(`Failed to fetch test ${cleanId} from backend API, using fallback:`, err);
+  } catch (err: any) {
+    if (err?.status !== 404 && err?.response?.status !== 404) {
+      console.warn(`Failed to fetch test ${cleanId} from backend API, using fallback:`, err);
+    }
   }
 
   // 3. Fallback sang LocalStorage Cache hoặc bộ đề mặc định DEFAULT_TOEIC_TESTS

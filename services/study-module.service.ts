@@ -857,8 +857,10 @@ export async function getModuleMastery(
       `/study-modules/${encodeURIComponent(cleanId)}/mastery`
     );
     return res;
-  } catch (err) {
-    console.warn(`Failed to get module mastery for ${cleanId}:`, err);
+  } catch (err: any) {
+    if (err?.status !== 404 && err?.response?.status !== 404) {
+      console.warn(`Failed to get module mastery for ${cleanId}:`, err);
+    }
     return null;
   }
 }
