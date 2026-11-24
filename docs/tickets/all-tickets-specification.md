@@ -384,7 +384,7 @@ Bảo vệ phân quyền `app/admin/` chỉ cho role admin và hiển thị tổ
 
 # [FE-17: Admin] — Admin Quản lý Người dùng, Phân quyền RBAC & Khóa TK
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-17-admin-users-rbac-lock`
 - **Pull Request:** `[FE] FE-17 - Admin Quản lý Người dùng, Phân quyền RBAC & Khóa TK`
@@ -400,9 +400,9 @@ Giao diện quản lý toàn bộ thành viên trong `app/admin/users/page.tsx`.
 - Khóa/Mở khóa tài khoản: `POST /api/v1/admin/users/:id/lock` và `POST /:id/unlock`.
 
 ## Acceptance Criteria
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /admin/users, PATCH /:id/role, POST /:id/lock, POST /:id/unlock`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /admin/users, PATCH /:id/role, POST /:id/lock, POST /:id/unlock`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
