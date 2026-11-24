@@ -4,6 +4,8 @@ import { getSampleModulesForSeedFolder } from "./folder.service";
 import {
   UserStudyModule,
   StudyMode,
+  ReadingArticle,
+  ReadingLevel,
   ALL_VOCAB_STUDY_MODES,
   ALL_REAL_EXAM_STUDY_MODES,
 } from "@/types";
@@ -388,6 +390,38 @@ export async function fetchCommunityModules(
 }
 
 /**
+ * LƯU BÀI ĐỌC HIỂU (READING ARTICLE) CHO HỌC PHẦN QUA REST API
+ * PUT /api/v1/study-modules/:id/reading-articles
+ */
+export async function saveStudyModuleReadingArticleApi(
+  moduleId: string,
+  article: ReadingArticle,
+  level: ReadingLevel = "A1-B2"
+): Promise<boolean> {
+  const cleanId = moduleId?.trim();
+  if (!cleanId) return false;
+
+  const updatedAt = new Date().toISOString();
+  const articleWithLevel: ReadingArticle = {
+    ...article,
+    level,
+    updatedAt,
+  };
+
+  try {
+    const payload = {
+      readingArticle: articleWithLevel,
+      level,
+    };
+    await api.put(`/study-modules/${encodeURIComponent(cleanId)}/reading-articles`, payload);
+    return true;
+  } catch (err) {
+    console.warn("Backend saveStudyModuleReadingArticleApi failed:", err);
+    return false;
+  }
+}
+
+/**
  * Namespace export
  */
 export const studyModuleService = {
@@ -399,4 +433,5 @@ export const studyModuleService = {
   updateModulePublicStatus,
   cloneTestToStudyModule,
   fetchCommunityModules,
+  saveStudyModuleReadingArticleApi,
 };

@@ -33,6 +33,7 @@ import {
   updateModulePublicStatus as updateModulePublicStatusApi,
   cloneTestToStudyModule as cloneTestToStudyModuleApi,
   fetchCommunityModules as fetchCommunityModulesApi,
+  saveStudyModuleReadingArticleApi,
   studyModuleService,
   CreateStudyModulePayload,
   UpdateStudyModulePayload,
@@ -160,71 +161,14 @@ export const updateStudyModule = updateStudyModuleMetadata;
 
 /**
  * LƯU BÀI ĐỌC (READING ARTICLE) CHO HỌC PHẦN (THEO CẤP ĐỘ A1-A2, A1-B2, B2-C1)
+ * ĐÃ ĐƯỢC CHUYỂN ĐỔI SANG GỌI REST API: PUT /api/v1/study-modules/:id/reading-articles
  */
 export async function saveStudyModuleReadingArticle(
   moduleId: string,
   article: ReadingArticle,
   level: ReadingLevel = "A1-B2"
 ): Promise<boolean> {
-  try {
-    const updatedAt = new Date().toISOString();
-    const articleWithLevel: ReadingArticle = {
-      ...article,
-      level,
-      updatedAt,
-    };
-
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    const testDocRef = doc(db, "tests", `custom_module_test_${moduleId}`);
-
-    // Đọc toàn bộ bài đọc hiện có từ module và test để bảo tồn tất cả các cấp độ
-    let existingMap: Partial<Record<ReadingLevel, ReadingArticle>> = {};
-    try {
-      const snap = await getDoc(moduleDocRef);
-      if (snap.exists()) {
-        existingMap = extractReadingArticlesMap(snap.data());
-      }
-    } catch (e) {
-      console.warn("Could not read module doc prior to saving reading article:", e);
-    }
-
-    try {
-      const testSnap = await getDoc(testDocRef);
-      if (testSnap.exists()) {
-        const testMap = extractReadingArticlesMap(testSnap.data());
-        existingMap = { ...testMap, ...existingMap };
-      }
-    } catch {
-      // ignore
-    }
-
-    // Ghép bài đọc mới vào map chuẩn
-    existingMap[level] = articleWithLevel;
-
-    const payload = removeUndefinedFields({
-      readingArticles: existingMap,
-      [`readingArticles.${level}`]: articleWithLevel,
-      readingArticle: articleWithLevel,
-      updatedAt,
-    });
-
-    await setDoc(moduleDocRef, payload, { merge: true });
-
-    // Đồng bộ sang test custom_module_test_${moduleId} nếu đã có
-    try {
-      const testSnap = await getDoc(testDocRef);
-      if (testSnap.exists()) {
-        await setDoc(testDocRef, payload, { merge: true });
-      }
-    } catch {
-      // Bỏ qua nếu chưa tồn tại đề thi tương ứng
-    }
-
-    return true;
-  } catch (err) {
-    console.error("Error saving reading article for study module:", err);
-    return false;
-  }
+  return saveStudyModuleReadingArticleApi(moduleId, article, level);
 }
 
 /**
