@@ -1,4 +1,4 @@
-# ĐẶC TẢ CHI TIẾT 50 TICKETS FRONTEND SCORE UP TOEIC (FE-01 ĐẾN FE-50)
+# ĐẶC TẢ CHI TIẾT 55 TICKETS FRONTEND SCORE UP TOEIC (FE-01 ĐẾN FE-55)
 ## Bao phủ 100% (110/110) Backend API Endpoints & Chuyển đổi Kiến trúc Decoupling
 
 ---
@@ -1173,5 +1173,142 @@ Gỡ bỏ `firebase` và `firebase-admin` khỏi `package.json`, xóa toàn bộ
 - [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `Toàn bộ 110 endpoints Backend`.
 - [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
 - [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-51: Auth] — Chuẩn hóa Thông báo Lỗi Xác thực & Banner Linh vật Scory
+
+- [ ]
+- **Phụ trách:** Huy & Han
+- **Branch:** `feat/FE-51-auth-notifications-and-banner`
+- **Pull Request:** `[FE] FE-51 - Chuẩn hóa Thông báo Lỗi Xác thực & Banner Linh vật Scory`
+- **Labels:** `module: auth`, `type: feature`, `priority: high`
+- **Backend API tương ứng:** `POST /api/v1/auth/login, POST /api/v1/auth/send-register-otp, POST /api/v1/auth/verify-register-otp, POST /api/v1/auth/register`
+
+## Description
+Chuẩn hóa cơ chế hiển thị thông báo lỗi xác thực từ Backend NestJS và tích hợp banner linh vật Scory tương tác với giao diện Việt hóa hoàn chỉnh trong AuthModal.
+
+## Requirements
+- Bắt các mã lỗi NestJS: `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `EMAIL_ALREADY_EXISTS`, `RATE_LIMIT_EXCEEDED`, `INVALID_OTP` và hiển thị thông báo tiếng Việt thân thiện chuẩn mẫu.
+- Tích hợp banner linh vật Scory tương tác trên cột trái AuthModal kèm các lời thoại động sinh động.
+- Việt hóa toàn bộ tiêu đề cột trái, nhãn form và lời thoại của linh vật Scory.
+- Xử lý các luồng xác thực: `POST /api/v1/auth/login`, `POST /api/v1/auth/send-register-otp`, `POST /api/v1/auth/verify-register-otp`, `POST /api/v1/auth/register`.
+
+## Acceptance Criteria
+- [ ] Bắt chính xác mã lỗi NestJS (`INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `EMAIL_ALREADY_EXISTS`, `RATE_LIMIT_EXCEEDED`, `INVALID_OTP`) và hiển thị thông báo tiếng Việt thân thiện chuẩn mẫu.
+- [ ] Việt hóa toàn bộ tiêu đề cột trái và lời thoại Scory trong AuthModal.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `POST /api/v1/auth/login, POST /api/v1/auth/send-register-otp, POST /api/v1/auth/verify-register-otp, POST /api/v1/auth/register`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-52: Navigation] — Khôi phục Trang Chi tiết Bài thi / Học phần Hợp nhất (/test/[id])
+
+- [ ]
+- **Phụ trách:** Huy
+- **Branch:** `feat/FE-52-unified-test-module-detail`
+- **Pull Request:** `[FE] FE-52 - Khôi phục Trang Chi tiết Bài thi / Học phần Hợp nhất (/test/[id])`
+- **Labels:** `module: test-detail`, `type: architecture`, `priority: critical`
+- **Backend API tương ứng:** `GET /api/v1/tests/:id, GET /api/v1/study-modules/:id`
+
+## Description
+Khôi phục route `/test/[id]` thành trang chi tiết bài thi / học phần hợp nhất (Unified Test Detail), đồng thời chuyển giao diện phòng thi độc lập sang route `/exam/[id]`.
+
+## Requirements
+- Khôi phục route `/test/[id]` thành Unified Test Detail với FlashcardPreview 3D, StudyModesSection và 3 chế độ xem Cards/Table/Compact.
+- Chuyển phòng thi độc lập về route `/exam/[id]`.
+- Thiết lập chuyển hướng mượt cho `/test-detail/[id]` và `/module/[id]` về `/test/[id]`.
+- Tải dữ liệu bài thi hoặc học phần tương ứng qua `GET /api/v1/tests/:id` và `GET /api/v1/study-modules/:id`.
+
+## Acceptance Criteria
+- [ ] Khôi phục `/test/[id]` thành Unified Test Detail với FlashcardPreview 3D, StudyModesSection, 3 chế độ xem Cards/Table/Compact.
+- [ ] Chuyển phòng thi về `/exam/[id]`, đảm bảo luồng làm bài và nộp bài hoạt động ổn định.
+- [ ] Thiết lập chuyển hướng mượt cho `/test-detail/[id]` và `/module/[id]` về `/test/[id]`.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/tests/:id, GET /api/v1/study-modules/:id`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-53: Learn] — Hiệu ứng Hạt lửa & Chuỗi Streak Linh vật Scory trong Chế độ Học
+
+- [ ]
+- **Phụ trách:** Han
+- **Branch:** `feat/FE-53-learn-gamification-streak`
+- **Pull Request:** `[FE] FE-53 - Hiệu ứng Hạt lửa & Chuỗi Streak Linh vật Scory trong Chế độ Học`
+- **Labels:** `module: learn`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/tests/:id, GET /api/v1/study-modules/:id`
+
+## Description
+Tích hợp cơ chế Gamification vào Chế độ Học với huy hiệu chuỗi streak Scory, hiệu ứng canvas hạt lửa cháy và nâng cấp màn hình tổng kết vòng học chi tiết.
+
+## Requirements
+- Tích hợp `ScoryStreakBadge` hiển thị chuỗi câu trả lời đúng liên tiếp.
+- Tích hợp hiệu ứng hạt lửa bay `ScoryEmberCanvas` kích hoạt khi streak >= 3.
+- Phát âm thanh chúc mừng tại các mốc kỷ lục streak (milestone 5/10/15).
+- Nâng cấp `LearnRoundSummary` hiển thị đầy đủ từ loại tiếng Việt, phiên âm IPA, câu ví dụ kèm dịch.
+
+## Acceptance Criteria
+- [ ] Tích hợp `ScoryStreakBadge`, `ScoryEmberCanvas` hạt lửa bay khi streak >= 3.
+- [ ] Phát âm thanh milestone 5/10/15 đúng thời điểm với khả năng bật/tắt linh hoạt.
+- [ ] Nâng cấp `LearnRoundSummary` hiển thị đầy đủ từ loại tiếng Việt, phiên âm IPA, câu ví dụ kèm dịch.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/tests/:id, GET /api/v1/study-modules/:id`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-54: Exam] — Chức năng Ôn luyện lại các Câu trả lời Sai (Retake Mistakes)
+
+- [ ]
+- **Phụ trách:** Huy & Han
+- **Branch:** `feat/FE-54-failed-questions-retake`
+- **Pull Request:** `[FE] FE-54 - Chức năng Ôn luyện lại các Câu trả lời Sai (Retake Mistakes)`
+- **Labels:** `module: exam`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/exam-results/:id/wrong-questions, POST /api/v1/exam-results`
+
+## Description
+Cung cấp chức năng cho phép thí sinh làm lại và ôn tập chuyên sâu các câu trả lời sai trực tiếp từ màn hình kết quả thi.
+
+## Requirements
+- Kích hoạt nút 'Luyện tập lại câu sai' trên `ExamResultView` khi `totalNeedingPractice > 0`.
+- Lấy danh sách câu hỏi làm sai từ API `GET /api/v1/exam-results/:id/wrong-questions`.
+- Khởi tạo phòng thi ôn tập chỉ gồm tập câu hỏi sai.
+- Chấm điểm và lưu kết quả ôn tập thông qua `POST /api/v1/exam-results`.
+
+## Acceptance Criteria
+- [ ] Kích hoạt nút Luyện tập lại câu sai trên ExamResultView khi totalNeedingPractice > 0.
+- [ ] Khởi tạo phòng thi ôn tập chỉ gồm tập câu hỏi sai.
+- [ ] Chấm điểm và ghi nhận kết quả thi ôn tập chính xác qua `POST /api/v1/exam-results`.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/exam-results/:id/wrong-questions, POST /api/v1/exam-results`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+
+---
+
+# [FE-55: Learn] — Đồng bộ Trạng thái Độ thuộc Từ vựng trong Học phần
+
+- [ ]
+- **Phụ trách:** Huy & Han
+- **Branch:** `feat/FE-55-learn-mastery-persistence`
+- **Pull Request:** `[FE] FE-55 - Đồng bộ Trạng thái Độ thuộc Từ vựng trong Học phần`
+- **Labels:** `module: learn`, `type: feature`, `priority: medium`
+- **Backend API tương ứng:** `GET /api/v1/study-modules/:id/mastery, PUT /api/v1/study-modules/:id/mastery`
+
+## Description
+Đồng bộ và lưu trữ trạng thái độ thuộc từ vựng (Mastery Level) của người học với Backend nhằm duy trì tiến độ học tập xuyên suốt giữa các phiên làm việc.
+
+## Requirements
+- Kết nối hook `useLearnSession` với API để lưu trữ và phục hồi trạng thái độ thuộc từ vựng `not_studied`, `familiar`, `mastered` sau mỗi vòng học.
+- Lấy trạng thái độ thuộc hiện tại qua `GET /api/v1/study-modules/:id/mastery`.
+- Cập nhật trạng thái độ thuộc từ vựng mới qua `PUT /api/v1/study-modules/:id/mastery`.
+
+## Acceptance Criteria
+- [ ] Kết nối hook useLearnSession với API để lưu trữ và phục hồi trạng thái độ thuộc từ vựng not_studied, familiar, mastered sau mỗi vòng học.
+- [ ] Cập nhật đồng bộ và chính xác qua `PUT /api/v1/study-modules/:id/mastery`.
+- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/study-modules/:id/mastery, PUT /api/v1/study-modules/:id/mastery`.
+- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
