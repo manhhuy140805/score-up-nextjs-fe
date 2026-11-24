@@ -31,9 +31,11 @@ import {
   updateStudyModuleMetadata as updateStudyModuleMetadataApi,
   deleteStudyModule as deleteStudyModuleApi,
   updateModulePublicStatus as updateModulePublicStatusApi,
+  cloneTestToStudyModule as cloneTestToStudyModuleApi,
   studyModuleService,
   CreateStudyModulePayload,
   UpdateStudyModulePayload,
+  CloneTestToStudyModulePayload,
 } from "./study-module.service";
 import {
   db,
@@ -948,88 +950,26 @@ export async function fetchFolderById(
 }
 
 /**
- * LƯU TOÀN BỘ ĐỀ THI VÀO HỌC PHẦN CÁ NHÂN CỦA NGƯỜI DÙNG
+ * LƯU TOÀN BỘ ĐỀ THI VÀO HỌC PHẦN CÁ NHÂN CỦA NGƯỜI DÙNG (FE-36)
+ * Chuyển tiếp sang API REST Backend cloneTestToStudyModule
  */
 export async function saveTestToUserModule(
   folderId: string,
   test: ToeicTest,
   customTitle?: string
 ): Promise<UserStudyModule | null> {
-  const currentUser = auth.currentUser;
-  if (!currentUser) return null;
-
-  try {
-    const moduleId = `module_${Date.now()}`;
-    const rawQuestions = test.questions || [];
-
-    const vocabularies: VocabularyItem[] = [];
-    const mcQuestions: McQuestionItem[] = [];
-
-    rawQuestions.forEach((q, idx) => {
-      const qWithNote = q as Question & { note?: string };
-      if (q.word && q.meaning) {
-        vocabularies.push({
-          id: `vocab_${Date.now()}_${idx}`,
-          word: q.word.trim(),
-          pos: (q.pos || "n").trim(),
-          meaning: q.meaning.trim(),
-          example: q.example?.trim() || "",
-          exampleVi: q.exampleVi?.trim() || "",
-          note: qWithNote.note?.trim() || "",
-          ipa: q.ipa?.trim() || "",
-          createdAt: new Date().toISOString()
-        });
-      } else if (q.options && q.options.length > 0) {
-        mcQuestions.push({
-          id: `mc_${Date.now()}_${idx}`,
-          question: q.question.trim(),
-          options: q.options,
-          answer: q.answer !== undefined ? q.answer : 0,
-          explanation: q.explanation?.trim() || "",
-          createdAt: new Date().toISOString()
-        });
-      }
-    });
-
-    const isVocab =
-      vocabularies.length > 0 &&
-      (mcQuestions.length === 0 || vocabularies.length >= mcQuestions.length);
-
-    const moduleType: "vocabulary" | "real_exam" =
-      test.moduleType || (isVocab ? "vocabulary" : "real_exam");
-
-    const allowedModes =
-      test.allowedModes && test.allowedModes.length > 0
-        ? test.allowedModes
-        : moduleType === "real_exam"
-          ? ALL_REAL_EXAM_STUDY_MODES
-          : ALL_VOCAB_STUDY_MODES;
-
-    const newModule: UserStudyModule = {
-      id: moduleId,
-      folderId,
-      userId: currentUser.uid,
-      title: (customTitle || test.title).trim(),
-      description: test.description?.trim() || `Học phần được lưu từ "${test.title}"`,
-      moduleType,
-      allowedModes,
-      vocabularies,
-      mcQuestions,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    await setDoc(moduleDocRef, removeUndefinedFields(newModule));
-
-    await syncModuleToToeicTest(newModule, vocabularies, mcQuestions);
-
-    return newModule;
-  } catch (err) {
-    console.error("Error saving test to user module:", err);
-    return null;
-  }
+  if (!test || !test.id) return null;
+  return cloneTestToStudyModuleApi({
+    testId: test.id,
+    targetFolderId: folderId,
+    customTitle,
+  });
 }
+
+export {
+  cloneTestToStudyModuleApi as cloneTestToStudyModule,
+  type CloneTestToStudyModulePayload,
+};
 
 /**
  * Re-export học phần mẫu khi bấm vào các thư mục cộng đồng seed (FE-33)

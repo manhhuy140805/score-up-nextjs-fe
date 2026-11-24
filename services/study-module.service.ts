@@ -58,6 +58,12 @@ export interface UpdateStudyModulePayload {
   allowedModes?: StudyMode[];
 }
 
+export interface CloneTestToStudyModulePayload {
+  testId: string;
+  targetFolderId?: string;
+  customTitle?: string;
+}
+
 /**
  * 1. NẠP TOÀN BỘ HỌC PHẦN CỦA NGƯỜI DÙNG HIỆN TẠI (FE-35)
  * Endpoint: GET /api/v1/study-modules
@@ -275,6 +281,36 @@ export async function updateModulePublicStatus(
 }
 
 /**
+ * 6. SAO CHÉP ĐỀ THI THÀNH HỌC PHẦN CÁ NHÂN (FE-36)
+ * Endpoint: POST /api/v1/study-modules/clone-from-test
+ */
+export async function cloneTestToStudyModule(
+  payload: CloneTestToStudyModulePayload
+): Promise<UserStudyModule | null> {
+  if (!payload || !payload.testId || !payload.testId.trim()) return null;
+
+  try {
+    const res = await api.post<any>("/study-modules/clone-from-test", {
+      testId: payload.testId.trim(),
+      targetFolderId: payload.targetFolderId?.trim() || undefined,
+      customTitle: payload.customTitle?.trim() || undefined,
+    });
+
+    const created: UserStudyModule = res && res.data ? res.data : res;
+
+    if (created && created.id) {
+      const currentList = getLocalUserModules();
+      saveLocalUserModules([created, ...currentList.filter((m) => m.id !== created.id)]);
+      return created;
+    }
+  } catch (err) {
+    console.warn("Backend cloneTestToStudyModule failed:", err);
+  }
+
+  return null;
+}
+
+/**
  * Namespace export
  */
 export const studyModuleService = {
@@ -284,4 +320,5 @@ export const studyModuleService = {
   updateStudyModuleMetadata,
   deleteStudyModule,
   updateModulePublicStatus,
+  cloneTestToStudyModule,
 };
