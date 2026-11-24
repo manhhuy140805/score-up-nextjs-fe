@@ -9,9 +9,11 @@ export {
   updateStudyModuleMetadata,
   deleteStudyModule,
   updateModulePublicStatus,
+  cloneTestToStudyModule,
   studyModuleService,
   type CreateStudyModulePayload,
   type UpdateStudyModulePayload,
+  type CloneTestToStudyModulePayload,
 } from "./study-module.service";
 export * from "./folder.service";
 export {
