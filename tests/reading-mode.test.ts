@@ -71,17 +71,20 @@ describe("FE-40: Reading Comprehension Mode - Unit Tests", () => {
       content: "The corporate revenue increased significantly by 15% this quarter.",
       summary: "Overview of corporate revenue growth in Q3.",
       level: "A1-B2",
+      targetWords: ["revenue", "quarterly"],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     };
 
     test("should send PUT request to /study-modules/:id/reading-articles with payload", async () => {
       let capturedPath = "";
       let capturedBody: any = null;
 
-      api.put = async (path: string, body: any) => {
+      api.put = (async (path: string, body: any) => {
         capturedPath = path;
         capturedBody = body;
         return { success: true, data: body };
-      };
+      }) as any;
 
       const result = await saveStudyModuleReadingArticleApi("module-123", sampleArticle, "B2-C1");
 
@@ -96,10 +99,10 @@ describe("FE-40: Reading Comprehension Mode - Unit Tests", () => {
     test("should use default level A1-B2 if level is omitted", async () => {
       let capturedBody: any = null;
 
-      api.put = async (_path: string, body: any) => {
+      api.put = (async (_path: string, body: any) => {
         capturedBody = body;
         return { success: true };
-      };
+      }) as any;
 
       const result = await saveStudyModuleReadingArticleApi("module-456", sampleArticle);
 
@@ -110,10 +113,10 @@ describe("FE-40: Reading Comprehension Mode - Unit Tests", () => {
 
     test("should return false immediately when moduleId is blank", async () => {
       let called = false;
-      api.put = async () => {
+      api.put = (async () => {
         called = true;
         return {};
-      };
+      }) as any;
 
       const resEmpty = await saveStudyModuleReadingArticleApi("", sampleArticle);
       const resSpaces = await saveStudyModuleReadingArticleApi("   ", sampleArticle);
@@ -124,9 +127,9 @@ describe("FE-40: Reading Comprehension Mode - Unit Tests", () => {
     });
 
     test("should handle backend AppException gracefully and return false", async () => {
-      api.put = async () => {
-        throw new AppException("Internal server error", 500, "SERVER_ERROR");
-      };
+      api.put = (async () => {
+        throw new AppException("Internal server error", { status: 500 });
+      }) as any;
 
       const result = await saveStudyModuleReadingArticleApi("module-789", sampleArticle);
       assert.strictEqual(result, false);
@@ -138,10 +141,10 @@ describe("FE-40: Reading Comprehension Mode - Unit Tests", () => {
 
     test("saveStudyModuleReadingArticle in module.service.ts should delegate to REST API", async () => {
       let capturedPath = "";
-      api.put = async (path: string, _body: any) => {
+      api.put = (async (path: string, _body: any) => {
         capturedPath = path;
         return { success: true };
-      };
+      }) as any;
 
       const result = await saveStudyModuleReadingArticle("delegated-id", sampleArticle, "A1-A2");
       assert.strictEqual(result, true);
