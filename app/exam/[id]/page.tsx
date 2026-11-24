@@ -64,6 +64,8 @@ function ExamContent({ params }: { params: Promise<{ id: string }> }) {
     confirmModalConfig,
     essayInputRef,
     isCardFlipped,
+    questionTimeLeft,
+    quizQuestionDuration,
     timeLeft,
     formattedTime,
     timeSpentSeconds,
@@ -349,6 +351,8 @@ function ExamContent({ params }: { params: Promise<{ id: string }> }) {
                   isAnswerConfirmed={isAnswerConfirmed}
                   isFlagged={!!flaggedQuestions[currentQ.id]}
                   fontSize={fontSize}
+                  questionTimeLeft={questionTimeLeft}
+                  quizDuration={quizQuestionDuration}
                   onToggleFlag={() => toggleFlag(currentQ.id)}
                   onPlayAudio={() => playAudio(englishWord)}
                 />

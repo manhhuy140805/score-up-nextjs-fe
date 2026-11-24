@@ -119,6 +119,7 @@ export function useExamSession(testId: string) {
   const [typedAnswer, setTypedAnswer] = useState<string>("");
   const [isAnswerConfirmed, setIsAnswerConfirmed] = useState<boolean>(false);
   const [isCurrentCorrect, setIsCurrentCorrect] = useState<boolean | null>(null);
+  const [questionTimeLeft, setQuestionTimeLeft] = useState<number>(12);
   const [autoTranslations, setAutoTranslations] = useState<Record<number, string>>({});
   const [translatingQuestionIds, setTranslatingQuestionIds] = useState<Set<number>>(new Set());
 
@@ -468,6 +469,39 @@ export function useExamSession(testId: string) {
     }
   }, [currentQuestionIndex, activeMode, isExamActive, isFinished, playbackRate, currentQ]);
 
+  // Bộ đếm ngược từng câu trong chế độ Quiz (12 giây/câu)
+  useEffect(() => {
+    if (activeMode !== "quiz" || !isExamActive || isFinished || !currentQ || isAnswerConfirmed) {
+      return;
+    }
+
+    setQuestionTimeLeft(12);
+
+    const interval = setInterval(() => {
+      setQuestionTimeLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          // Hết giờ: tự động đánh dấu sai, nhấp nháy đáp án đúng 1s rồi chuyển câu
+          setIsCurrentCorrect(false);
+          setIsAnswerConfirmed(true);
+          setUserAnswers((ans) => ({ ...ans, [currentQ.id]: -1 }));
+          if (firstAttemptAnswers[currentQ.id] === undefined) {
+            setFirstAttemptAnswers((first) => ({ ...first, [currentQ.id]: -1 }));
+            setWrongQuestionIds((wrong) => new Set(wrong).add(currentQ.id));
+          }
+
+          setTimeout(() => {
+            handleNextQuestion();
+          }, 1000);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [activeMode, currentQuestionIndex, isExamActive, isFinished, currentQ?.id, isAnswerConfirmed]);
+
   const isVocabExercise =
     activeMode !== "standard_mc" &&
     activeMode !== "standard_mc_practice" &&
@@ -519,6 +553,29 @@ export function useExamSession(testId: string) {
       if (currentQ) {
         setUserAnswers((prev) => ({ ...prev, [currentQ.id]: index }));
         setFirstAttemptAnswers((prev) => ({ ...prev, [currentQ.id]: index }));
+      }
+    } else if (activeMode === "quiz") {
+      // Trong chế độ Quiz phản xạ: chấm điểm ngay và tự chuyển câu sau 800ms
+      if (!isAnswerConfirmed && currentQ) {
+        setInternalSelectedChoice(index);
+        const isCorrect = index === currentQ.answer;
+        setIsCurrentCorrect(isCorrect);
+        setIsAnswerConfirmed(true);
+
+        setUserAnswers((prev) => ({ ...prev, [currentQ.id]: index }));
+        if (firstAttemptAnswers[currentQ.id] === undefined) {
+          setFirstAttemptAnswers((prev) => ({ ...prev, [currentQ.id]: index }));
+          if (!isCorrect) {
+            setWrongQuestionIds((prev) => new Set(prev).add(currentQ.id));
+          }
+        }
+        if (isCorrect) {
+          setSolvedQuestionIds((prev) => new Set(prev).add(currentQ.id));
+        }
+
+        setTimeout(() => {
+          handleNextQuestion();
+        }, 800);
       }
     } else {
       // Trong chế độ luyện tập: chỉ chọn phương án, chưa xác nhận
@@ -999,13 +1056,13 @@ export function useExamSession(testId: string) {
 
     const isCorrect = isCurrentCorrect;
 
-    // Trong dạng bài từ vựng: làm sai thì lặp lại ở cuối hàng đợi
-    if (!isCorrect && isVocabExercise) {
+    // Trong dạng bài từ vựng: làm sai thì lặp lại ở cuối hàng đợi (trừ Quiz phản xạ)
+    if (!isCorrect && isVocabExercise && activeMode !== "quiz") {
       setQuestionsQueue((prev) => [...prev, currentQ]);
     }
 
     const nextIndex = currentQuestionIndex + 1;
-    const shouldExtendQueue = !isCorrect && isVocabExercise;
+    const shouldExtendQueue = !isCorrect && isVocabExercise && activeMode !== "quiz";
 
     if (nextIndex >= questionsQueue.length + (shouldExtendQueue ? 1 : 0)) {
       void handleFinishExam();
@@ -1321,6 +1378,8 @@ export function useExamSession(testId: string) {
     essayInputRef,
     // Flashcard & Timer states
     isCardFlipped,
+    questionTimeLeft,
+    quizQuestionDuration: 12,
     timeLeft,
     formattedTime: formatSeconds(timeLeft),
     timeSpentSeconds:
