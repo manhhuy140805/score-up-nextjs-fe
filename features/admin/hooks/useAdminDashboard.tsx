@@ -146,6 +146,26 @@ export function useAdminDashboard() {
     }
   }, []);
 
+  // Tải mới riêng danh sách kết quả khảo thí (FE-18)
+  const refreshExamResults = useCallback(async (limit = 100) => {
+    try {
+      const data = await adminService.getExamResults(limit);
+      setResults(data);
+    } catch (err) {
+      console.error("Lỗi khi tải kết quả khảo thí:", err);
+    }
+  }, []);
+
+  // Tải mới riêng danh sách học phần công khai (FE-18)
+  const refreshStudyModules = useCallback(async () => {
+    try {
+      const data = await adminService.getStudyModules();
+      setModules(data);
+    } catch (err) {
+      console.error("Lỗi khi tải danh sách học phần:", err);
+    }
+  }, []);
+
   useEffect(() => {
     if (!authLoading && user && isAdmin) {
       Promise.resolve().then(() => {
@@ -929,6 +949,8 @@ export function useAdminDashboard() {
     setActionMessage,
     showNotification,
     loadAdminData,
+    refreshExamResults,
+    refreshStudyModules,
 
     // Data lists
     categories,

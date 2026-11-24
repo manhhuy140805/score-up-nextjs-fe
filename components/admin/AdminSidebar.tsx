@@ -10,6 +10,7 @@ import {
   Layers,
   FileText,
   BookOpen,
+  Library,
   Users,
   Trophy,
   X,
@@ -63,13 +64,18 @@ export default function AdminSidebar({
       icon: <BookOpen size={17} strokeWidth={1.75} />,
     },
     {
+      href: "/admin/modules",
+      label: "Học phần",
+      icon: <Library size={17} strokeWidth={1.75} />,
+    },
+    {
       href: "/admin/users",
       label: "Người dùng",
       icon: <Users size={17} strokeWidth={1.75} />,
     },
     {
       href: "/admin/results",
-      label: "Bảng xếp hạng",
+      label: "Khảo thí",
       icon: <Trophy size={17} strokeWidth={1.75} />,
     },
   ];

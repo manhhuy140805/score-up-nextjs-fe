@@ -408,7 +408,7 @@ Giao diện quản lý toàn bộ thành viên trong `app/admin/users/page.tsx`.
 
 # [FE-18: Admin] — Admin Giám sát Khảo thí & Kiểm duyệt Học phần
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-18-admin-exam-results-moderation`
 - **Pull Request:** `[FE] FE-18 - Admin Giám sát Khảo thí & Kiểm duyệt Học phần`
