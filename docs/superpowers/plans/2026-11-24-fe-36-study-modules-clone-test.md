@@ -42,7 +42,7 @@
 - Produces:
   - Tests validating all behaviors of `cloneTestToStudyModule` and `saveTestToUserModule`
 
-- [ ] **Step 1: Write failing unit tests for `cloneTestToStudyModule` and `saveTestToUserModule`**
+- [x] **Step 1: Write failing unit tests for `cloneTestToStudyModule` and `saveTestToUserModule`**
 
 Tạo file `tests/clone-test-module.test.ts` kiểm thử các trường hợp:
 1. `cloneTestToStudyModule` gửi request POST tới `/study-modules/clone-from-test` với đúng payload `{ testId, targetFolderId, customTitle }`.
@@ -52,7 +52,7 @@ Tạo file `tests/clone-test-module.test.ts` kiểm thử các trường hợp:
 5. Xử lý lỗi từ backend một cách an toàn (trả về `null` khi backend ném `AppException`).
 6. `saveTestToUserModule` trong `module.service.ts` chuyển tiếp chính xác sang `cloneTestToStudyModule`.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node --test tests/clone-test-module.test.ts`
 Expected: FAIL với lỗi import hoặc `cloneTestToStudyModule is not a function`.
@@ -76,7 +76,7 @@ Expected: FAIL với lỗi import hoặc `cloneTestToStudyModule is not a functi
   - `export async function cloneTestToStudyModule(payload: CloneTestToStudyModulePayload): Promise<UserStudyModule | null>`
   - Re-exported in `services/module.service.ts` and `services/index.ts`
 
-- [ ] **Step 1: Implement `cloneTestToStudyModule` in `services/study-module.service.ts`**
+- [x] **Step 1: Implement `cloneTestToStudyModule` in `services/study-module.service.ts`**
 
 1. Khai báo interface `CloneTestToStudyModulePayload`.
 2. Triển khai hàm `cloneTestToStudyModule(payload: CloneTestToStudyModulePayload): Promise<UserStudyModule | null>`.
@@ -88,7 +88,7 @@ Expected: FAIL với lỗi import hoặc `cloneTestToStudyModule is not a functi
    - Bắt lỗi trong `catch`, ghi `console.warn` và trả về `null`.
 3. Bổ sung `cloneTestToStudyModule` vào `studyModuleService` object export.
 
-- [ ] **Step 2: Update `saveTestToUserModule` in `services/module.service.ts` & re-export**
+- [x] **Step 2: Update `saveTestToUserModule` in `services/module.service.ts` & re-export**
 
 1. Chuyển đổi `saveTestToUserModule`:
    ```typescript
@@ -109,12 +109,12 @@ Expected: FAIL với lỗi import hoặc `cloneTestToStudyModule is not a functi
 3. Re-export `cloneTestToStudyModule` và `type CloneTestToStudyModulePayload` từ `services/study-module.service.ts`.
 4. Re-export trong `services/index.ts`.
 
-- [ ] **Step 3: Run unit tests to verify they pass**
+- [x] **Step 3: Run unit tests to verify they pass**
 
 Run: `node --test tests/clone-test-module.test.ts`
 Expected: PASS toàn bộ các test cases.
 
-- [ ] **Step 4: Commit Task 2 changes**
+- [x] **Step 4: Commit Task 2 changes**
 
 ```bash
 git add tests/clone-test-module.test.ts services/study-module.service.ts services/module.service.ts services/index.ts
@@ -138,7 +138,7 @@ git commit -m "feat(studymodules): implement cloneTestToStudyModule REST service
   - Secondary CTA button on Hero Banner of `app/test-detail/[id]/page.tsx`
   - Automatic redirect to `/test/:clonedId` upon modal confirmation
 
-- [ ] **Step 1: Update `SaveModuleModal.tsx` with navigation and `cloneTestToStudyModule`**
+- [x] **Step 1: Update `SaveModuleModal.tsx` with navigation and `cloneTestToStudyModule`**
 
 1. Thêm `useRouter` từ `next/navigation`.
 2. Trong `SaveModuleModalContent`:
@@ -148,7 +148,7 @@ git commit -m "feat(studymodules): implement cloneTestToStudyModule REST service
      - Gọi `onClose()`.
      - Gọi `router.push('/test/' + encodeURIComponent(savedModule.id))`.
 
-- [ ] **Step 2: Add Secondary CTA button and `SaveModuleModal` to `app/test-detail/[id]/page.tsx`**
+- [x] **Step 2: Add Secondary CTA button and `SaveModuleModal` to `app/test-detail/[id]/page.tsx`**
 
 1. Khai báo state `isSaveModalOpen` (mặc định `false`).
 2. Import `FolderPlus` từ `lucide-react` và `SaveModuleModal` từ `@/features/test-detail`.
@@ -176,12 +176,12 @@ git commit -m "feat(studymodules): implement cloneTestToStudyModule REST service
    )}
    ```
 
-- [ ] **Step 3: Verify TypeScript compilation**
+- [x] **Step 3: Verify TypeScript compilation**
 
 Run: `npx tsc --noEmit`
 Expected: 0 errors.
 
-- [ ] **Step 4: Commit Task 3 changes**
+- [x] **Step 4: Commit Task 3 changes**
 
 ```bash
 git add features/test-detail/components/SaveModuleModal.tsx app/test-detail/[id]/page.tsx
@@ -195,22 +195,22 @@ git commit -m "feat(studymodules): connect SaveModuleModal and add hero banner C
 **Files:**
 - Modify: `docs/superpowers/plans/2026-11-24-fe-36-study-modules-clone-test.md`
 
-- [ ] **Step 1: Run complete test suite and TypeScript check**
+- [x] **Step 1: Run complete test suite and TypeScript check**
 
 Run: `npm test ; npx tsc --noEmit`
 Expected: 100% tests pass, 0 type errors.
 
-- [ ] **Step 2: Verify zero Firestore queries remain in clone flow**
+- [x] **Step 2: Verify zero Firestore queries remain in clone flow**
 
 Run: `git grep -n "user_modules"`
 Expected: Không còn bất kỳ câu lệnh `collection(db, "user_modules")` nào trong luồng `saveTestToUserModule` hay `SaveModuleModal`.
 
-- [ ] **Step 3: Verify PR size limits**
+- [x] **Step 3: Verify PR size limits**
 
 Run: `git diff --stat origin/main...HEAD`
 Expected: $\le 15$ files, product code diff $\le 400$ lines.
 
-- [ ] **Step 4: Push branch and create Pull Request**
+- [x] **Step 4: Push branch and create Pull Request**
 
 1. Đẩy branch lên GitHub: `git push -u origin feat/FE-36-study-modules-clone-test`.
 2. Tạo file nội dung PR `temp_pr_body.md` và chạy `gh pr create --title "[FE] FE-36 - Sao chép Đề thi Thư viện thành Học phần Cá nhân" --body-file temp_pr_body.md`.
