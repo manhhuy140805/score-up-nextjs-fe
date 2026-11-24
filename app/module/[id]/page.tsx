@@ -17,7 +17,11 @@ export default async function ModuleRedirect({
   });
   const suffix = queryParts.length > 0 ? `?${queryParts.join("&")}` : "";
 
-  if (resolvedQuery.mode === "flashcard") {
+  if (
+    resolvedQuery.mode === "flashcard" ||
+    resolvedQuery.mode === "match" ||
+    resolvedQuery.mode === "quiz"
+  ) {
     redirect(`/exam/${encodeURIComponent(resolved.id)}${suffix}`);
   }
 

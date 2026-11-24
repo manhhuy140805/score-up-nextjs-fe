@@ -248,6 +248,20 @@ export function transformQuestionsForMode(
     });
   }
 
+  // 11. QUIZ TRẮC NGHIỆM PHẢN XẠ NHANH (12s/câu)
+  if (mode === "quiz") {
+    return rawQuestions.map((q, idx) => {
+      const transformed =
+        idx % 2 === 0
+          ? buildEnViMcQuestion(q, allPool)
+          : buildViEnMcQuestion(q, allPool);
+      return {
+        ...transformed,
+        partLabel: "Quiz Trắc nghiệm (12s)",
+      };
+    });
+  }
+
   // Fallback mặc định
   return rawQuestions.map((q) => ({
     ...q,
