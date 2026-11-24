@@ -1205,7 +1205,7 @@ Chuẩn hóa cơ chế hiển thị thông báo lỗi xác thực từ Backend N
 
 # [FE-52: Navigation] — Khôi phục Trang Chi tiết Bài thi / Học phần Hợp nhất (/test/[id])
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy
 - **Branch:** `feat/FE-52-unified-test-module-detail`
 - **Pull Request:** `[FE] FE-52 - Khôi phục Trang Chi tiết Bài thi / Học phần Hợp nhất (/test/[id])`
@@ -1222,12 +1222,12 @@ Khôi phục route `/test/[id]` thành trang chi tiết bài thi / học phần 
 - Tải dữ liệu bài thi hoặc học phần tương ứng qua `GET /api/v1/tests/:id` và `GET /api/v1/study-modules/:id`.
 
 ## Acceptance Criteria
-- [ ] Khôi phục `/test/[id]` thành Unified Test Detail với FlashcardPreview 3D, StudyModesSection, 3 chế độ xem Cards/Table/Compact.
-- [ ] Chuyển phòng thi về `/exam/[id]`, đảm bảo luồng làm bài và nộp bài hoạt động ổn định.
-- [ ] Thiết lập chuyển hướng mượt cho `/test-detail/[id]` và `/module/[id]` về `/test/[id]`.
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/tests/:id, GET /api/v1/study-modules/:id`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Khôi phục `/test/[id]` thành Unified Test Detail với FlashcardPreview 3D, StudyModesSection, 3 chế độ xem Cards/Table/Compact.
+- [x] Chuyển phòng thi về `/exam/[id]`, đảm bảo luồng làm bài và nộp bài hoạt động ổn định.
+- [x] Thiết lập chuyển hướng mượt cho `/test-detail/[id]` và `/module/[id]` về `/test/[id]`.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /api/v1/tests/:id, GET /api/v1/study-modules/:id`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
