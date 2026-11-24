@@ -129,11 +129,15 @@ export interface FlaggedQuestions {
 }
 
 export interface ExamProgress {
-  questions: Question[];
+  questions?: Question[];
   userAnswers: UserAnswers;
-  flaggedQuestions: FlaggedQuestions;
-  currentIndex: number;
+  flaggedQuestions?: FlaggedQuestions;
+  currentIndex?: number;
+  currentQuestionIndex?: number;
   studyMode?: StudyMode;
+  timeLeft?: number;
+  timeSpentSeconds?: number;
+  updatedAt?: string;
 }
 
 export type FilterType = 'all' | 'correct' | 'wrong' | 'unlearned' | 'flagged';

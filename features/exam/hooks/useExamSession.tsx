@@ -4,7 +4,10 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   fetchTestById,
-  saveExamResult
+  saveExamResult,
+  saveExamProgress,
+  getExamProgress,
+  clearExamProgress,
 } from "@/services";
 import {
   ToeicTest,
@@ -153,6 +156,8 @@ export function useExamSession(testId: string) {
   const [confirmModalConfig, setConfirmModalConfig] = useState<ConfirmModalProps | null>(null);
 
   const essayInputRef = useRef<HTMLInputElement>(null);
+  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const isInitialMount = useRef(true);
 
   // Khởi tạo bài thi khi nạp trang hoặc đổi mode
   useEffect(() => {
@@ -234,6 +239,65 @@ export function useExamSession(testId: string) {
       sessionStartTimeRef.current = Date.now();
       setIsExamActive(true);
       setIsFinished(false);
+
+      // Khôi phục tiến trình thi dở dang (nếu có)
+      try {
+        const savedProgress = await getExamProgress(testId);
+        const hasAnswers =
+          savedProgress?.userAnswers &&
+          Object.keys(savedProgress.userAnswers).length > 0;
+        const hasTime =
+          typeof savedProgress?.timeLeft === "number" &&
+          savedProgress.timeLeft > 0;
+
+        if (savedProgress && (hasAnswers || hasTime)) {
+          const answeredCount = Object.keys(
+            savedProgress.userAnswers || {},
+          ).length;
+          setConfirmModalConfig({
+            isOpen: true,
+            title: "Khôi phục bài thi dở dang",
+            message: `Hệ thống tìm thấy tiến trình thi chưa hoàn thành (${answeredCount} câu đã chọn${
+              hasTime ? `, còn ${formatSeconds(savedProgress.timeLeft!)}` : ""
+            }). Bạn có muốn tiếp tục làm bài không?`,
+            confirmText: "Tiếp tục làm tiếp",
+            cancelText: "Làm lại từ đầu",
+            type: "info",
+            icon: "⏱️",
+            onConfirm: () => {
+              setConfirmModalConfig(null);
+              if (savedProgress.userAnswers) {
+                setUserAnswers(savedProgress.userAnswers);
+              }
+              if (savedProgress.flaggedQuestions) {
+                setFlaggedQuestions(savedProgress.flaggedQuestions);
+              }
+              if (typeof savedProgress.currentQuestionIndex === "number") {
+                const targetIdx = Math.max(
+                  0,
+                  Math.min(
+                    savedProgress.currentQuestionIndex,
+                    transformed.length - 1,
+                  ),
+                );
+                setCurrentQuestionIndex(targetIdx);
+              }
+              if (
+                typeof savedProgress.timeLeft === "number" &&
+                savedProgress.timeLeft > 0
+              ) {
+                setTimeLeft(savedProgress.timeLeft);
+              }
+            },
+            onClose: () => {
+              setConfirmModalConfig(null);
+              void clearExamProgress(testId);
+            },
+          });
+        }
+      } catch (err) {
+        console.warn("Failed to check exam progress:", err);
+      }
     }
 
     loadTest();
@@ -264,6 +328,86 @@ export function useExamSession(testId: string) {
       }
     };
   }, []);
+
+  // Tự động lưu tiến trình (Autosave Debounce 1.5s khi tick đáp án hoặc đổi câu)
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
+    if (!isExamActive || isFinished || !testId) return;
+
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+
+    debounceTimerRef.current = setTimeout(() => {
+      const start = sessionStartTimeRef.current || Date.now();
+      const timeSpent = isSimulationMode
+        ? Math.max(0, totalTimeAllowed - timeLeft)
+        : Math.max(1, Math.round((Date.now() - start) / 1000));
+
+      void saveExamProgress(testId, {
+        userAnswers,
+        flaggedQuestions,
+        currentQuestionIndex,
+        timeLeft,
+        timeSpentSeconds: timeSpent,
+        studyMode,
+      });
+    }, 1500);
+
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, [
+    userAnswers,
+    flaggedQuestions,
+    currentQuestionIndex,
+    isExamActive,
+    isFinished,
+    testId,
+    isSimulationMode,
+    totalTimeAllowed,
+    timeLeft,
+    studyMode,
+  ]);
+
+  // Chu kỳ tự động lưu định kỳ mỗi 30s để đồng bộ thời gian làm bài
+  useEffect(() => {
+    if (!isExamActive || isFinished || !testId) return;
+
+    const interval = setInterval(() => {
+      const start = sessionStartTimeRef.current || Date.now();
+      const timeSpent = isSimulationMode
+        ? Math.max(0, totalTimeAllowed - timeLeft)
+        : Math.max(1, Math.round((Date.now() - start) / 1000));
+
+      void saveExamProgress(testId, {
+        userAnswers,
+        flaggedQuestions,
+        currentQuestionIndex,
+        timeLeft,
+        timeSpentSeconds: timeSpent,
+        studyMode,
+      });
+    }, 30000);
+
+    return () => clearInterval(interval);
+  }, [
+    isExamActive,
+    isFinished,
+    testId,
+    userAnswers,
+    flaggedQuestions,
+    currentQuestionIndex,
+    timeLeft,
+    isSimulationMode,
+    totalTimeAllowed,
+    studyMode,
+  ]);
 
   const currentQ = isSimulationMode
     ? originalQuestionsList[currentQuestionIndex]
@@ -461,6 +605,11 @@ export function useExamSession(testId: string) {
         });
       }
 
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      void clearExamProgress(testId);
+
       setIsExamActive(false);
       setIsFinished(true);
       scrollToTopInstant();
@@ -475,6 +624,7 @@ export function useExamSession(testId: string) {
       totalTimeAllowed,
       timeLeft,
       testData,
+      testId,
       activeMode,
       firstAttemptAnswers,
     ],
@@ -638,8 +788,13 @@ export function useExamSession(testId: string) {
           console.error("Failed to save exam result:", err);
         }
       }
+
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      void clearExamProgress(testId);
     },
-    [testSheetQuestions, testData]
+    [testSheetQuestions, testData, testId]
   );
 
   const handleRetakeTestSheetAll = useCallback(() => {
