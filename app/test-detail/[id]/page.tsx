@@ -5,10 +5,7 @@ import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { fetchTestById } from "@/services/test.service";
-import {
-  PartStructureMatrix,
-  TestDetailQuestionList,
-} from "@/features/test-detail/components";
+import { PartStructureMatrix, TestDetailQuestionList } from "@/features/test-detail/components";
 import { cleanExamTitle } from "@/features/test-library";
 import { ToeicTest } from "@/types";
 import {
@@ -25,11 +22,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-export default function TestDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default function TestDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
   const detailId = decodeURIComponent(resolvedParams.id);
 
@@ -41,7 +34,6 @@ export default function TestDetailPage({
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
-
     fetchTestById(detailId)
       .then((data) => {
         if (isMounted) {
@@ -56,10 +48,7 @@ export default function TestDetailPage({
           setLoading(false);
         }
       });
-
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, [detailId]);
 
   const questions = useMemo(() => {
@@ -87,12 +76,8 @@ export default function TestDetailPage({
         <main className="flex-1 max-w-5xl mx-auto w-full px-4 py-24 text-center flex flex-col items-center justify-center gap-4">
           <Loader2 size={40} className="animate-spin text-[var(--color-primary)]" />
           <div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-800">
-              Đang nạp cấu trúc bài thi...
-            </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Đang tải danh sách câu hỏi và khảo sát phân bổ Part 1–7.
-            </p>
+            <h3 className="text-base sm:text-lg font-bold text-slate-800">Đang nạp cấu trúc bài thi...</h3>
+            <p className="text-xs text-slate-500 mt-1">Đang tải danh sách câu hỏi và khảo sát phân bổ Part 1–7.</p>
           </div>
         </main>
         <Footer />
@@ -109,12 +94,9 @@ export default function TestDetailPage({
             <AlertCircle size={28} />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-slate-800">
-              Không tìm thấy thông tin bài thi này
-            </h3>
+            <h3 className="text-lg font-bold text-slate-800">Không tìm thấy thông tin bài thi này</h3>
             <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-              Mã đề thi không tồn tại hoặc đã được cập nhật lại. Vui lòng quay lại
-              thư viện đề để chọn bài thi khác.
+              Mã đề thi không tồn tại hoặc đã được cập nhật lại. Vui lòng quay lại thư viện đề để chọn bài thi khác.
             </p>
           </div>
           <Link
@@ -139,7 +121,6 @@ export default function TestDetailPage({
       <Navbar />
 
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 py-8 space-y-6">
-        {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between gap-4">
           <Link
             href="/community-tests"
@@ -153,10 +134,9 @@ export default function TestDetailPage({
           </span>
         </div>
 
-        {/* Hero Banner: Metadata & CTA */}
+        {/* Hero Banner */}
         <section className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-8 shadow-xs relative overflow-hidden">
           <div className="absolute top-0 right-0 w-80 h-80 bg-red-500/5 rounded-full blur-3xl -z-10 pointer-events-none" />
-
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-3 max-w-2xl">
               <div className="flex items-center gap-2 flex-wrap">
@@ -179,35 +159,25 @@ export default function TestDetailPage({
               </h1>
 
               {testData.description && (
-                <p className="text-sm text-slate-600 m-0 leading-relaxed">
-                  {testData.description}
-                </p>
+                <p className="text-sm text-slate-600 m-0 leading-relaxed">{testData.description}</p>
               )}
 
-              {/* Stats Bar */}
               <div className="flex items-center gap-5 sm:gap-6 flex-wrap text-xs sm:text-sm text-slate-600 font-medium pt-2">
                 <span className="inline-flex items-center gap-1.5">
                   <User size={15} className="text-slate-400" />
-                  <span>
-                    Tác giả: <strong className="text-slate-900 font-bold">{authorName}</strong>
-                  </span>
+                  <span>Tác giả: <strong className="text-slate-900 font-bold">{authorName}</strong></span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Clock size={15} className="text-slate-400" />
-                  <span>
-                    Thời lượng: <strong className="text-slate-900 font-bold">{durationMinutes}</strong> phút
-                  </span>
+                  <span>Thời lượng: <strong className="text-slate-900 font-bold">{durationMinutes}</strong> phút</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <HelpCircle size={15} className="text-slate-400" />
-                  <span>
-                    Tổng số: <strong className="text-[var(--color-primary)] font-bold">{questions.length}</strong> câu
-                  </span>
+                  <span>Tổng số: <strong className="text-[var(--color-primary)] font-bold">{questions.length}</strong> câu</span>
                 </span>
               </div>
             </div>
 
-            {/* Action CTA Button */}
             <div className="shrink-0 flex flex-col sm:flex-row md:flex-col gap-3">
               <Link
                 href={`/test/${encodeURIComponent(detailId)}`}
@@ -222,14 +192,10 @@ export default function TestDetailPage({
 
         {/* 7-Part Structure Matrix */}
         <section>
-          <PartStructureMatrix
-            questions={questions}
-            activePart={activePart}
-            onSelectPart={handleSelectPart}
-          />
+          <PartStructureMatrix questions={questions} activePart={activePart} onSelectPart={handleSelectPart} />
         </section>
 
-        {/* Accordion: Collapsible Question Preview by Part */}
+        {/* Collapsible Question Preview by Part */}
         <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
           <button
             type="button"
@@ -262,7 +228,6 @@ export default function TestDetailPage({
             </div>
           </button>
 
-          {/* Accordion Content */}
           {isAccordionOpen && (
             <div className="pt-4 border-t border-slate-100 space-y-4">
               {partQuestions.length === 0 ? (
