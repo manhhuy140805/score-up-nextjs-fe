@@ -1037,7 +1037,7 @@ Import danh sách câu hỏi trắc nghiệm từ file cấu trúc.
 
 # [FE-45: Bookmarks] — Chức năng Dấu trang (Bookmarks Toggle)
 
-- [ ]
+- [x]
 - **Phụ trách:** Han
 - **Branch:** `feat/FE-45-bookmarks-toggle-integration`
 - **Pull Request:** `[FE] FE-45 - Chức năng Dấu trang (Bookmarks Toggle)`
@@ -1053,9 +1053,9 @@ Chuyển đổi nút lưu/bỏ lưu thư mục và học phần sang API backend
 - Toggle lưu học phần: `POST /api/v1/bookmarks/study-modules/:studyModuleId/toggle`.
 
 ## Acceptance Criteria
-- [ ] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /bookmarks, POST /bookmarks/folders/:folderId/toggle, POST /study-modules/:id/toggle`.
-- [ ] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
-- [ ] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
+- [x] Tính năng hoạt động ổn định, kết nối thông suốt với Backend qua `GET /bookmarks, POST /bookmarks/folders/:folderId/toggle, POST /study-modules/:id/toggle`.
+- [x] Tuân thủ giới hạn kích thước PR (≤ 15 files hoặc ≤ 400 lines diff).
+- [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
 
