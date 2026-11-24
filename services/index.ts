@@ -13,6 +13,8 @@ export * from "./test.service";
 export { fetchTestById } from "./test.service";
 export * from "./exam-progress.service";
 export { saveExamProgress, getExamProgress, clearExamProgress } from "./exam-progress.service";
+export * from "./exam-result.service";
+export { submitExamResult, fetchUserExamResults, saveExamResult, calculateToeicScoreFallback } from "./exam-result.service";
 export * from "./social.service";
 export * from "./chat.service";
 export * from "./admin.service";

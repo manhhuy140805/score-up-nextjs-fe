@@ -148,6 +148,40 @@ export interface PresetLesson {
   icon: string;
 }
 
+export interface SubmitExamPayload {
+  testId: string;
+  testTitle?: string;
+  answers: UserAnswers;
+  timeSpentSeconds: number;
+  mode?: string;
+  totalQuestions?: number;
+}
+
+export interface GradedQuestionDetail {
+  id: number;
+  isCorrect: boolean;
+  userAnswer?: number | string;
+  correctAnswer?: number | string;
+  explanation?: string;
+}
+
+export interface ExamResultResponse {
+  id: string;
+  testId: string;
+  testTitle?: string;
+  listeningScore: number; // 5 - 495
+  readingScore: number;   // 5 - 495
+  totalScore: number;     // 10 - 990
+  score: number;          // Correct questions count
+  totalQuestions: number;
+  accuracyPct: number;
+  timeSpentSeconds: number;
+  completedAt: string;
+  studyMode?: StudyMode;
+  userAnswers?: UserAnswers;
+  gradedQuestions?: GradedQuestionDetail[];
+}
+
 export interface ExamResultHistory {
   id?: string;
   testId: string;
@@ -159,6 +193,9 @@ export interface ExamResultHistory {
   userAnswers: UserAnswers;
   studyMode?: StudyMode;
   timeSpentSeconds?: number;
+  listeningScore?: number;
+  readingScore?: number;
+  totalScore?: number;
   createdAt?: string;
   userId?: string;
 }

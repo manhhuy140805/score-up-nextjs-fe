@@ -110,7 +110,7 @@ describe("examResultService - FE-29 Exam Submission & Automated Scoring", () => 
 
     test("should fallback gracefully to client ETS score estimation when backend throws AppException", async () => {
       api.post = (async () => {
-        throw new AppException("Backend down", 503);
+        throw new AppException("Backend down", { status: 503 });
       }) as any;
 
       const payload: SubmitExamPayload = {
@@ -192,7 +192,7 @@ describe("examResultService - FE-29 Exam Submission & Automated Scoring", () => 
 
     test("should fallback to localStorage if backend API fails", async () => {
       api.get = (async () => {
-        throw new AppException("Service Unavailable", 503);
+        throw new AppException("Service Unavailable", { status: 503 });
       }) as any;
 
       localStorageMock.setItem(
