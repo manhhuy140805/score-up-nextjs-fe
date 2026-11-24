@@ -25,11 +25,13 @@ import {
 } from "lucide-react";
 import {
   fetchFolderById,
-  fetchPublicModulesByFolder,
-  createStudyModule,
+  fetchFolderModules,
   updateFolderPublicStatus,
   updateUserFolder,
   deleteUserFolder,
+} from "@/services/folder.service";
+import {
+  createStudyModule,
   addMultipleVocabulariesToModule,
   addParsedQuestionsToModule,
   autoGenerateAndSaveReadingArticle,
@@ -89,7 +91,7 @@ function FolderDetailContent({ params }: { params: Promise<{ id: string }> }) {
       try {
         const [folderData, modulesData, bookmarks] = await Promise.all([
           fetchFolderById(folderId),
-          fetchPublicModulesByFolder(folderId),
+          fetchFolderModules(folderId),
           getUserBookmarks()
         ]);
 
@@ -328,7 +330,7 @@ function FolderDetailContent({ params }: { params: Promise<{ id: string }> }) {
       }
 
       // Tải lại danh sách học phần của thư mục
-      const updatedModules = await fetchPublicModulesByFolder(folderId);
+      const updatedModules = await fetchFolderModules(folderId);
       setModules(updatedModules);
       setIsCreateModuleOpen(false);
     }

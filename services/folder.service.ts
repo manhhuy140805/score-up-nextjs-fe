@@ -1,6 +1,11 @@
 import { api, AppException } from "@/lib/api-client";
 import { auth } from "@/lib/local-db";
-import { UserFolder } from "@/types";
+import {
+  UserFolder,
+  UserStudyModule,
+  ALL_REAL_EXAM_STUDY_MODES,
+  ALL_VOCAB_STUDY_MODES,
+} from "@/types";
 
 const LOCAL_FOLDERS_KEY_PREFIX = "scoreup_user_folders_";
 
@@ -253,6 +258,251 @@ export async function updateFolderPublicStatus(
 }
 
 /**
+ * Cache storage helpers cho học phần trong thư mục
+ */
+const LOCAL_FOLDER_MODULES_KEY_PREFIX = "scoreup_folder_modules_";
+
+function saveLocalFolderModules(folderId: string, list: UserStudyModule[]): void {
+  if (typeof window === "undefined" && typeof localStorage === "undefined") return;
+  try {
+    const key = `${LOCAL_FOLDER_MODULES_KEY_PREFIX}${folderId}`;
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch (err) {
+    console.warn("Failed to cache folder modules in localStorage:", err);
+  }
+}
+
+function getLocalFolderModules(folderId: string): UserStudyModule[] {
+  if (typeof window === "undefined" && typeof localStorage === "undefined") return [];
+  try {
+    const key = `${LOCAL_FOLDER_MODULES_KEY_PREFIX}${folderId}`;
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (err) {
+    console.warn("Failed to read folder modules from localStorage:", err);
+  }
+  return [];
+}
+
+/**
+ * Trả về các học phần mẫu khi bấm vào các thư mục cộng đồng seed
+ */
+export function getSampleModulesForSeedFolder(folderId: string): UserStudyModule[] {
+  const now = new Date().toISOString();
+  if (folderId === "community_folder_part5") {
+    return [
+      {
+        id: "sample_mod_p5_1",
+        folderId,
+        userId: "admin_seed",
+        title: "ETS 2024 - Test 1 (Part 5 - Câu hỏi ngữ pháp căn bản)",
+        description: "Bộ 30 câu trắc nghiệm ngữ pháp Part 5 chọn lọc từ đề thi ETS mới nhất.",
+        moduleType: "real_exam",
+        allowedModes: ALL_REAL_EXAM_STUDY_MODES,
+        vocabularies: [],
+        mcQuestions: Array.from({ length: 30 }, (_, i) => ({
+          id: String(i + 1),
+          question: `Câu hỏi trắc nghiệm ngữ pháp #${i + 1}`,
+          options: ["A. option", "B. optional", "C. optionally", "D. opt"],
+          answer: 0,
+          explanation: "Giải thích đáp án ngữ pháp mẫu.",
+          createdAt: now,
+        })),
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "sample_mod_p5_2",
+        folderId,
+        userId: "admin_seed",
+        title: "ETS 2024 - Test 2 (Part 5 - Từ loại & Giới từ)",
+        description: "Chuyên đề phân biệt danh từ, tính từ và giới từ đi kèm hay bẫy điểm.",
+        moduleType: "real_exam",
+        allowedModes: ALL_REAL_EXAM_STUDY_MODES,
+        vocabularies: [],
+        mcQuestions: Array.from({ length: 30 }, (_, i) => ({
+          id: String(i + 1),
+          question: `Câu hỏi từ loại & giới từ #${i + 1}`,
+          options: ["A. significant", "B. significantly", "C. significance", "D. signify"],
+          answer: 1,
+          explanation: "Vị trí trước tính từ cần một trạng từ bổ nghĩa.",
+          createdAt: now,
+        })),
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "sample_mod_p5_3",
+        folderId,
+        userId: "admin_seed",
+        title: "Chuyên Đề Mệnh Đề Quan Hệ & Rút Gọn",
+        description: "30 câu rút gọn mệnh đề quan hệ chủ động (V-ing) và bị động (V-ed/P2).",
+        moduleType: "real_exam",
+        allowedModes: ALL_REAL_EXAM_STUDY_MODES,
+        vocabularies: [],
+        mcQuestions: Array.from({ length: 30 }, (_, i) => ({
+          id: String(i + 1),
+          question: `Rút gọn mệnh đề quan hệ câu #${i + 1}`,
+          options: ["A. which", "B. who", "C. whose", "D. whom"],
+          answer: 0,
+          explanation: "Đại từ quan hệ thay thế cho danh từ chỉ vật.",
+          createdAt: now,
+        })),
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "sample_mod_p5_4",
+        folderId,
+        userId: "admin_seed",
+        title: "Tuyển Chọn Câu Điểm Liệt Part 5",
+        description: "Các câu hỏi cấu trúc đặc biệt, đảo ngữ và liên từ dễ gây nhầm lẫn.",
+        moduleType: "real_exam",
+        allowedModes: ALL_REAL_EXAM_STUDY_MODES,
+        vocabularies: [],
+        mcQuestions: Array.from({ length: 30 }, (_, i) => ({
+          id: String(i + 1),
+          question: `Câu phân loại nâng cao #${i + 1}`,
+          options: ["A. Although", "B. Despite", "C. Because", "D. Due to"],
+          answer: 0,
+          explanation: "Phía sau là một mệnh đề hoàn chỉnh (S + V).",
+          createdAt: now,
+        })),
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
+  }
+
+  if (folderId === "community_folder_vocab600") {
+    return [
+      {
+        id: "sample_mod_v600_1",
+        folderId,
+        userId: "community_alex",
+        title: "Chủ Đề 1: Hợp Đồng & Đàm Phán (Contracts)",
+        description: "30 từ vựng cốt lõi về điều khoản hợp đồng, thỏa thuận và nghĩa vụ pháp lý.",
+        moduleType: "vocabulary",
+        allowedModes: ALL_VOCAB_STUDY_MODES,
+        mcQuestions: [],
+        vocabularies: [
+          { id: "v1", word: "agreement", pos: "n", meaning: "hợp đồng, thỏa thuận", ipa: "/əˈɡriːmənt/", createdAt: now },
+          { id: "v2", word: "assurance", pos: "n", meaning: "sự đảm bảo, cam đoan", ipa: "/əˈʃʊərəns/", createdAt: now },
+          { id: "v3", word: "cancellation", pos: "n", meaning: "sự hủy bỏ", ipa: "/ˌkænsəˈleɪʃn/", createdAt: now },
+          { id: "v4", word: "determine", pos: "v", meaning: "xác định, quyết định", ipa: "/dɪˈtɜːmɪn/", createdAt: now },
+          { id: "v5", word: "engage", pos: "v", meaning: "tham gia, cam kết", ipa: "/ɪnˈɡeɪdʒ/", createdAt: now },
+          { id: "v6", word: "establish", pos: "v", meaning: "thành lập, củng cố", ipa: "/ɪˈstæblɪʃ/", createdAt: now },
+          { id: "v7", word: "obligate", pos: "v", meaning: "bắt buộc", ipa: "/ˈɒblɪɡeɪt/", createdAt: now },
+          { id: "v8", word: "party", pos: "n", meaning: "bên tham gia hợp đồng", ipa: "/ˈpɑːti/", createdAt: now },
+          { id: "v9", word: "provision", pos: "n", meaning: "điều khoản", ipa: "/prəˈvɪʒn/", createdAt: now },
+          { id: "v10", word: "resolve", pos: "v", meaning: "giải quyết", ipa: "/rɪˈzɒlv/", createdAt: now },
+        ],
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "sample_mod_v600_2",
+        folderId,
+        userId: "community_alex",
+        title: "Chủ Đề 2: Tiếp Thị & Khách Hàng (Marketing)",
+        description: "Từ vựng về chiến dịch quảng cáo, nghiên cứu thị trường và thu hút khách hàng.",
+        moduleType: "vocabulary",
+        allowedModes: ALL_VOCAB_STUDY_MODES,
+        mcQuestions: [],
+        vocabularies: [
+          { id: "v11", word: "attract", pos: "v", meaning: "thu hút", ipa: "/əˈtrækt/", createdAt: now },
+          { id: "v12", word: "consume", pos: "v", meaning: "tiêu thụ", ipa: "/kənˈsjuːm/", createdAt: now },
+          { id: "v13", word: "convince", pos: "v", meaning: "thuyết phục", ipa: "/kənˈvɪns/", createdAt: now },
+          { id: "v14", word: "fad", pos: "n", meaning: "mốt nhất thời", ipa: "/fæd/", createdAt: now },
+          { id: "v15", word: "inspire", pos: "v", meaning: "truyền cảm hứng", ipa: "/ɪnˈspaɪər/", createdAt: now },
+        ],
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
+  }
+
+  return [
+    {
+      id: `sample_mod_${folderId}_1`,
+      folderId,
+      userId: "community_seed",
+      title: "Học Phần Trọng Tâm 1 - Căn Bản",
+      description: "Học phần căn bản được biên soạn đầy đủ câu hỏi và giải thích chi tiết.",
+      moduleType: "real_exam",
+      allowedModes: ALL_REAL_EXAM_STUDY_MODES,
+      vocabularies: [],
+      mcQuestions: Array.from({ length: 25 }, (_, i) => ({
+        id: String(i + 1),
+        question: `Câu hỏi mẫu luyện tập #${i + 1}`,
+        options: ["A. lựa chọn 1", "B. lựa chọn 2", "C. lựa chọn 3", "D. lựa chọn 4"],
+        answer: 0,
+        explanation: "Đáp án mẫu cho học phần trong thư mục cộng đồng.",
+        createdAt: now,
+      })),
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: `sample_mod_${folderId}_2`,
+      folderId,
+      userId: "community_seed",
+      title: "Học Phần Trọng Tâm 2 - Nâng Cao",
+      description: "Tuyển tập các câu hỏi điểm 800+ thử thách độ chính xác.",
+      moduleType: "real_exam",
+      allowedModes: ALL_REAL_EXAM_STUDY_MODES,
+      vocabularies: [],
+      mcQuestions: Array.from({ length: 25 }, (_, i) => ({
+        id: String(i + 1),
+        question: `Câu hỏi nâng cao #${i + 1}`,
+        options: ["A. lựa chọn 1", "B. lựa chọn 2", "C. lựa chọn 3", "D. lựa chọn 4"],
+        answer: 1,
+        explanation: "Đáp án nâng cao.",
+        createdAt: now,
+      })),
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+}
+
+/**
+ * 7. LẤY DANH SÁCH HỌC PHẦN TRONG THƯ MỤC (FE-33)
+ * Endpoint: GET /api/v1/folders/:id/study-modules
+ */
+export async function fetchFolderModules(folderId: string): Promise<UserStudyModule[]> {
+  if (!folderId || !folderId.trim()) return [];
+
+  const cleanId = folderId.trim();
+
+  try {
+    const res = await api.get<any>(`/folders/${encodeURIComponent(cleanId)}/study-modules`);
+    const list: UserStudyModule[] = Array.isArray(res) ? res : res?.data;
+
+    if (Array.isArray(list)) {
+      saveLocalFolderModules(cleanId, list);
+      return list;
+    }
+  } catch (err) {
+    console.warn(`Backend fetchFolderModules failed for ${cleanId}, checking local cache:`, err);
+  }
+
+  // Fallback từ LocalStorage Cache
+  const localList = getLocalFolderModules(cleanId);
+  if (localList.length > 0) return localList;
+
+  // Fallback từ Community Seed Modules nếu là community_folder_*
+  if (cleanId.startsWith("community_folder_")) {
+    return getSampleModulesForSeedFolder(cleanId);
+  }
+
+  return [];
+}
+
+/**
  * Namespace export
  */
 export const folderService = {
@@ -262,4 +512,6 @@ export const folderService = {
   updateUserFolder,
   deleteUserFolder,
   updateFolderPublicStatus,
+  fetchFolderModules,
+  getSampleModulesForSeedFolder,
 };
