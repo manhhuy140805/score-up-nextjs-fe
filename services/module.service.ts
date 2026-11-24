@@ -32,10 +32,12 @@ import {
   deleteStudyModule as deleteStudyModuleApi,
   updateModulePublicStatus as updateModulePublicStatusApi,
   cloneTestToStudyModule as cloneTestToStudyModuleApi,
+  fetchCommunityModules as fetchCommunityModulesApi,
   studyModuleService,
   CreateStudyModulePayload,
   UpdateStudyModulePayload,
   CloneTestToStudyModulePayload,
+  CommunityStudyModulesQueryParams,
 } from "./study-module.service";
 import {
   db,
@@ -1073,102 +1075,16 @@ export function moduleToToeicTest(m: UserStudyModule): ToeicTest {
 }
 
 /**
- * Lấy tất cả các học phần được người dùng chia sẻ công khai lên cộng đồng (isPublic !== false)
+ * Lấy tất cả các học phần được người dùng chia sẻ công khai lên cộng đồng (FE-37)
+ * Chuyển tiếp sang API REST Backend fetchCommunityModules
  */
-export async function fetchCommunityModules(): Promise<UserStudyModule[]> {
-  try {
-    const modulesCol = collection(db, "user_modules");
-    const snapshot = await getDocs(modulesCol);
-
-    const modules: UserStudyModule[] = [];
-    const missingAuthorUserIds = new Set<string>();
-
-    snapshot.forEach((d) => {
-      const data = d.data() as UserStudyModule;
-      if (data.isPublic !== false) {
-        const byLevel = extractReadingArticlesMap(data);
-        const mod: UserStudyModule = {
-          ...data,
-          id: d.id,
-          isPublic: true,
-          readingArticles: byLevel,
-          readingArticle: data.readingArticle || byLevel["A1-B2"] || Object.values(byLevel)[0] || undefined,
-        };
-        if (!mod.authorName || mod.authorName === "Cá nhân") {
-          if (mod.userId) {
-            missingAuthorUserIds.add(mod.userId);
-          }
-        }
-        modules.push(mod);
-      }
-    });
-
-    // Bổ sung authorName nếu chưa có hoặc đang là "Cá nhân"
-    if (missingAuthorUserIds.size > 0) {
-      const userNamesMap = new Map<string, string>();
-      await Promise.all(
-        Array.from(missingAuthorUserIds).map(async (uId) => {
-          try {
-            const uDoc = await getDoc(doc(db, "users", uId));
-            if (uDoc.exists()) {
-              const uData = uDoc.data();
-              const name = uData?.displayName || uData?.nickname || uData?.email?.split("@")[0];
-              if (name) {
-                userNamesMap.set(uId, name);
-              }
-            }
-          } catch {
-            // Ignore error
-          }
-        })
-      );
-
-      modules.forEach((m) => {
-        if ((!m.authorName || m.authorName === "Cá nhân") && m.userId && userNamesMap.has(m.userId)) {
-          m.authorName = userNamesMap.get(m.userId);
-        } else if (!m.authorName || m.authorName === "Cá nhân") {
-          m.authorName = "Học viên TOEIC";
-        }
-      });
-    } else {
-      modules.forEach((m) => {
-        if (!m.authorName || m.authorName === "Cá nhân") {
-          m.authorName = "Học viên TOEIC";
-        }
-      });
-    }
-
-    // Nếu không có học phần nào trong Firestore, nạp học phần mẫu từ các seed folder công khai
-    if (modules.length === 0) {
-      const seed1 = getSampleModulesForSeedFolder("community_folder_part5").map((m) => ({
-        ...m,
-        authorName: "ScoreUp Teacher",
-        isPublic: true,
-      }));
-      const seed2 = getSampleModulesForSeedFolder("community_folder_vocab600").map((m) => ({
-        ...m,
-        authorName: "Alex Nguyễn",
-        isPublic: true,
-      }));
-      return [...seed1, ...seed2];
-    }
-
-    return modules.sort(
-      (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
-    );
-  } catch (err) {
-    console.error("Error fetching community modules:", err);
-    const seed1 = getSampleModulesForSeedFolder("community_folder_part5").map((m) => ({
-      ...m,
-      authorName: "ScoreUp Teacher",
-      isPublic: true,
-    }));
-    const seed2 = getSampleModulesForSeedFolder("community_folder_vocab600").map((m) => ({
-      ...m,
-      authorName: "Alex Nguyễn",
-      isPublic: true,
-    }));
-    return [...seed1, ...seed2];
-  }
+export async function fetchCommunityModules(
+  params?: CommunityStudyModulesQueryParams
+): Promise<UserStudyModule[]> {
+  return fetchCommunityModulesApi(params);
 }
+
+export {
+  type CommunityStudyModulesQueryParams,
+};
 
