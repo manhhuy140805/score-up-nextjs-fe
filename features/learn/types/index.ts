@@ -53,6 +53,11 @@ export interface LearnRoundSummaryWordItem {
   questionId: number;
   word: string;
   meaning?: string;
+  pos?: string;
+  ipa?: string;
+  example?: string;
+  exampleVi?: string;
+  audioUrl?: string;
   stage: WordMasteryStage;
   wasCorrectFirstTry?: boolean;
 }
@@ -88,6 +93,8 @@ export interface UseLearnSessionReturn {
   roundStats: LearnRoundSummaryData | null;
   lastUserAnswer: string | null;
   isCorrect: boolean | null;
+  consecutiveStreak: number;
+  lastStreakBroken: number | null;
   isPreviouslyWrong?: boolean;
   accuracyPct?: number;
   timeSpentSeconds?: number;

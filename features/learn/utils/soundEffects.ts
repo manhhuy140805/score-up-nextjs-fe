@@ -234,3 +234,53 @@ export function playModuleCompleteSound(volume: number = 0.35): void {
     // Graceful fallback if Web Audio is blocked
   }
 }
+
+/**
+ * Plays an exhilarating, fiery celebration sound when reaching streak milestones (5, 10, 15).
+ */
+export function playStreakMilestoneSound(streak: number, volume: number = 0.35): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    if (streak >= 15) {
+      // Supercharged explosive cosmic fanfare
+      const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98];
+      notes.forEach((freq, idx) => {
+        playBellNote(ctx, freq, now + idx * 0.06, 0.4, volume * (0.8 + idx * 0.05));
+      });
+      // Shimmer explosion
+      [2093.0, 2637.02, 3135.96, 4186.01].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t = now + 0.35 + idx * 0.06;
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(volume * 0.25, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.45);
+      });
+    } else if (streak >= 10) {
+      // Triumphant fiery rocket launch
+      const notes = [440.0, 554.37, 659.25, 880.0, 1108.73];
+      notes.forEach((freq, idx) => {
+        playBellNote(ctx, freq, now + idx * 0.07, 0.35, volume * (0.8 + idx * 0.06));
+      });
+      playBellNote(ctx, 1318.51, now + 0.38, 0.6, volume * 1.1);
+    } else {
+      // Streak 5: Crisp, exciting fire ignition arpeggio
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        playBellNote(ctx, freq, now + idx * 0.07, 0.3, volume * (0.75 + idx * 0.08));
+      });
+    }
+  } catch {
+    // Graceful fallback
+  }
+}
+

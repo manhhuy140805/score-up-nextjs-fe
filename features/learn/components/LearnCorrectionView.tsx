@@ -15,12 +15,15 @@ import {
 import { LearnQueueItem } from "../types";
 import { playSpeechAudio } from "@/features/exam/utils/speech";
 import { evaluateAnswer } from "../utils/learnRoundHelper";
+import { ScoryStreakBadge } from "./ScoryStreakBadge";
+import { ScoryEmberCanvas } from "./ScoryEmberCanvas";
 
 export interface LearnCorrectionViewProps {
   item: LearnQueueItem;
   lastUserAnswer: string | null;
   isCorrect?: boolean | null;
   isPreviouslyWrong?: boolean;
+  consecutiveStreak?: number;
   onContinue: () => void;
   onPlayAudio?: () => void;
   className?: string;
@@ -54,6 +57,7 @@ export function LearnCorrectionView({
   lastUserAnswer,
   isCorrect = false,
   isPreviouslyWrong = false,
+  consecutiveStreak = 0,
   onContinue,
   onPlayAudio,
   className = "",
@@ -143,32 +147,45 @@ export function LearnCorrectionView({
 
   return (
     <div
-      className={`w-full max-w-4xl mx-auto bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl shadow-sm p-6 sm:p-8 flex flex-col justify-between min-h-[500px] sm:min-h-[540px] transition-all ${className}`}
+      className={`w-full max-w-4xl mx-auto bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl shadow-sm p-6 sm:p-8 flex flex-col justify-between min-h-[500px] sm:min-h-[540px] transition-all relative overflow-hidden ${className}`}
     >
+      {/* Hiệu ứng tàn lửa than hồng bung tỏa khi đạt chuỗi 3+ */}
+      {isCorrect && consecutiveStreak >= 3 && (
+        <ScoryEmberCanvas
+          key={`ember-burst-${consecutiveStreak}-${item.questionId}`}
+          streak={consecutiveStreak}
+        />
+      )}
+
       {/* Top Section: Prompt Term / Definition (Matching QuestionCard) */}
       <div>
-        <div className="flex items-center gap-2 text-slate-400 text-xs sm:text-sm font-semibold select-none">
-          <span>{isPromptEnglish ? "Thuật ngữ" : "Định nghĩa"}</span>
-          {(isPromptEnglish || onPlayAudio || englishWordToSpeak) && (
-            <button
-              type="button"
-              onClick={handleAudioClick}
-              className="text-slate-400 hover:text-[#0B2F64] transition-colors p-0.5 rounded cursor-pointer"
-              title="Phát âm từ"
-              aria-label="Phát âm từ"
-            >
-              <Volume2
-                className={`w-4 h-4 ${
-                  isPlayingAudio ? "animate-pulse text-[#0B2F64]" : ""
-                }`}
-              />
-            </button>
-          )}
-          {posLabel && (
-            <span className="text-xs text-slate-400 font-normal italic">
-              ({posLabel})
-            </span>
-          )}
+        <div className="flex items-center justify-between pb-1">
+          <div className="flex items-center gap-2 text-slate-400 text-xs sm:text-sm font-semibold select-none">
+            <span>{isPromptEnglish ? "Thuật ngữ" : "Định nghĩa"}</span>
+            {(isPromptEnglish || onPlayAudio || englishWordToSpeak) && (
+              <button
+                type="button"
+                onClick={handleAudioClick}
+                className="text-slate-400 hover:text-[#0B2F64] transition-colors p-0.5 rounded cursor-pointer"
+                title="Phát âm từ"
+                aria-label="Phát âm từ"
+              >
+                <Volume2
+                  className={`w-4 h-4 ${
+                    isPlayingAudio ? "animate-pulse text-[#0B2F64]" : ""
+                  }`}
+                />
+              </button>
+            )}
+            {posLabel && (
+              <span className="text-xs text-slate-400 font-normal italic">
+                ({posLabel})
+              </span>
+            )}
+          </div>
+
+          {/* Scory Mascot & Streak Celebration Badge */}
+          <ScoryStreakBadge consecutiveStreak={consecutiveStreak} />
         </div>
 
         {/* Prompt Word / Meaning */}

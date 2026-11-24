@@ -143,6 +143,7 @@ function LearnSessionContent({
     lastUserAnswer,
     isCorrect,
     isPreviouslyWrong,
+    consecutiveStreak,
     updateConfig,
     startSession,
     submitAnswer,
@@ -211,6 +212,7 @@ function LearnSessionContent({
             onSkip={skipAsUnknown}
             onPlayAudio={playCurrentAudio}
             isPreviouslyWrong={isPreviouslyWrong}
+            consecutiveStreak={consecutiveStreak}
           />
         )}
 
@@ -223,6 +225,7 @@ function LearnSessionContent({
             isPreviouslyWrong={isPreviouslyWrong}
             onContinue={acknowledgeCorrection}
             onPlayAudio={playCurrentAudio}
+            consecutiveStreak={consecutiveStreak}
           />
         )}
 

@@ -1,5 +1,10 @@
 import { api, AppException } from "@/lib/api-client";
 import { ScoryEmotion } from "@/features/mascot/types";
+import {
+  MascotStatsResponseDto,
+  MascotXpResponseDto,
+  AddMascotXpDto,
+} from "@/types";
 
 export interface MascotStatsResponse {
   currentStreak: number;
@@ -8,7 +13,7 @@ export interface MascotStatsResponse {
   companionLevel: number;
   currentXp: number;
   nextLevelXp: number;
-  companionMood: ScoryEmotion | string;
+  companionMood: ScoryEmotion;
 }
 
 export interface MascotXpPayload {
@@ -52,29 +57,28 @@ export function normalizeMascotStats(
   };
 }
 
-function saveLocalMascotStats(stats: MascotStatsResponse): void {
-  if (typeof window === "undefined" && typeof localStorage === "undefined") return;
+export function getLocalMascotStats(): MascotStatsResponse | null {
   try {
-    localStorage.setItem(LOCAL_MASCOT_STATS_KEY, JSON.stringify(stats));
-  } catch (err) {
-    console.warn("Failed to save mascot stats to localStorage:", err);
-  }
-}
-
-function getLocalMascotStats(): MascotStatsResponse | null {
-  if (typeof window === "undefined" && typeof localStorage === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(LOCAL_MASCOT_STATS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object") {
-        return normalizeMascotStats(parsed);
-      }
-    }
+    const storage = typeof window !== "undefined" ? window.localStorage : (typeof localStorage !== "undefined" ? localStorage : null);
+    if (!storage) return null;
+    const raw = storage.getItem(LOCAL_MASCOT_STATS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return normalizeMascotStats(parsed);
   } catch (err) {
     console.warn("Failed to read mascot stats from localStorage:", err);
   }
   return null;
+}
+
+export function saveLocalMascotStats(stats: MascotStatsResponse): void {
+  try {
+    const storage = typeof window !== "undefined" ? window.localStorage : (typeof localStorage !== "undefined" ? localStorage : null);
+    if (!storage) return;
+    storage.setItem(LOCAL_MASCOT_STATS_KEY, JSON.stringify(stats));
+  } catch (err) {
+    console.warn("Failed to save mascot stats to localStorage:", err);
+  }
 }
 
 function broadcastMascotUpdate(data: MascotStatsResponse | MascotXpResponse): void {
@@ -86,30 +90,42 @@ function broadcastMascotUpdate(data: MascotStatsResponse | MascotXpResponse): vo
 }
 
 /**
+ * Lấy thông tin linh vật và chuỗi streak học tập (GET /api/v1/users/me/mascot-stats)
+ */
+export async function fetchMascotStats(): Promise<MascotStatsResponseDto | null> {
+  try {
+    const res = await api.get<MascotStatsResponseDto>("/users/me/mascot-stats");
+    return res;
+  } catch (err) {
+    console.warn("Failed to fetch mascot stats:", err);
+    return null;
+  }
+}
+
+/**
  * 1. LẤY TRẠNG THÁI LINH VẬT & CHUỖI NGÀY HỌC (FE-56)
  * Endpoint: GET /api/v1/users/me/mascot-stats
  */
 export async function getMascotStats(): Promise<MascotStatsResponse> {
   try {
     const res = await api.get<any>("/users/me/mascot-stats");
-    const rawData = res && typeof res === "object" && "data" in res ? res.data : res;
+    const data: Partial<MascotStatsResponse> =
+      res && typeof res === "object" && "data" in res ? res.data : res;
 
-    if (rawData) {
-      const normalized = normalizeMascotStats(rawData);
+    if (data && typeof data.companionLevel === "number") {
+      const normalized = normalizeMascotStats(data);
       saveLocalMascotStats(normalized);
+      broadcastMascotUpdate(normalized);
       return normalized;
     }
-  } catch (err) {
-    console.warn("Backend getMascotStats failed, using local cache or default fallback:", err);
+  } catch (err: any) {
+    console.warn("Backend getMascotStats failed, using local/cached stats:", err);
   }
 
-  // 1. Fallback cache
+  // Fallback lấy dữ liệu cache từ localStorage nếu offline hoặc API lỗi
   const cached = getLocalMascotStats();
-  if (cached) {
-    return cached;
-  }
+  if (cached) return cached;
 
-  // 2. Default fallback
   const defaultStats: MascotStatsResponse = {
     currentStreak: 1,
     maxStreak: 1,
@@ -124,15 +140,23 @@ export async function getMascotStats(): Promise<MascotStatsResponse> {
 }
 
 /**
- * 2. CỘNG ĐIỂM KINH NGHIỆM XP CHO LINH VẬT SCORY (FE-56)
+ * 2. CỘNG ĐIỂM KINH NGHIỆM CHO LINH VẬT SCORY & TÍNH TOÁN THĂNG CẤP (FE-53 / FE-56)
  * Endpoint: POST /api/v1/users/me/mascot-xp
  */
 export async function addMascotXp(
-  amount: number,
-  action: string
-): Promise<MascotXpResponse> {
-  const cleanAmount = Math.max(0, Math.floor(amount || 0));
-  const cleanAction = action?.trim() || "study_activity";
+  amountOrPayload: number | AddMascotXpDto,
+  actionArg?: string
+): Promise<any> {
+  let cleanAmount: number;
+  let cleanAction: string;
+
+  if (typeof amountOrPayload === "object" && amountOrPayload !== null) {
+    cleanAmount = Math.max(0, Math.floor(amountOrPayload.amount || 0));
+    cleanAction = amountOrPayload.action?.trim() || "study_activity";
+  } else {
+    cleanAmount = Math.max(0, Math.floor(amountOrPayload || 0));
+    cleanAction = actionArg?.trim() || "study_activity";
+  }
 
   if (cleanAmount <= 0) {
     throw new AppException("Điểm kinh nghiệm XP phải lớn hơn 0", { status: 400 });
@@ -153,17 +177,27 @@ export async function addMascotXp(
         currentStreak: prev?.currentStreak ?? 1,
         maxStreak: prev?.maxStreak ?? 1,
         lastActiveDate: new Date().toISOString(),
-        companionLevel: data.companionLevel,
+        companionLevel: data.companionLevel || prev?.companionLevel || 1,
         currentXp: data.currentXp,
-        nextLevelXp: data.nextLevelXp,
+        nextLevelXp: data.nextLevelXp || prev?.nextLevelXp || 100,
         companionMood: data.leveledUp ? "excited" : (prev?.companionMood || "happy"),
       };
       saveLocalMascotStats(updated);
       broadcastMascotUpdate(data);
+      if (typeof amountOrPayload === "object" && amountOrPayload !== null) {
+        return res;
+      }
       return data;
     }
+    if (typeof amountOrPayload === "object" && amountOrPayload !== null) {
+      return res;
+    }
+    return data || res;
   } catch (err: any) {
-    console.warn("Backend addMascotXp failed, falling back to local XP computation:", err);
+    console.warn("Backend addMascotXp failed:", err);
+    if (typeof amountOrPayload === "object" && amountOrPayload !== null) {
+      return null;
+    }
   }
 
   // Fallback tính toán XP cục bộ
@@ -183,8 +217,8 @@ export async function addMascotXp(
   let leveledUp = false;
 
   while (newXp >= nextXp) {
-    newXp -= nextXp;
     newLevel += 1;
+    newXp -= nextXp;
     nextXp = newLevel * 100;
     leveledUp = true;
   }
@@ -232,6 +266,7 @@ export function subscribeMascotUpdates(
 
 export const mascotService = {
   getMascotStats,
+  fetchMascotStats,
   addMascotXp,
   normalizeMascotStats,
   subscribeMascotUpdates,
