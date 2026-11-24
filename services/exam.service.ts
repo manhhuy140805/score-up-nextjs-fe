@@ -16,23 +16,8 @@ import {
   updateTestQuestions,
   updateTestReading,
   fetchTestById,
+  fetchAllTestsMetadata,
 } from "./test.service";
-import {
-  db,
-  auth,
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  addDoc,
-  query,
-  where,
-  orderBy,
-  limit as firestoreLimit
-} from "@/lib/local-db";
 import {
   getFromMemoryCache,
   setToMemoryCache,
@@ -46,64 +31,13 @@ import {
 import { extractReadingArticlesMap } from "@/features/reading/types";
 
 /**
- * 1. LẤY TẤT CẢ ĐỀ THI (Bộ nhớ RAM -> LocalStorage -> Firestore Background Revalidate)
+ * 1. LẤY TẤT CẢ ĐỀ THI (Ủy nhiệm cho Backend REST API fetchAllTestsMetadata)
  */
-export async function fetchAllTestsFromFirebase(forceRefresh = false): Promise<ToeicTest[]> {
-  // 1. Kiểm tra RAM cache nếu không yêu cầu refresh cưỡng bức
-  if (!forceRefresh) {
-    const memCached = getFromMemoryCache<ToeicTest[]>("all_tests");
-    if (memCached && memCached.length > 0) {
-      return memCached;
-    }
-  }
-
-  // 2. Kiểm tra LocalStorage cache
-  const localCached = getLocalCachedTests();
-
-  // 3. Tải từ Firestore và hợp nhất vào cache
-  try {
-    const testsCol = collection(db, "tests");
-    const snapshot = await getDocs(testsCol);
-
-    if (!snapshot.empty) {
-      const firestoreTests: ToeicTest[] = [];
-      snapshot.forEach((d) => {
-        const data = d.data() as any;
-        const isPersonalCustomTest =
-          d.id.startsWith("custom_folder_test_") ||
-          d.id.startsWith("custom_module_test_") ||
-          Boolean(data.folderId) ||
-          Boolean(data.moduleSetId) ||
-          data.category === "Từ vựng cá nhân" ||
-          Boolean(data.authorId && data.authorRole !== "admin" && data.isAdmin !== true);
-
-        if (!isPersonalCustomTest && data.isPublic !== false) {
-          firestoreTests.push({ id: d.id, ...data });
-        }
-      });
-
-      // Hợp nhất đề mặc định với đề đã tạo trên Firestore để không bao giờ bị mất
-      const testMap = new Map<string, ToeicTest>();
-      DEFAULT_TOEIC_TESTS.forEach((t) => testMap.set(t.id, t));
-      firestoreTests.forEach((t) => {
-        const def = testMap.get(t.id);
-        if (def && (!t.questions || t.questions.length === 0) && def.questions && def.questions.length > 0) {
-          testMap.set(t.id, { ...def, ...t, questions: def.questions });
-        } else {
-          testMap.set(t.id, t);
-        }
-      });
-
-      const mergedTests = Array.from(testMap.values());
-      saveLocalCachedTests(mergedTests);
-      return mergedTests;
-    }
-  } catch (err) {
-    console.warn("Could not fetch tests from Firestore, using local cached tests:", err);
-  }
-
-  return localCached;
+export async function fetchAllTests(forceRefresh = false): Promise<ToeicTest[]> {
+  return fetchAllTestsMetadata(forceRefresh);
 }
+
+export const fetchAllTestsFromFirebase = fetchAllTests;
 
 /**
  * 2. LẤY CHI TIẾT ĐỀ THI THEO ID (FE-26: Ủy nhiệm hoàn toàn cho test.service)
@@ -259,4 +193,15 @@ export async function saveToeicTestReadingArticle(
     return true;
   }
 }
+
+export const examService = {
+  fetchAllTests,
+  fetchAllTestsFromFirebase,
+  fetchTestById,
+  updateToeicTestQuestionsInFirestore,
+  createToeicTestInFirestore,
+  deleteToeicTestFromFirestore,
+  updateToeicTestMetadataInFirestore,
+  saveToeicTestReadingArticle,
+};
 
