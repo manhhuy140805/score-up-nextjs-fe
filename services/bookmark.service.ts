@@ -1,7 +1,8 @@
 import { UserBookmarks, UserFolder, UserStudyModule } from "@/types";
-import { db, auth, doc, getDoc, setDoc } from "@/lib/local-db";
-import { fetchFolderById, fetchStudyModuleById } from "./module.service";
-import { removeUndefinedFields } from "./cache.service";
+import { api } from "@/lib/api-client";
+import { auth } from "@/lib/local-db";
+import { fetchFolderById } from "./folder.service";
+import { fetchStudyModuleById } from "./module.service";
 
 const LOCAL_STORAGE_PREFIX = "scoreup_bookmarks_";
 
@@ -9,14 +10,19 @@ function getStorageKey(userId?: string): string {
   return `${LOCAL_STORAGE_PREFIX}${userId || "guest"}`;
 }
 
-function getLocalBookmarks(userId?: string): UserBookmarks {
-  if (typeof window === "undefined") {
+export function getLocalBookmarks(userId?: string): UserBookmarks {
+  if (typeof window === "undefined" && typeof localStorage === "undefined") {
     return { savedFolderIds: [], savedModuleIds: [], updatedAt: new Date().toISOString() };
   }
   try {
     const raw = localStorage.getItem(getStorageKey(userId));
     if (raw) {
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      return {
+        savedFolderIds: Array.isArray(parsed?.savedFolderIds) ? parsed.savedFolderIds : [],
+        savedModuleIds: Array.isArray(parsed?.savedModuleIds) ? parsed.savedModuleIds : [],
+        updatedAt: parsed?.updatedAt || new Date().toISOString(),
+      };
     }
   } catch (err) {
     console.error("Lỗi đọc bookmarks từ localStorage:", err);
@@ -24,130 +30,234 @@ function getLocalBookmarks(userId?: string): UserBookmarks {
   return { savedFolderIds: [], savedModuleIds: [], updatedAt: new Date().toISOString() };
 }
 
-function setLocalBookmarks(bookmarks: UserBookmarks, userId?: string): void {
-  if (typeof window === "undefined") return;
+export function setLocalBookmarks(bookmarks: UserBookmarks, userId?: string): void {
+  if (typeof window === "undefined" && typeof localStorage === "undefined") return;
   try {
-    localStorage.setItem(getStorageKey(userId), JSON.stringify(bookmarks));
+    localStorage.setItem(
+      getStorageKey(userId),
+      JSON.stringify({
+        savedFolderIds: bookmarks.savedFolderIds || [],
+        savedModuleIds: bookmarks.savedModuleIds || [],
+        updatedAt: bookmarks.updatedAt || new Date().toISOString(),
+      })
+    );
   } catch (err) {
     console.error("Lỗi lưu bookmarks vào localStorage:", err);
   }
 }
 
 /**
- * Lấy danh sách bookmark của người dùng hiện tại (kết hợp localStorage & Firestore)
+ * 1. LẤY DANH SÁCH ID ĐÃ BOOKMARK CỦA NGƯỜI DÙNG (FE-45)
+ * Endpoint: GET /api/v1/bookmarks
  */
 export async function getUserBookmarks(): Promise<UserBookmarks> {
-  const currentUser = auth.currentUser;
-  const localData = getLocalBookmarks(currentUser?.uid);
-
-  if (!currentUser) {
-    return localData;
-  }
+  const currentUid = auth?.currentUser?.uid;
+  const localData = getLocalBookmarks(currentUid);
 
   try {
-    const ref = doc(db, "user_bookmarks", currentUser.uid);
-    const snap = await getDoc(ref);
+    const res = await api.get<Record<string, unknown>>("/bookmarks");
+    const payload =
+      res && typeof res === "object" && "data" in res && !("savedFolderIds" in res)
+        ? (res.data as Record<string, unknown>)
+        : res;
 
-    if (snap.exists()) {
-      const remoteData = snap.data() as UserBookmarks;
-      const merged: UserBookmarks = {
-        savedFolderIds: Array.from(new Set([...(localData.savedFolderIds || []), ...(remoteData.savedFolderIds || [])])),
-        savedModuleIds: Array.from(new Set([...(localData.savedModuleIds || []), ...(remoteData.savedModuleIds || [])])),
-        updatedAt: remoteData.updatedAt || new Date().toISOString()
+    if (payload && typeof payload === "object") {
+      const rawFolderIds =
+        payload.savedFolderIds ??
+        (Array.isArray(payload.folders)
+          ? payload.folders.map((f: unknown) =>
+              typeof f === "string"
+                ? f
+                : (f as { id?: string; _id?: string })?.id ||
+                  (f as { id?: string; _id?: string })?._id
+            )
+          : payload.folderIds);
+
+      const rawModuleIds =
+        payload.savedModuleIds ??
+        (Array.isArray(payload.studyModules)
+          ? payload.studyModules.map((m: unknown) =>
+              typeof m === "string"
+                ? m
+                : (m as { id?: string; _id?: string })?.id ||
+                  (m as { id?: string; _id?: string })?._id
+            )
+          : payload.studyModuleIds ?? payload.moduleIds);
+
+      const savedFolderIds: string[] = Array.isArray(rawFolderIds)
+        ? (rawFolderIds as string[]).filter(Boolean)
+        : localData.savedFolderIds;
+
+      const savedModuleIds: string[] = Array.isArray(rawModuleIds)
+        ? (rawModuleIds as string[]).filter(Boolean)
+        : localData.savedModuleIds;
+
+      const normalized: UserBookmarks = {
+        savedFolderIds: Array.from(new Set(savedFolderIds)),
+        savedModuleIds: Array.from(new Set(savedModuleIds)),
+        updatedAt: (payload.updatedAt as string) || new Date().toISOString(),
       };
-      setLocalBookmarks(merged, currentUser.uid);
-      return merged;
-    } else if (localData.savedFolderIds.length > 0 || localData.savedModuleIds.length > 0) {
-      // Đẩy local data lên Firestore lần đầu
-      await setDoc(ref, removeUndefinedFields(localData), { merge: true });
+
+      setLocalBookmarks(normalized, currentUid);
+      return normalized;
     }
   } catch (err) {
-    console.error("Lỗi đồng bộ bookmarks từ Firestore:", err);
+    console.warn("Backend getUserBookmarks failed, reading from local cache:", err);
   }
 
   return localData;
 }
 
 /**
- * Lưu hoặc bỏ lưu một thư mục
+ * 2. TOGGLE LƯU / BỎ LƯU THƯ MỤC (FE-45)
+ * Endpoint: POST /api/v1/bookmarks/folders/:folderId/toggle
  */
 export async function toggleSaveFolder(folderId: string): Promise<boolean> {
-  const currentUser = auth.currentUser;
-  const current = await getUserBookmarks();
-  const exists = current.savedFolderIds.includes(folderId);
+  if (!folderId || !folderId.trim()) return false;
+  const cleanId = folderId.trim();
 
-  const updatedIds = exists
-    ? current.savedFolderIds.filter((id) => id !== folderId)
-    : [...current.savedFolderIds, folderId];
+  const currentUid = auth?.currentUser?.uid;
+  const current = getLocalBookmarks(currentUid);
+  const exists = current.savedFolderIds.includes(cleanId);
+  const optimisticNext = !exists;
 
-  const updated: UserBookmarks = {
-    ...current,
-    savedFolderIds: updatedIds,
-    updatedAt: new Date().toISOString()
-  };
+  try {
+    const res = await api.post<Record<string, unknown> | boolean>(
+      `/bookmarks/folders/${encodeURIComponent(cleanId)}/toggle`
+    );
+    const payload =
+      res && typeof res === "object" && "data" in res && typeof res.data === "object"
+        ? (res.data as Record<string, unknown>)
+        : res;
 
-  setLocalBookmarks(updated, currentUser?.uid);
+    let isSavedResult: boolean = optimisticNext;
 
-  if (currentUser) {
-    try {
-      const ref = doc(db, "user_bookmarks", currentUser.uid);
-      await setDoc(ref, removeUndefinedFields(updated), { merge: true });
-    } catch (err) {
-      console.error("Lỗi cập nhật savedFolder trên Firestore:", err);
+    if (typeof payload === "boolean") {
+      isSavedResult = payload;
+    } else if (payload && typeof payload === "object") {
+      if (typeof payload.isBookmarked === "boolean") {
+        isSavedResult = payload.isBookmarked;
+      } else if (typeof payload.bookmarked === "boolean") {
+        isSavedResult = payload.bookmarked;
+      } else if (typeof payload.saved === "boolean") {
+        isSavedResult = payload.saved;
+      } else if (typeof payload.isSaved === "boolean") {
+        isSavedResult = payload.isSaved;
+      } else if (Array.isArray(payload.savedFolderIds)) {
+        isSavedResult = payload.savedFolderIds.includes(cleanId);
+      }
     }
-  }
 
-  return !exists;
+    const updatedFolderIds = isSavedResult
+      ? Array.from(new Set([...current.savedFolderIds, cleanId]))
+      : current.savedFolderIds.filter((id) => id !== cleanId);
+
+    const updated: UserBookmarks = {
+      ...current,
+      savedFolderIds: updatedFolderIds,
+      updatedAt: new Date().toISOString(),
+    };
+    setLocalBookmarks(updated, currentUid);
+    return isSavedResult;
+  } catch (err) {
+    console.warn(`Backend toggleSaveFolder failed for ${cleanId}, using local fallback:`, err);
+    const updatedFolderIds = optimisticNext
+      ? Array.from(new Set([...current.savedFolderIds, cleanId]))
+      : current.savedFolderIds.filter((id) => id !== cleanId);
+
+    const updated: UserBookmarks = {
+      ...current,
+      savedFolderIds: updatedFolderIds,
+      updatedAt: new Date().toISOString(),
+    };
+    setLocalBookmarks(updated, currentUid);
+    return optimisticNext;
+  }
 }
 
 /**
- * Lưu hoặc bỏ lưu một học phần
+ * 3. TOGGLE LƯU / BỎ LƯU HỌC PHẦN (FE-45)
+ * Endpoint: POST /api/v1/bookmarks/study-modules/:studyModuleId/toggle
  */
 export async function toggleSaveModule(moduleId: string): Promise<boolean> {
-  const currentUser = auth.currentUser;
-  const current = await getUserBookmarks();
-  const exists = current.savedModuleIds.includes(moduleId);
+  if (!moduleId || !moduleId.trim()) return false;
+  const cleanId = moduleId.trim();
 
-  const updatedIds = exists
-    ? current.savedModuleIds.filter((id) => id !== moduleId)
-    : [...current.savedModuleIds, moduleId];
+  const currentUid = auth?.currentUser?.uid;
+  const current = getLocalBookmarks(currentUid);
+  const exists = current.savedModuleIds.includes(cleanId);
+  const optimisticNext = !exists;
 
-  const updated: UserBookmarks = {
-    ...current,
-    savedModuleIds: updatedIds,
-    updatedAt: new Date().toISOString()
-  };
+  try {
+    const res = await api.post<Record<string, unknown> | boolean>(
+      `/bookmarks/study-modules/${encodeURIComponent(cleanId)}/toggle`
+    );
+    const payload =
+      res && typeof res === "object" && "data" in res && typeof res.data === "object"
+        ? (res.data as Record<string, unknown>)
+        : res;
 
-  setLocalBookmarks(updated, currentUser?.uid);
+    let isSavedResult: boolean = optimisticNext;
 
-  if (currentUser) {
-    try {
-      const ref = doc(db, "user_bookmarks", currentUser.uid);
-      await setDoc(ref, removeUndefinedFields(updated), { merge: true });
-    } catch (err) {
-      console.error("Lỗi cập nhật savedModule trên Firestore:", err);
+    if (typeof payload === "boolean") {
+      isSavedResult = payload;
+    } else if (payload && typeof payload === "object") {
+      if (typeof payload.isBookmarked === "boolean") {
+        isSavedResult = payload.isBookmarked;
+      } else if (typeof payload.bookmarked === "boolean") {
+        isSavedResult = payload.bookmarked;
+      } else if (typeof payload.saved === "boolean") {
+        isSavedResult = payload.saved;
+      } else if (typeof payload.isSaved === "boolean") {
+        isSavedResult = payload.isSaved;
+      } else if (Array.isArray(payload.savedModuleIds)) {
+        isSavedResult = payload.savedModuleIds.includes(cleanId);
+      }
     }
-  }
 
-  return !exists;
+    const updatedModuleIds = isSavedResult
+      ? Array.from(new Set([...current.savedModuleIds, cleanId]))
+      : current.savedModuleIds.filter((id) => id !== cleanId);
+
+    const updated: UserBookmarks = {
+      ...current,
+      savedModuleIds: updatedModuleIds,
+      updatedAt: new Date().toISOString(),
+    };
+    setLocalBookmarks(updated, currentUid);
+    return isSavedResult;
+  } catch (err) {
+    console.warn(`Backend toggleSaveModule failed for ${cleanId}, using local fallback:`, err);
+    const updatedModuleIds = optimisticNext
+      ? Array.from(new Set([...current.savedModuleIds, cleanId]))
+      : current.savedModuleIds.filter((id) => id !== cleanId);
+
+    const updated: UserBookmarks = {
+      ...current,
+      savedModuleIds: updatedModuleIds,
+      updatedAt: new Date().toISOString(),
+    };
+    setLocalBookmarks(updated, currentUid);
+    return optimisticNext;
+  }
 }
 
 /**
- * Kiểm tra xem một thư mục đã được lưu chưa
+ * 4. KIỂM TRA XEM MỘT THƯ MỤC ĐÃ ĐƯỢC LƯU CHƯA
  */
 export function isFolderSaved(folderId: string, bookmarks: UserBookmarks): boolean {
   return Boolean(bookmarks?.savedFolderIds?.includes(folderId));
 }
 
 /**
- * Kiểm tra xem một học phần đã được lưu chưa
+ * 5. KIỂM TRA XEM MỘT HỌC PHẦN ĐÃ ĐƯỢC LƯU CHƯA
  */
 export function isModuleSaved(moduleId: string, bookmarks: UserBookmarks): boolean {
   return Boolean(bookmarks?.savedModuleIds?.includes(moduleId));
 }
 
 /**
- * Nạp chi tiết danh sách thư mục đã lưu
+ * 6. NẠP CHI TIẾT DANH SÁCH THƯ MỤC ĐÃ LƯU
  */
 export async function fetchSavedFolders(
   folderIds: string[]
@@ -165,7 +275,7 @@ export async function fetchSavedFolders(
             ...item,
             modulesCount: item.modulesCount ?? 0,
             questionsCount: item.questionsCount ?? 0,
-            authorName: item.authorName || "Học viên TOEIC"
+            authorName: item.authorName || "Học viên TOEIC",
           });
         }
       } catch (err) {
@@ -178,7 +288,7 @@ export async function fetchSavedFolders(
 }
 
 /**
- * Nạp chi tiết danh sách học phần đã lưu
+ * 7. NẠP CHI TIẾT DANH SÁCH HỌC PHẦN ĐÃ LƯU
  */
 export async function fetchSavedModules(moduleIds: string[]): Promise<UserStudyModule[]> {
   if (!moduleIds || moduleIds.length === 0) return [];
@@ -200,3 +310,18 @@ export async function fetchSavedModules(moduleIds: string[]): Promise<UserStudyM
 
   return results;
 }
+
+/**
+ * Service Object Export
+ */
+export const bookmarkService = {
+  getUserBookmarks,
+  toggleSaveFolder,
+  toggleSaveModule,
+  isFolderSaved,
+  isModuleSaved,
+  fetchSavedFolders,
+  fetchSavedModules,
+  getLocalBookmarks,
+  setLocalBookmarks,
+};
