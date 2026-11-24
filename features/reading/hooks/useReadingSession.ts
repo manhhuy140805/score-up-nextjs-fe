@@ -16,7 +16,8 @@ import type {
   VocabularyItem,
   ToeicTest,
   ReadingArticle,
-  ReadingLevel
+  ReadingLevel,
+  Question
 } from "@/types";
 import { extractReadingArticlesMap } from "../types";
 import type {
@@ -46,6 +47,7 @@ export interface UseReadingSessionReturn {
   articleContent: string;
   articleSummary?: string;
   vocabs: VocabularyItem[];
+  questions: Question[];
   canManage: boolean;
 
   // CEFR Levels
@@ -126,6 +128,7 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
   const [articleContent, setArticleContent] = useState("");
   const [articleSummary, setArticleSummary] = useState<string | undefined>(undefined);
   const [vocabs, setVocabs] = useState<VocabularyItem[]>([]);
+  const [questions, setQuestions] = useState<Question[]>([]);
   const [canManage, setCanManage] = useState(false);
   const [rawTestData, setRawTestData] = useState<ToeicTest | null>(null);
 
@@ -175,6 +178,20 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
           setVocabs(vocabList);
           setCanManage(userCanManage);
 
+          // Trích xuất câu hỏi đọc hiểu (từ mcQuestions hoặc synced test)
+          let moduleQuestions: Question[] = [];
+          if (Array.isArray((moduleDoc as any).mcQuestions) && (moduleDoc as any).mcQuestions.length > 0) {
+            moduleQuestions = (moduleDoc as any).mcQuestions.map((mc: any, idx: number) => ({
+              id: idx + 1,
+              part: 7,
+              partName: "Reading Comprehension",
+              question: mc.question || "",
+              options: mc.options || [],
+              answer: typeof mc.answer === "number" ? mc.answer : 0,
+              explanation: mc.explanation || "",
+            }));
+          }
+
           let byLevel: Partial<Record<ReadingLevel, ReadingArticle>> = extractReadingArticlesMap(moduleDoc);
 
           // Cố gắng cross-fetch từ custom_module_test_${cleanModuleId} để gom thêm bất kỳ bài đọc nào
@@ -183,10 +200,15 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
             if (syncedTest) {
               const testByLevel = extractReadingArticlesMap(syncedTest);
               byLevel = { ...testByLevel, ...byLevel };
+              if (moduleQuestions.length === 0 && Array.isArray(syncedTest.questions) && syncedTest.questions.length > 0) {
+                moduleQuestions = syncedTest.questions;
+              }
             }
           } catch {
             // ignore
           }
+
+          setQuestions(moduleQuestions);
 
           let activeArticle = byLevel["A1-B2"] || Object.values(byLevel)[0] || null;
 
@@ -268,6 +290,7 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
           setRawTestData(testDoc);
           setModuleTitle(cleanExamTitle(testDoc.title));
           setVocabs(extractedVocabs);
+          setQuestions(rawQs);
           setCanManage(userCanManage);
 
           let byLevel: Partial<Record<ReadingLevel, ReadingArticle>> = extractReadingArticlesMap(testDoc);
@@ -1008,6 +1031,7 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
     articleContent,
     articleSummary,
     vocabs,
+    questions,
     canManage,
     currentLevel,
     setCurrentLevel,

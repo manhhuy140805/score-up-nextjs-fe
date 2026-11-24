@@ -25,5 +25,9 @@ export default async function ModuleRedirect({
     redirect(`/exam/${encodeURIComponent(resolved.id)}${suffix}`);
   }
 
+  if (resolvedQuery.mode === "reading") {
+    redirect(`/test/${encodeURIComponent(resolved.id)}/reading${suffix}`);
+  }
+
   redirect(`/test/${encodeURIComponent(resolved.id)}${suffix}`);
 }
