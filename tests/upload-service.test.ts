@@ -24,10 +24,10 @@ describe("uploadService - FE-49 Media & Avatar Upload", () => {
   describe("uploadFile - POST /api/v1/files/upload", () => {
     test("should upload file with FormData and return normalized response", async () => {
       let capturedUrl = "";
-      let capturedFormData: any = null;
-      let capturedConfig: any = null;
+      let capturedFormData: unknown = null;
+      let capturedConfig: { headers?: Record<string, string> } | undefined;
 
-      api.post = (async (url: string, data?: any, config?: any) => {
+      api.post = (async (url: string, data?: unknown, config?: { headers?: Record<string, string> }) => {
         capturedUrl = url;
         capturedFormData = data;
         capturedConfig = config;
@@ -38,7 +38,7 @@ describe("uploadService - FE-49 Media & Avatar Upload", () => {
           size: 1024,
           mimetype: "image/png",
         };
-      }) as any;
+      }) as unknown as typeof api.post;
 
       const mockFile = new Blob(["image-content"], { type: "image/png" });
       const result = await uploadFile(mockFile, { filename: "test.png", folder: "avatars" });
@@ -64,7 +64,7 @@ describe("uploadService - FE-49 Media & Avatar Upload", () => {
             mimetype: "audio/mpeg",
           },
         };
-      }) as any;
+      }) as unknown as typeof api.post;
 
       const mockFile = new Blob(["audio-content"], { type: "audio/mpeg" });
       const result = await uploadFile(mockFile, { filename: "audio.mp3" });
@@ -79,7 +79,7 @@ describe("uploadService - FE-49 Media & Avatar Upload", () => {
         return {
           path: "avatars/user-123.jpg",
         };
-      }) as any;
+      }) as unknown as typeof api.post;
 
       const mockFile = new Blob(["avatar-bytes"], { type: "image/jpeg" });
       const result = await uploadFile(mockFile, { filename: "avatar.jpg" });
@@ -91,7 +91,7 @@ describe("uploadService - FE-49 Media & Avatar Upload", () => {
     test("should handle string URL response directly", async () => {
       api.post = (async () => {
         return "https://cdn.scoreup.local/files/image.webp";
-      }) as any;
+      }) as unknown as typeof api.post;
 
       const mockFile = new Blob(["image-bytes"], { type: "image/webp" });
       const result = await uploadFile(mockFile, { filename: "image.webp" });
@@ -102,7 +102,7 @@ describe("uploadService - FE-49 Media & Avatar Upload", () => {
     test("should throw AppException when file is null or undefined", async () => {
       await assert.rejects(
         async () => {
-          await uploadFile(null as any);
+          await uploadFile(null as unknown as Blob);
         },
         (err: AppException) => {
           assert.equal(err.name, "AppException");
@@ -115,7 +115,7 @@ describe("uploadService - FE-49 Media & Avatar Upload", () => {
     test("should propagate AppException when API fails with 413 Payload Too Large", async () => {
       api.post = (async () => {
         throw new AppException("File too large. Maximum size is 5MB.", { status: 413 });
-      }) as any;
+      }) as unknown as typeof api.post;
 
       const mockFile = new Blob(["large-content"], { type: "image/png" });
 
@@ -134,58 +134,61 @@ describe("uploadService - FE-49 Media & Avatar Upload", () => {
 
   describe("uploadAvatar - Avatar specific helper", () => {
     test("should upload avatar to folder 'avatars' and return url string", async () => {
-      let capturedFormData: any = null;
+      let capturedFormData: unknown = null;
 
-      api.post = (async (_url: string, data?: any) => {
+      api.post = (async (_url: string, data?: unknown) => {
         capturedFormData = data;
         return {
           url: "http://localhost:3000/api/v1/files/avatars/avatar-456.png",
           path: "avatars/avatar-456.png",
         };
-      }) as any;
+      }) as unknown as typeof api.post;
 
       const mockFile = new Blob(["avatar-content"], { type: "image/png" });
       const avatarUrl = await uploadAvatar(mockFile);
 
       assert.equal(avatarUrl, "http://localhost:3000/api/v1/files/avatars/avatar-456.png");
+      assert.ok(capturedFormData instanceof FormData);
       assert.equal(capturedFormData.get("folder"), "avatars");
     });
   });
 
   describe("uploadMedia - Media specific helper", () => {
     test("should upload audio media with folder 'audio'", async () => {
-      let capturedFormData: any = null;
+      let capturedFormData: unknown = null;
 
-      api.post = (async (_url: string, data?: any) => {
+      api.post = (async (_url: string, data?: unknown) => {
         capturedFormData = data;
         return {
           url: "/api/v1/files/audio/listening-part1.mp3",
           path: "audio/listening-part1.mp3",
         };
-      }) as any;
+      }) as unknown as typeof api.post;
 
       const mockFile = new Blob(["mp3-bytes"], { type: "audio/mpeg" });
       const result = await uploadMedia(mockFile, "audio");
 
       assert.equal(result.url, "/api/v1/files/audio/listening-part1.mp3");
+      assert.ok(capturedFormData instanceof FormData);
       assert.equal(capturedFormData.get("folder"), "audio");
     });
 
     test("should default to folder 'image' when type is omitted", async () => {
-      let capturedFormData: any = null;
+      let capturedFormData: unknown = null;
 
-      api.post = (async (_url: string, data?: any) => {
+      api.post = (async (_url: string, data?: unknown) => {
         capturedFormData = data;
         return {
           url: "/api/v1/files/image/diagram.png",
           path: "image/diagram.png",
         };
-      }) as any;
+      }) as unknown as typeof api.post;
 
       const mockFile = new Blob(["png-bytes"], { type: "image/png" });
       const result = await uploadMedia(mockFile);
 
       assert.equal(result.url, "/api/v1/files/image/diagram.png");
+      assert.ok(capturedFormData instanceof FormData);
       assert.equal(capturedFormData.get("folder"), "image");
     });
   });
@@ -193,8 +196,8 @@ describe("uploadService - FE-49 Media & Avatar Upload", () => {
   describe("getFileUrl - GET /api/v1/files/:path static URL resolver", () => {
     test("should return empty string for falsy input", () => {
       assert.equal(getFileUrl(""), "");
-      assert.equal(getFileUrl(null as any), "");
-      assert.equal(getFileUrl(undefined as any), "");
+      assert.equal(getFileUrl(null as unknown as string), "");
+      assert.equal(getFileUrl(undefined as unknown as string), "");
     });
 
     test("should keep absolute HTTP/HTTPS URLs unchanged", () => {
