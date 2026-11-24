@@ -5,7 +5,7 @@ import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { fetchTestById } from "@/services/test.service";
-import { PartStructureMatrix, TestDetailQuestionList } from "@/features/test-detail/components";
+import { PartStructureMatrix, TestDetailQuestionList, SaveModuleModal } from "@/features/test-detail/components";
 import { cleanExamTitle } from "@/features/test-library";
 import { ToeicTest } from "@/types";
 import {
@@ -20,6 +20,7 @@ import {
   Loader2,
   AlertCircle,
   Sparkles,
+  FolderPlus,
 } from "lucide-react";
 
 export default function TestDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -30,6 +31,7 @@ export default function TestDetailPage({ params }: { params: Promise<{ id: strin
   const [loading, setLoading] = useState<boolean>(true);
   const [activePart, setActivePart] = useState<number | null>(1);
   const [isAccordionOpen, setIsAccordionOpen] = useState<boolean>(false);
+  const [isSaveModalOpen, setIsSaveModalOpen] = useState<boolean>(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -186,6 +188,15 @@ export default function TestDetailPage({ params }: { params: Promise<{ id: strin
                 <Play size={18} className="fill-white" />
                 <span>Bắt đầu làm bài</span>
               </Link>
+
+              <button
+                type="button"
+                onClick={() => setIsSaveModalOpen(true)}
+                className="px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 font-extrabold text-sm sm:text-base inline-flex items-center justify-center gap-2.5 transition-all border border-slate-200/90 shadow-2xs hover:border-slate-300 active:scale-98 cursor-pointer"
+              >
+                <FolderPlus size={18} className="text-amber-500" />
+                <span>Lưu thành học phần</span>
+              </button>
             </div>
           </div>
         </section>
@@ -248,6 +259,15 @@ export default function TestDetailPage({ params }: { params: Promise<{ id: strin
             </div>
           )}
         </section>
+
+        {testData && (
+          <SaveModuleModal
+            isOpen={isSaveModalOpen}
+            onClose={() => setIsSaveModalOpen(false)}
+            test={testData}
+            onSuccess={() => setIsSaveModalOpen(false)}
+          />
+        )}
       </main>
 
       <Footer />

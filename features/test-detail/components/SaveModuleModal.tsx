@@ -1,16 +1,17 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { Bookmark, Folder, FolderPlus, X, Loader2, Check, AlertCircle } from "lucide-react";
 import { ToeicTest, UserFolder, UserStudyModule } from "@/types";
-import { fetchUserFolders, createUserFolder, saveTestToUserModule } from "@/services";
+import { fetchUserFolders, createUserFolder, cloneTestToStudyModule } from "@/services";
 
 interface SaveModuleModalProps {
   isOpen: boolean;
   onClose: () => void;
   test: ToeicTest;
-  onSuccess: (savedModule: UserStudyModule) => void;
+  onSuccess?: (savedModule: UserStudyModule) => void;
 }
 
 function SaveModuleModalContent({
@@ -18,6 +19,7 @@ function SaveModuleModalContent({
   test,
   onSuccess,
 }: Omit<SaveModuleModalProps, "isOpen">) {
+  const router = useRouter();
   const [folders, setFolders] = useState<UserFolder[]>([]);
   const [selectedFolderId, setSelectedFolderId] = useState<string>("");
   const [isCreatingNewFolder, setIsCreatingNewFolder] = useState<boolean>(false);
@@ -96,15 +98,16 @@ function SaveModuleModalContent({
         return;
       }
 
-      const savedModule = await saveTestToUserModule(
+      const savedModule = await cloneTestToStudyModule({
+        testId: test.id,
         targetFolderId,
-        test,
-        moduleTitle.trim()
-      );
+        customTitle: moduleTitle.trim(),
+      });
 
       if (savedModule) {
-        onSuccess(savedModule);
+        onSuccess?.(savedModule);
         onClose();
+        router.push(`/test/${encodeURIComponent(savedModule.id)}`);
       } else {
         setErrorMsg("Không thể lưu học phần. Vui lòng kiểm tra lại kết nối!");
       }
