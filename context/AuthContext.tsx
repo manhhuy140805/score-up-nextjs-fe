@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { UserRole, UserProfile } from "@/types";
-import { authService, AuthResponseData } from "@/services/auth.service";
+import { authService, AuthResponseData, normalizeUserRole } from "@/services/auth.service";
 import { userService } from "@/services/user.service";
 import { hasToken, clearTokens } from "@/lib/auth-tokens";
 
@@ -97,11 +97,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return;
         }
 
-        const userRole = userProfile?.role || "user";
+        const resolvedUid = userProfile?.uid || (userProfile as any)?.id || "";
+        const userRole = normalizeUserRole(userProfile?.role);
         setRole(userRole);
-        setProfile(userProfile);
+        setProfile({ ...userProfile, uid: resolvedUid, role: userRole });
         setUser({
-          uid: userProfile.uid,
+          uid: resolvedUid,
           email: userProfile.email || userProfile.realEmail || null,
           displayName:
             userProfile.displayName ||
@@ -155,11 +156,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw err;
     }
 
-    const userRole = userProfile?.role || "user";
+    const resolvedUid = userProfile?.uid || (userProfile as any)?.id || `user_${Date.now()}`;
+    const userRole = normalizeUserRole(userProfile?.role);
     setRole(userRole);
-    setProfile(userProfile);
+    setProfile(userProfile ? { ...userProfile, uid: resolvedUid, role: userRole } : null);
     setUser({
-      uid: userProfile?.uid || `user_${Date.now()}`,
+      uid: resolvedUid,
       email: userProfile?.email || userProfile?.realEmail || cleanInput,
       displayName:
         userProfile?.displayName ||
@@ -197,11 +199,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error(`Tài khoản của bạn đã bị khóa bởi Quản trị viên.${reasonMsg}`);
     }
 
-    const userRole = userProfile?.role || "user";
+    const resolvedUid = userProfile?.uid || (userProfile as any)?.id || `user_${Date.now()}`;
+    const userRole = normalizeUserRole(userProfile?.role);
     setRole(userRole);
-    setProfile(userProfile);
+    setProfile(userProfile ? { ...userProfile, uid: resolvedUid, role: userRole } : null);
     setUser({
-      uid: userProfile?.uid || `user_${Date.now()}`,
+      uid: resolvedUid,
       email: userProfile?.email || userProfile?.realEmail || email || null,
       displayName:
         userProfile?.displayName ||
@@ -234,11 +237,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     const userProfile = res.user;
-    const userRole = userProfile?.role || "user";
+    const resolvedUid = userProfile?.uid || (userProfile as any)?.id || `user_${Date.now()}`;
+    const userRole = normalizeUserRole(userProfile?.role);
     setRole(userRole);
-    setProfile(userProfile);
+    setProfile(userProfile ? { ...userProfile, uid: resolvedUid, role: userRole } : null);
     setUser({
-      uid: userProfile?.uid || `user_${Date.now()}`,
+      uid: resolvedUid,
       email: userProfile?.email || cleanEmail,
       displayName: userProfile?.displayName || name.trim(),
       photoURL: photoURL || userProfile?.photoURL || null,

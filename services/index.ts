@@ -4,6 +4,8 @@ export * from "./module.service";
 export * from "./study-module.service";
 export {
   fetchUserModules,
+  fetchStudyModuleById,
+  normalizeStudyModule,
   createStudyModule,
   updateStudyModule,
   updateStudyModuleMetadata,

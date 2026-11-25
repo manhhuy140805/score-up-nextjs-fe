@@ -29,6 +29,8 @@ import {
 } from "../utils/soundEffects";
 import {
   fetchTestById,
+  fetchStudyModuleById,
+  moduleToToeicTest,
   saveExamResult,
   getModuleMastery,
   updateModuleMastery,
@@ -170,6 +172,13 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
       try {
         setLoading(true);
         let data = await fetchTestById(testId);
+        if (!data) {
+          const cleanModId = testId.replace(/^custom_module_test_/, "");
+          const mod = await fetchStudyModuleById(cleanModId);
+          if (mod) {
+            data = moduleToToeicTest(mod);
+          }
+        }
         if (!data && !testId.startsWith("custom_module_test_")) {
           try {
             data = await fetchTestById(`custom_module_test_${testId}`);

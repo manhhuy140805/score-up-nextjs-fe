@@ -199,6 +199,27 @@ describe("authService - Login, Session & Logout (FE-04)", () => {
     assert.strictEqual(profile.role, "admin");
   });
 
+
+  test("should query /auth/me first and normalize Backend id and nested role object", async () => {
+    let calledUrl = "";
+
+    api.get = (async (url: string) => {
+      calledUrl = url;
+      return {
+        id: "6ae841f025a67bdcf9577eda",
+        email: "admin@example.com",
+        displayName: "admin",
+        role: { id: "1" },
+      };
+    }) as unknown as typeof api.get;
+
+    const profile = await authService.getMe();
+
+    assert.strictEqual(calledUrl, "/auth/me");
+    assert.strictEqual(profile.uid, "6ae841f025a67bdcf9577eda");
+    assert.strictEqual(profile.role, "admin");
+  });
+
   test("should logout and clear tokens", async () => {
     authTokens.setAccessToken("active_token");
     authTokens.setRefreshToken("active_refresh");

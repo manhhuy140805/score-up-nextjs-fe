@@ -31,6 +31,7 @@ import {
 } from "./folder.service";
 import {
   fetchUserModules as fetchUserModulesApi,
+  fetchStudyModuleById as fetchStudyModuleByIdApi,
   createStudyModule as createStudyModuleApi,
   updateStudyModule as updateStudyModuleApi,
   updateStudyModuleMetadata as updateStudyModuleMetadataApi,
@@ -64,7 +65,6 @@ import {
   auth,
   collection,
   doc,
-  getDoc,
   getDocs,
   setDoc,
   updateDoc,
@@ -240,26 +240,12 @@ export async function deleteStudyModule(moduleId: string): Promise<boolean> {
   return deleteStudyModuleApi(moduleId);
 }
 
+/**
+ * LẤY CHI TIẾT HỌC PHẦN THEO ID
+ * ĐÃ CHUYỂN SANG REST API: GET /api/v1/study-modules/:id
+ */
 export async function fetchStudyModuleById(moduleId: string): Promise<UserStudyModule | null> {
-  try {
-    const moduleDocRef = doc(db, "user_modules", moduleId);
-    const snap = await getDoc(moduleDocRef);
-
-    if (snap.exists()) {
-      const data = snap.data() as UserStudyModule;
-      const byLevel = extractReadingArticlesMap(data);
-      return {
-        ...data,
-        id: snap.id,
-        isPublic: data.isPublic !== false,
-        readingArticles: byLevel,
-        readingArticle: data.readingArticle || byLevel["A1-B2"] || Object.values(byLevel)[0] || undefined,
-      };
-    }
-  } catch (err) {
-    console.error("Error fetching study module by ID:", err);
-  }
-  return null;
+  return fetchStudyModuleByIdApi(moduleId);
 }
 
 /**
