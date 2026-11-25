@@ -10,8 +10,10 @@ export const specialPosTest: ToeicTest = {
   "category": "Word Form",
   "categoryType": "word-form",
   "lessonType": "word-form",
+  "moduleType": "real_exam",
   "testType": "multiple_choice",
   "difficulty": "Hay bẫy",
+  "isPublic": true,
   "questions": [
     {
       "id": 1,
