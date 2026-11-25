@@ -1,6 +1,7 @@
 import test, { describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { api, AppException } from "../lib/api-client";
+import * as authTokens from "../lib/auth-tokens";
 import {
   getUserBookmarks,
   toggleSaveFolder,
@@ -26,6 +27,7 @@ describe("FE-45: Bookmarks Service - REST API & Offline Fallback", () => {
   let originalLocalStorage: unknown;
 
   beforeEach(() => {
+    authTokens.setAccessToken("test_access_token_fe69");
     originalGet = api.get;
     originalPost = api.post;
     mockStorage.clear();
@@ -34,6 +36,7 @@ describe("FE-45: Bookmarks Service - REST API & Offline Fallback", () => {
   });
 
   afterEach(() => {
+    authTokens.clearTokens();
     api.get = originalGet;
     api.post = originalPost;
     mockStorage.clear();
@@ -97,6 +100,31 @@ describe("FE-45: Bookmarks Service - REST API & Offline Fallback", () => {
 
       assert.deepEqual(result.savedFolderIds, ["cached-folder-1"]);
       assert.deepEqual(result.savedModuleIds, ["cached-module-1"]);
+    });
+
+    test("FE-69: should return localData without calling backend API when user is not authenticated (guest)", async () => {
+      // Simulate guest by clearing access token
+      authTokens.clearTokens();
+
+      let apiCalled = false;
+      api.get = async <T = unknown>(): Promise<T> => {
+        apiCalled = true;
+        return { data: { savedFolderIds: ["should-not-reach"], savedModuleIds: [] } } as T;
+      };
+
+      const guestCache: UserBookmarks = {
+        savedFolderIds: ["guest-folder-abc"],
+        savedModuleIds: ["guest-module-xyz"],
+        updatedAt: "2026-11-25T10:00:00.000Z",
+      };
+      mockStorage.set("scoreup_bookmarks_guest", JSON.stringify(guestCache));
+
+      const result = await getUserBookmarks();
+
+      assert.strictEqual(apiCalled, false, "Backend API /bookmarks must NOT be called for guests");
+      assert.deepEqual(result.savedFolderIds, ["guest-folder-abc"]);
+      assert.deepEqual(result.savedModuleIds, ["guest-module-xyz"]);
+      assert.strictEqual(result.updatedAt, "2026-11-25T10:00:00.000Z");
     });
   });
 

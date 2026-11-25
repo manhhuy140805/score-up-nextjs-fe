@@ -40,6 +40,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Award,
+  Share2,
 } from "lucide-react";
 import { useUnifiedTestDetail } from "@/features/test-detail/hooks/useUnifiedTestDetail";
 import {
@@ -93,6 +94,16 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
   const item = detail.data;
   const displayTitle = item ? cleanExamTitle(item.title) : "";
 
+  // Check if current item represents a vocabulary study module
+  const isVocab = useMemo(() => {
+    if (!item) return false;
+    const moduleType =
+      item.rawModuleData?.moduleType ||
+      item.rawTestData?.moduleType ||
+      (item as { moduleType?: string }).moduleType;
+    return Boolean(item.isVocab || moduleType === "vocabulary");
+  }, [item]);
+
   // Check if current item represents a multi-part TOEIC test
   const isToeicExam = useMemo(() => {
     if (!item) return false;
@@ -103,6 +114,39 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
       item.rawTestData.questions.some((q) => (q.part || 0) > 0);
     return Boolean(item.source === "test" && (hasRawToeicQs || item.isRealExam));
   }, [item]);
+
+  // Layout discriminator: Real Exam (TOEIC standard) vs Study Module (Vocabulary)
+  const isExamLayout = useMemo(() => {
+    if (!item) return false;
+    if (isVocab) return false;
+    return Boolean(isToeicExam || item.isRealExam);
+  }, [item, isVocab, isToeicExam]);
+
+  const [isCopiedShare, setIsCopiedShare] = useState(false);
+
+  const handleShare = async () => {
+    if (typeof window === "undefined") return;
+    const shareData = {
+      title: item?.title || "ScoreUp Học phần Từ vựng",
+      text: item?.description || "Học từ vựng tiếng Anh trên ScoreUp",
+      url: window.location.href,
+    };
+    if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch {
+        // Fallback to clipboard
+      }
+    }
+    if (navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        setIsCopiedShare(true);
+        setTimeout(() => setIsCopiedShare(false), 2500);
+      } catch {}
+    }
+  };
 
   const toeicQuestions = useMemo(() => {
     if (!item?.rawTestData?.questions) return [];
@@ -261,15 +305,15 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
           </button>
 
           <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
-            {isToeicExam ? (
-              <>
-                <BookOpen size={13} className="text-[var(--color-primary)]" />
-                <span>Đề thi TOEIC Chuẩn</span>
-              </>
-            ) : item.isVocab ? (
+            {isVocab ? (
               <>
                 <Sparkles size={13} className="text-amber-500" />
                 <span>Học phần Từ vựng</span>
+              </>
+            ) : isExamLayout ? (
+              <>
+                <BookOpen size={13} className="text-[var(--color-primary)]" />
+                <span>Đề thi TOEIC Chuẩn</span>
               </>
             ) : (
               <>
@@ -287,7 +331,7 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-3 max-w-2xl">
               <div className="flex items-center gap-2 flex-wrap">
-                {isToeicExam ? (
+                {isExamLayout ? (
                   <>
                     <span className="px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-[var(--color-primary)]">
                       {item.rawTestData?.category || "TOEIC Full Test"}
@@ -302,8 +346,8 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                   </>
                 ) : (
                   <>
-                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700">
-                      {item.isVocab ? "Từ vựng trọng tâm" : "Luyện thi Part 5"}
+                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                      {isVocab ? "Học phần Từ vựng" : "Bộ đề trắc nghiệm"}
                     </span>
                     <span className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
                       {item.isPublic ? "Cộng đồng" : "Cá nhân"}
@@ -331,7 +375,7 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                     </span>
                   </span>
                 )}
-                {isToeicExam ? (
+                {isExamLayout ? (
                   <>
                     <span className="inline-flex items-center gap-1.5">
                       <Clock size={14} className="text-slate-400" />
@@ -350,7 +394,7 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                   <span className="inline-flex items-center gap-1.5">
                     <HelpCircle size={14} className="text-slate-400" />
                     <span>
-                      Số lượng mục: <strong className="text-[var(--color-primary)] font-bold">{item.totalItems}</strong> {item.isVocab ? "thuật ngữ" : "câu hỏi"}
+                      Số lượng mục: <strong className="text-[var(--color-primary)] font-bold">{item.totalItems}</strong> {isVocab ? "thuật ngữ" : "câu hỏi"}
                     </span>
                   </span>
                 )}
@@ -359,7 +403,7 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
 
             {/* ACTION BUTTONS */}
             <div className="shrink-0 flex flex-wrap sm:flex-nowrap lg:flex-col gap-2.5 items-stretch">
-              {isToeicExam ? (
+              {isExamLayout ? (
                 <>
                   <Link
                     href={`/exam/${encodeURIComponent(item.id)}`}
@@ -385,97 +429,184 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                     <FolderPlus size={16} className="text-amber-500" />
                     <span>Lưu thành học phần</span>
                   </button>
-                </>
-              ) : (
-                <>
-                  {item.isRealExam && (
+
+                  <div className="flex items-center gap-2">
+                    {/* Công khai / Riêng tư (Owner) */}
+                    {item.isOwner && item.source === "module" && (
+                      <button
+                        type="button"
+                        onClick={detail.handleTogglePublicStatus}
+                        disabled={detail.isUpdatingPublic}
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                          item.isPublic
+                            ? "bg-white border-emerald-300 text-emerald-800 hover:bg-emerald-50/50"
+                            : "bg-white border-slate-300 text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        {item.isPublic ? (
+                          <Globe size={13} className="text-emerald-600" />
+                        ) : (
+                          <Lock size={13} className="text-slate-500" />
+                        )}
+                        <span>{item.isPublic ? "Công Khai" : "Riêng Tư"}</span>
+                      </button>
+                    )}
+
+                    {/* Sao chép về học phần của tôi (FE-60 Fork/Clone - Non-owner) */}
+                    {!item.isOwner && (
+                      <button
+                        type="button"
+                        onClick={() => detail.handleCloneModule()}
+                        disabled={detail.isCloning}
+                        className="flex-1 py-2 px-3.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 font-bold text-xs transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                        title="Sao chép học phần này về không gian cá nhân của bạn để chỉnh sửa và học riêng"
+                      >
+                        {detail.isCloning ? (
+                          <Loader2 size={14} className="animate-spin text-blue-600" />
+                        ) : (
+                          <GitFork size={14} className="text-blue-600" />
+                        )}
+                        <span>{detail.isCloning ? "Đang sao chép..." : "Sao chép về của tôi"}</span>
+                      </button>
+                    )}
+
+                    {/* Bookmark Button */}
                     <button
                       type="button"
-                      onClick={() => detail.handleOpenStudyModal()}
-                      className="px-6 py-3 rounded-xl bg-[var(--color-primary)] hover:opacity-95 text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-all shadow-md active:scale-98 cursor-pointer"
+                      onClick={detail.handleToggleBookmark}
+                      className={`flex-1 py-2 px-3.5 rounded-xl border text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer ${
+                        detail.isSaved
+                          ? "bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100"
+                          : "bg-white hover:bg-slate-50 border-slate-200 text-slate-700 hover:text-[var(--color-primary)]"
+                      }`}
                     >
-                      <Rocket size={16} />
-                      <span>Bắt Đầu Làm Bài</span>
+                      <Bookmark
+                        size={14}
+                        className={detail.isSaved ? "text-amber-600 fill-amber-500" : "text-slate-400"}
+                      />
+                      <span>{detail.isSaved ? "Đã lưu" : "Lưu học phần"}</span>
                     </button>
-                  )}
+
+                    {/* Settings Button */}
+                    {item.canManage && (
+                      <button
+                        type="button"
+                        onClick={() => detail.setIsSettingsOpen(true)}
+                        className="inline-flex items-center justify-center p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-[var(--color-primary)] text-xs font-semibold transition-all shadow-xs cursor-pointer"
+                        title="Thiết lập học phần"
+                      >
+                        <Settings size={15} className="text-slate-500" />
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                /* VOCABULARY STUDY MODULE ACTION BUTTONS */
+                <>
+                  <button
+                    type="button"
+                    onClick={() => detail.handleOpenStudyModal()}
+                    className="px-6 py-3 rounded-xl bg-[var(--color-primary)] hover:opacity-95 text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-all shadow-md active:scale-98 cursor-pointer"
+                  >
+                    <Rocket size={16} />
+                    <span>Bắt đầu làm bài</span>
+                  </button>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {/* Lưu học phần */}
+                    <button
+                      type="button"
+                      onClick={detail.handleToggleBookmark}
+                      className={`flex-1 min-w-[120px] py-2 px-3.5 rounded-xl border text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer ${
+                        detail.isSaved
+                          ? "bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100"
+                          : "bg-white hover:bg-slate-50 border-slate-200 text-slate-700 hover:text-[var(--color-primary)]"
+                      }`}
+                    >
+                      <Bookmark
+                        size={14}
+                        className={detail.isSaved ? "text-amber-600 fill-amber-500" : "text-slate-400"}
+                      />
+                      <span>{detail.isSaved ? "Đã lưu" : "Lưu học phần"}</span>
+                    </button>
+
+                    {/* Chia sẻ */}
+                    <button
+                      type="button"
+                      onClick={handleShare}
+                      className="flex-1 min-w-[100px] py-2 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-[var(--color-primary)] text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+                      title="Chia sẻ học phần"
+                    >
+                      {isCopiedShare ? (
+                        <>
+                          <CheckCircle2 size={14} className="text-emerald-600" />
+                          <span className="text-emerald-700">Đã chép link</span>
+                        </>
+                      ) : (
+                        <>
+                          <Share2 size={14} className="text-slate-400" />
+                          <span>Chia sẻ</span>
+                        </>
+                      )}
+                    </button>
+
+                    {/* Sao chép học phần */}
+                    <button
+                      type="button"
+                      onClick={() => detail.handleCloneModule()}
+                      disabled={detail.isCloning}
+                      className="flex-1 min-w-[130px] py-2 px-3.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 font-bold text-xs transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                      title="Sao chép học phần này về không gian cá nhân của bạn"
+                    >
+                      {detail.isCloning ? (
+                        <Loader2 size={14} className="animate-spin text-blue-600" />
+                      ) : (
+                        <GitFork size={14} className="text-blue-600" />
+                      )}
+                      <span>{detail.isCloning ? "Đang sao chép..." : "Sao chép học phần"}</span>
+                    </button>
+
+                    {/* Công khai / Riêng tư (Owner) */}
+                    {item.isOwner && item.source === "module" && (
+                      <button
+                        type="button"
+                        onClick={detail.handleTogglePublicStatus}
+                        disabled={detail.isUpdatingPublic}
+                        className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                          item.isPublic
+                            ? "bg-white border-emerald-300 text-emerald-800 hover:bg-emerald-50/50"
+                            : "bg-white border-slate-300 text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        {item.isPublic ? (
+                          <Globe size={13} className="text-emerald-600" />
+                        ) : (
+                          <Lock size={13} className="text-slate-500" />
+                        )}
+                        <span>{item.isPublic ? "Công Khai" : "Riêng Tư"}</span>
+                      </button>
+                    )}
+
+                    {/* Settings Button (if canManage) */}
+                    {item.canManage && (
+                      <button
+                        type="button"
+                        onClick={() => detail.setIsSettingsOpen(true)}
+                        className="inline-flex items-center justify-center p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-[var(--color-primary)] text-xs font-semibold transition-all shadow-xs cursor-pointer"
+                        title="Thiết lập học phần"
+                      >
+                        <Settings size={15} className="text-slate-500" />
+                      </button>
+                    )}
+                  </div>
                 </>
               )}
-
-              <div className="flex items-center gap-2">
-                {/* Công khai / Riêng tư (Owner) */}
-                {item.isOwner && item.source === "module" && (
-                  <button
-                    type="button"
-                    onClick={detail.handleTogglePublicStatus}
-                    disabled={detail.isUpdatingPublic}
-                    className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                      item.isPublic
-                        ? "bg-white border-emerald-300 text-emerald-800 hover:bg-emerald-50/50"
-                        : "bg-white border-slate-300 text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    {item.isPublic ? (
-                      <Globe size={13} className="text-emerald-600" />
-                    ) : (
-                      <Lock size={13} className="text-slate-500" />
-                    )}
-                    <span>{item.isPublic ? "Công Khai" : "Riêng Tư"}</span>
-                  </button>
-                )}
-
-                {/* Sao chép về học phần của tôi (FE-60 Fork/Clone - Non-owner) */}
-                {!item.isOwner && (
-                  <button
-                    type="button"
-                    onClick={() => detail.handleCloneModule()}
-                    disabled={detail.isCloning}
-                    className="flex-1 py-2 px-3.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 font-bold text-xs transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                    title="Sao chép học phần này về không gian cá nhân của bạn để chỉnh sửa và học riêng"
-                  >
-                    {detail.isCloning ? (
-                      <Loader2 size={14} className="animate-spin text-blue-600" />
-                    ) : (
-                      <GitFork size={14} className="text-blue-600" />
-                    )}
-                    <span>{detail.isCloning ? "Đang sao chép..." : "Sao chép về của tôi"}</span>
-                  </button>
-                )}
-
-                {/* Bookmark Button */}
-                <button
-                  type="button"
-                  onClick={detail.handleToggleBookmark}
-                  className={`flex-1 py-2 px-3.5 rounded-xl border text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer ${
-                    detail.isSaved
-                      ? "bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100"
-                      : "bg-white hover:bg-slate-50 border-slate-200 text-slate-700 hover:text-[var(--color-primary)]"
-                  }`}
-                >
-                  <Bookmark
-                    size={14}
-                    className={detail.isSaved ? "text-amber-600 fill-amber-500" : "text-slate-400"}
-                  />
-                  <span>{detail.isSaved ? "Đã lưu" : "Lưu học phần"}</span>
-                </button>
-
-                {/* Settings Button */}
-                {item.canManage && (
-                  <button
-                    type="button"
-                    onClick={() => detail.setIsSettingsOpen(true)}
-                    className="inline-flex items-center justify-center p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-[var(--color-primary)] text-xs font-semibold transition-all shadow-xs cursor-pointer"
-                    title="Thiết lập học phần"
-                  >
-                    <Settings size={15} className="text-slate-500" />
-                  </button>
-                )}
-              </div>
             </div>
           </div>
         </section>
 
         {/* CONDITIONAL LAYOUT: TOEIC REAL EXAM vs STUDY MODULE */}
-        {isToeicExam ? (
+        {isExamLayout ? (
           /* =======================================================
              TOEIC EXAM SPECIFIC VIEW: TABS, MATRIX & SIMULATION
              ======================================================= */

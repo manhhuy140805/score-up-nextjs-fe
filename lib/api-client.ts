@@ -93,9 +93,19 @@ export const AUTH_ROUTES = [
   "/setup-profile",
 ];
 
+export const PUBLIC_ROUTES = [
+  "/test",
+  "/vocabulary",
+];
+
 export const isAuthRoute = (path?: string): boolean => {
   if (!path) return false;
   return AUTH_ROUTES.some((authPath) => path.startsWith(authPath));
+};
+
+export const isPublicRoute = (path?: string): boolean => {
+  if (!path) return false;
+  return PUBLIC_ROUTES.some((route) => path === route || path.startsWith(`${route}/`));
 };
 
 /**
@@ -105,7 +115,7 @@ export const handleAuthFailure = (): void => {
   clearTokens();
   if (typeof window !== "undefined" && window.location) {
     const currentPath = window.location.pathname || "";
-    if (isAuthRoute(currentPath)) {
+    if (isAuthRoute(currentPath) || isPublicRoute(currentPath)) {
       return;
     }
     window.location.href = "/login";

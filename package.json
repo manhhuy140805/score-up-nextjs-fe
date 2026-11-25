@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "node scripts/run.js start",
     "lint": "eslint",
-    "test": "tsx --test tests/**/*.test.ts"
+    "test": "tsx --test tests/**/*.test.ts",
+    "test:run": "tsx --test tests/**/*.test.ts"
   },
   "dependencies": {
     "axios": "^1.21.1",
