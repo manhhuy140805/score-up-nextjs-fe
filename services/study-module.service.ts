@@ -303,6 +303,38 @@ export async function updateStudyModule(
 export const updateStudyModuleMetadata = updateStudyModule;
 
 /**
+ * CẬP NHẬT THÔNG TIN HỌC PHẦN (PATCH /api/v1/study-modules/:id)
+ */
+export async function patchStudyModule(
+  moduleId: string,
+  payload: UpdateStudyModulePayload
+): Promise<boolean> {
+  if (!moduleId || !moduleId.trim()) return false;
+  const cleanId = moduleId.trim();
+  try {
+    const res = await api.patch<any>(`/study-modules/${encodeURIComponent(cleanId)}`, payload);
+    const success = res?.success !== false;
+
+    // Đồng bộ LocalStorage Cache
+    const list = getLocalUserModules();
+    saveLocalUserModules(
+      list.map((m) =>
+        m.id === cleanId
+          ? {
+              ...m,
+              ...payload,
+              updatedAt: new Date().toISOString(),
+            }
+          : m
+      )
+    );
+    return success;
+  } catch {
+    return updateStudyModule(cleanId, payload);
+  }
+}
+
+/**
  * 4. XÓA HỌC PHẦN (FE-35)
  * Endpoint: DELETE /api/v1/study-modules/:id
  */
@@ -663,6 +695,29 @@ export async function updateVocabularyInModuleApi(
 }
 
 /**
+ * CẬP NHẬT THẺ TỪ VỰNG TRONG HỌC PHẦN QUA REST API (PATCH /api/v1/study-modules/:id/vocabularies/:vocabId)
+ */
+export async function patchVocabularyInModuleApi(
+  moduleId: string,
+  vocabId: string,
+  updatedData: UpdateVocabularyPayload
+): Promise<boolean> {
+  const cleanId = moduleId?.trim();
+  const cleanVocabId = vocabId?.trim();
+  if (!cleanId || !cleanVocabId) return false;
+
+  try {
+    await api.patch(
+      `/study-modules/${encodeURIComponent(cleanId)}/vocabularies/${encodeURIComponent(cleanVocabId)}`,
+      updatedData
+    );
+    return true;
+  } catch {
+    return updateVocabularyInModuleApi(cleanId, cleanVocabId, updatedData);
+  }
+}
+
+/**
  * XÓA THẺ TỪ VỰNG KHỎI HỌC PHẦN QUA REST API
  * DELETE /api/v1/study-modules/:id/vocabularies/:vocabId
  */
@@ -911,6 +966,7 @@ export const studyModuleService = {
   createStudyModule,
   updateStudyModule,
   updateStudyModuleMetadata,
+  patchStudyModule,
   deleteStudyModule,
   updateModulePublicStatus,
   cloneTestToStudyModule,
@@ -920,6 +976,7 @@ export const studyModuleService = {
   autoGenerateReadingArticleForModuleApi,
   addVocabularyToModuleApi,
   updateVocabularyInModuleApi,
+  patchVocabularyInModuleApi,
   deleteVocabularyFromModuleApi,
   addBatchVocabulariesToModuleApi,
   addMcQuestionToModuleApi,

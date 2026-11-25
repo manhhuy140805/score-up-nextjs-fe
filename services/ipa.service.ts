@@ -300,10 +300,13 @@ export async function getIpaBatch(rawWords: string[]): Promise<Record<string, st
   return resultMap;
 }
 
+export const fetchWordIPA = getIpaForWord;
+
 export const ipaService = {
   cleanWordForLookup,
   normalizeIpaSymbols,
   getIpaForWord,
+  fetchWordIPA,
   getIpaBatch,
   clearIpaCache,
   getIpaMemoryCacheSize,

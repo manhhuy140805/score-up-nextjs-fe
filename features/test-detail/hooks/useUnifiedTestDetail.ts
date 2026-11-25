@@ -468,6 +468,7 @@ export function useUnifiedTestDetail(rawParamId: string) {
     isPublic: boolean;
     allowedModes: StudyMode[];
     category?: string;
+    folderId?: string;
   }) => {
     if (!data || !data.canManage) return;
 
@@ -477,6 +478,7 @@ export function useUnifiedTestDetail(rawParamId: string) {
         description: payload.description,
         isPublic: payload.isPublic,
         allowedModes: payload.allowedModes,
+        folderId: payload.folderId,
       });
     } else if (data.source === "test") {
       await updateToeicTestMetadataInFirestore(data.id, {
@@ -561,13 +563,14 @@ export function useUnifiedTestDetail(rawParamId: string) {
   const handleSaveVocab = async (formData: {
     word: string;
     pos: string;
+    ipa?: string;
     meaning: string;
     example?: string;
     exampleVi?: string;
     distractors?: string[];
   }) => {
     if (!data || !data.canManage || !formData.word.trim() || !formData.meaning.trim()) return;
-    const autoIpa = (await fetchWordIPA(formData.word.trim())) || "";
+    const autoIpa = formData.ipa?.trim() || (await fetchWordIPA(formData.word.trim())) || "";
 
     let finalExampleVi = formData.exampleVi?.trim() || "";
     if (!finalExampleVi && formData.example?.trim()) {

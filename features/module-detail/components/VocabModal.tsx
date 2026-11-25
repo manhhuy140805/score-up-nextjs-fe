@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
-import { Edit, Sparkles, X, Check, Wand2 } from "lucide-react";
+import { Edit, Sparkles, X, Check, Wand2, Search } from "lucide-react";
 import { VocabularyItem } from "@/types";
 import { VocabFormData } from "../types";
 import { generateEnglishDistractors } from "@/features/exam/utils/distractorGenerator";
 import { generateDistractorsViaAi } from "@/services/ai.service";
+import { fetchWordIPA } from "@/lib/ipa";
 
 interface VocabModalProps {
   isOpen: boolean;
@@ -24,12 +25,14 @@ export function VocabModal({
   useBodyScrollLock(isOpen);
   const [word, setWord] = useState("");
   const [pos, setPos] = useState("n");
+  const [ipa, setIpa] = useState("");
   const [meaning, setMeaning] = useState("");
   const [example, setExample] = useState("");
   const [distractor1, setDistractor1] = useState("");
   const [distractor2, setDistractor2] = useState("");
   const [distractor3, setDistractor3] = useState("");
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
+  const [isLoadingIpa, setIsLoadingIpa] = useState(false);
 
   const [prevVocab, setPrevVocab] = useState<VocabularyItem | null>(editingVocab);
   const [prevIsOpen, setPrevIsOpen] = useState<boolean>(isOpen);
@@ -40,6 +43,7 @@ export function VocabModal({
     if (editingVocab) {
       setWord(editingVocab.word || "");
       setPos(editingVocab.pos || "n");
+      setIpa(editingVocab.ipa || "");
       setMeaning(editingVocab.meaning || "");
       setExample(editingVocab.example || "");
       setDistractor1(editingVocab.distractors?.[0] || "");
@@ -48,6 +52,7 @@ export function VocabModal({
     } else {
       setWord("");
       setPos("n");
+      setIpa("");
       setMeaning("");
       setExample("");
       setDistractor1("");
@@ -89,6 +94,21 @@ export function VocabModal({
     }
   };
 
+  const handleLookupIpa = async () => {
+    if (!word.trim() || isLoadingIpa) return;
+    setIsLoadingIpa(true);
+    try {
+      const foundIpa = await fetchWordIPA(word.trim());
+      if (foundIpa) {
+        setIpa(foundIpa);
+      }
+    } catch (err) {
+      console.warn("Lỗi tra cứu IPA:", err);
+    } finally {
+      setIsLoadingIpa(false);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!word.trim() || !meaning.trim()) return;
@@ -98,6 +118,7 @@ export function VocabModal({
     onSave({
       word: word.trim(),
       pos,
+      ipa: ipa.trim(),
       meaning: meaning.trim(),
       example: example.trim(),
       exampleVi:
@@ -164,6 +185,43 @@ export function VocabModal({
               value={word}
               onChange={(e) => setWord(e.target.value)}
               placeholder="Ví dụ: collaborate"
+              className="positivus-input"
+              style={{ width: "100%", padding: "8px 12px", boxSizing: "border-box" }}
+            />
+          </div>
+          {/* PHIÊN ÂM IPA & TRA CỨU TỰ ĐỘNG */}
+          <div style={{ marginBottom: "10px" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "4px" }}>
+              <label style={{ fontSize: "0.82rem", fontWeight: 700 }}>Phiên âm IPA:</label>
+              <button
+                type="button"
+                onClick={handleLookupIpa}
+                disabled={!word.trim() || isLoadingIpa}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  fontSize: "0.74rem",
+                  fontWeight: 700,
+                  color: "#2563EB",
+                  backgroundColor: "#EFF6FF",
+                  border: "1px solid #BFDBFE",
+                  borderRadius: "6px",
+                  padding: "3px 8px",
+                  cursor: word.trim() && !isLoadingIpa ? "pointer" : "not-allowed",
+                  opacity: word.trim() && !isLoadingIpa ? 1 : 0.6,
+                }}
+                title="Tự động tra cứu phiên âm quốc tế IPA từ từ điển"
+              >
+                <Search size={12} />
+                <span>{isLoadingIpa ? "Đang tra..." : "Tra cứu IPA"}</span>
+              </button>
+            </div>
+            <input
+              type="text"
+              value={ipa}
+              onChange={(e) => setIpa(e.target.value)}
+              placeholder="VD: /kəˈlæb.ə.reɪt/ hoặc kəˈlæb.ə.reɪt"
               className="positivus-input"
               style={{ width: "100%", padding: "8px 12px", boxSizing: "border-box" }}
             />

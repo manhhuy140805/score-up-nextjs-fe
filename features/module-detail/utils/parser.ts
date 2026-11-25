@@ -128,7 +128,16 @@ export function parseRawExamText(raw: string): { items: ParsedExamItem[]; error:
 /**
  * Phân tích danh sách từ vựng từ văn bản thô
  */
-export function parseBatchVocabText(raw: string): { items: ParsedVocabItem[]; error: string } {
+export type VocabDelimiter = "auto" | "tab" | "dash" | "colon";
+
+/**
+ * Trích xuất danh sách từ vựng từ văn bản dán hàng loạt
+ * Hỗ trợ các ký tự phân cách: Tab (\t), Gạch ngang ( - ), Hai chấm ( : ) hoặc Tự động phát hiện.
+ */
+export function parseBatchVocabText(
+  raw: string,
+  delimiter: VocabDelimiter = "auto"
+): { items: ParsedVocabItem[]; error: string } {
   if (!raw.trim()) {
     return { items: [], error: "" };
   }
@@ -148,18 +157,32 @@ export function parseBatchVocabText(raw: string): { items: ParsedVocabItem[]; er
       continue;
     }
 
-    // Tách dòng ưu tiên bằng dấu gạch ngang giữa các khoảng trắng ' - ', tab '\t' hoặc gạch đứng '|'
-    let parts = line
-      .split(/(?:\s+[-–—]\s+)|\t|\|/)
-      .map((p) => p.trim())
-      .filter(Boolean);
+    let parts: string[] = [];
 
-    // Fallback nếu người dùng dùng định dạng khác
-    if (parts.length < 2) {
-      parts = line
-        .split(/[,\t|]|(?:\s+[-–—:]\s+)|(?:\s*:\s*)/)
-        .map((p) => p.trim())
-        .filter(Boolean);
+    if (delimiter === "tab") {
+      parts = line.split("\t").map((p) => p.trim()).filter(Boolean);
+    } else if (delimiter === "dash") {
+      parts = line.split(/(?:\s+[-–—]\s+)|(?:^[-–—]\s+)/).map((p) => p.trim()).filter(Boolean);
+    } else if (delimiter === "colon") {
+      parts = line.split(/(?:\s*[:]\s*)/).map((p) => p.trim()).filter(Boolean);
+    } else {
+      // Auto delimiter detection
+      if (line.includes("\t")) {
+        parts = line.split("\t").map((p) => p.trim()).filter(Boolean);
+      } else if (/(?:\s+[-–—]\s+)/.test(line)) {
+        parts = line.split(/(?:\s+[-–—]\s+)|\t|\|/).map((p) => p.trim()).filter(Boolean);
+      } else if (line.includes(":") && !line.startsWith("http")) {
+        parts = line.split(/(?:\s*[:]\s*)/).map((p) => p.trim()).filter(Boolean);
+      } else {
+        parts = line.split(/(?:\s+[-–—]\s+)|\t|\|/).map((p) => p.trim()).filter(Boolean);
+      }
+
+      if (parts.length < 2) {
+        parts = line
+          .split(/[,\t|]|(?:\s+[-–—:]\s+)|(?:\s*:\s*)/)
+          .map((p) => p.trim())
+          .filter(Boolean);
+      }
     }
 
     if (parts.length >= 2) {
@@ -172,14 +195,19 @@ export function parseBatchVocabText(raw: string): { items: ParsedVocabItem[]; er
 
       if (parts.length >= 3) {
         const possiblePos = parts[1].toLowerCase().replace(/[^a-z]/g, "");
-        if (["n", "v", "adj", "adv", "noun", "verb", "adjective", "adverb"].includes(possiblePos)) {
+        const validPos = ["n", "v", "adj", "adv", "prep", "conj", "phr", "noun", "verb", "adjective", "adverb", "preposition", "conjunction"];
+        if (validPos.includes(possiblePos)) {
           p = possiblePos.startsWith("adj")
             ? "adj"
             : possiblePos.startsWith("adv")
               ? "adv"
               : possiblePos.startsWith("v")
                 ? "v"
-                : "n";
+                : possiblePos.startsWith("prep")
+                  ? "prep"
+                  : possiblePos.startsWith("conj")
+                    ? "conj"
+                    : "n";
           m = parts[2];
 
           if (parts.length >= 6) {
@@ -205,7 +233,10 @@ export function parseBatchVocabText(raw: string): { items: ParsedVocabItem[]; er
             ex = parts[3] || "";
           }
         } else {
-          m = parts.slice(1).join(", ");
+          // parts[1] is meaning, parts[2] is example
+          m = parts[1];
+          ex = parts[2] || "";
+          exVi = parts.slice(3).join(" - ") || "";
         }
       }
       const instantIpa = getInstantIPA(w) || undefined;
@@ -222,7 +253,7 @@ export function parseBatchVocabText(raw: string): { items: ParsedVocabItem[]; er
   }
 
   const error = parsedList.length === 0
-    ? "⚠️ Không nhận diện được từ vựng nào! Định dạng chuẩn: [Từ] - [Loại từ] - [Nghĩa] - [3 Từ gây nhiễu (tùy chọn)] - [Ví dụ] - [Dịch ví dụ]"
+    ? "⚠️ Không nhận diện được từ vựng nào! Định dạng chuẩn: [Từ] - [Loại từ] - [Nghĩa] (hoặc Tab, Hai chấm)"
     : "";
 
   return { items: parsedList, error };
