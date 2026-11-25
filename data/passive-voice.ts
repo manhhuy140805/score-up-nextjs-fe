@@ -10,8 +10,10 @@ export const passiveVoiceTest: ToeicTest = {
   "category": "Câu bị động",
   "categoryType": "passive-voice",
   "lessonType": "passive-voice",
+  "moduleType": "real_exam",
   "testType": "multiple_choice",
   "difficulty": "Trọng tâm TOEIC",
+  "isPublic": true,
   "questions": [
     {
       "id": 1,
