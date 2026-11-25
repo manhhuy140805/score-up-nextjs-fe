@@ -1,6 +1,7 @@
 import { UserBookmarks, UserFolder, UserStudyModule } from "@/types";
 import { api } from "@/lib/api-client";
 import { auth } from "@/lib/local-db";
+import { getAccessToken } from "@/lib/auth-tokens";
 import { fetchFolderById } from "./folder.service";
 import { fetchStudyModuleById } from "./module.service";
 
@@ -53,6 +54,10 @@ export function setLocalBookmarks(bookmarks: UserBookmarks, userId?: string): vo
 export async function getUserBookmarks(): Promise<UserBookmarks> {
   const currentUid = auth?.currentUser?.uid;
   const localData = getLocalBookmarks(currentUid);
+
+  if (!getAccessToken()) {
+    return localData;
+  }
 
   try {
     const res = await api.get<Record<string, unknown>>("/bookmarks");
