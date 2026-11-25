@@ -844,6 +844,10 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                     detail.setIsTestConfigModalOpen(true);
                     return;
                   }
+                  if (mode === "learn") {
+                    detail.router.push(`/test/${encodeURIComponent(item.rawId)}/learn`);
+                    return;
+                  }
                   if (mode === "reading") {
                     const hasReading = Boolean(
                       (item.readingArticle && item.readingArticle.content) ||

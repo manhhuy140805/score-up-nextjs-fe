@@ -44,7 +44,8 @@ export type StudyMode =
   | 'standard_mc_practice'
   | 'test'
   | 'quiz'
-  | 'match';
+  | 'match'
+  | 'learn';
 
 export interface TestConfig {
   mcCount: number;
@@ -55,6 +56,7 @@ export interface TestConfig {
 
 export const ALL_VOCAB_STUDY_MODES: StudyMode[] = [
   'flashcard',
+  'learn',
   'quiz',
   'match',
   'dictation',
