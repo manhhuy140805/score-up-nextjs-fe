@@ -1432,3 +1432,140 @@ Cho phép học viên lưu bản sao của bất kỳ học phần công khai n�
 - [x] Không còn bất kỳ truy vấn trực tiếp nào tới Firebase Client SDK.
 
 ---
+
+# [FE-69: Detail] — Phân tách Layout Module Detail vs Real Exam Detail & Khắc phục lỗi 401 chặn khách vãng lai
+
+- [ ]
+- **Phụ trách:** Huy & Worker
+- **Branch:** `feat/FE-69-module-detail-layout-and-guest-access`
+- **Pull Request:** `[FE] FE-69 - Phân tách Layout Module Detail vs Real Exam Detail & Khắc phục lỗi 401 chặn khách vãng lai`
+- **Labels:** `module: test-detail`, `type: bugfix & refactor`, `priority: critical`
+- **Backend API tương ứng:** `GET /api/v1/study-modules/:id, GET /api/v1/tests/:id, GET /api/v1/bookmarks`
+- **Ảnh mẫu đối chứng:**
+  - 📸 Giao diện mẫu chuẩn: file:///home/manhhuy/.config/orca/antigravity-chat/antigravity-acp/brain/d56f7ef7-eb31-4f35-8ee5-c9c39eb6ecba/sample_detail_hero.png
+  - 📸 Giao diện lỗi hiện tại (văng về login): file:///home/manhhuy/.config/orca/antigravity-chat/antigravity-acp/brain/d56f7ef7-eb31-4f35-8ee5-c9c39eb6ecba/current_detail_hero.png
+
+## Description
+Khắc phục lỗi tự động chuyển hướng về /login khi khách vãng lai (guest) mở học phần công khai do API /api/v1/bookmarks trả về 401; đồng thời tách biệt layout học phần từ vựng thanh thoát, độc lập với layout đề thi TOEIC Full Test.
+
+## Requirements
+- Kiểm tra access token trước khi gọi API getUserBookmarks(), trả về local bookmarks nếu chưa đăng nhập.
+- Điều kiện hóa giao diện trang /test/[id]: render layout mở, Breadcrumb "Học phần Từ vựng", Hero gọn gàng cho học phần từ vựng thay vì bảng cấu trúc Part của đề thi.
+- Giữ nguyên hiển thị PartStructureMatrix cho đề thi chuẩn TOEIC Real Exam.
+
+## Acceptance Criteria
+- [ ] Khách vãng lai xem được chi tiết học phần công khai không bị redirect về /login.
+- [ ] Giao diện học phần từ vựng không còn xuất hiện tab Part Matrix.
+- [ ] Đạt 100% tests pass và Turbopack build thành công.
+
+---
+
+# [FE-70: Detail] — Khôi phục Widget FlashcardPreview tương tác 3D & Bộ 3 Chế độ xem danh sách thuật ngữ
+
+- [ ]
+- **Phụ trách:** Huy & Worker
+- **Branch:** `feat/FE-70-flashcard-preview-and-3-view-modes`
+- **Pull Request:** `[FE] FE-70 - Khôi phục Widget FlashcardPreview tương tác 3D & Bộ 3 Chế độ xem danh sách thuật ngữ`
+- **Labels:** `module: module-detail`, `type: feature & UI`, `priority: high`
+- **Backend API tương ứng:** `GET /api/v1/study-modules/:id`
+- **Ảnh mẫu đối chứng:**
+  - 📸 Mặt trước Flashcard: file:///home/manhhuy/.config/orca/antigravity-chat/antigravity-acp/brain/d56f7ef7-eb31-4f35-8ee5-c9c39eb6ecba/sample_flashcard_front.png
+  - 📸 Mặt sau Flashcard: file:///home/manhhuy/.config/orca/antigravity-chat/antigravity-acp/brain/d56f7ef7-eb31-4f35-8ee5-c9c39eb6ecba/sample_flashcard_back.png
+  - 📸 Chế độ Lưới thẻ (Cards): file:///home/manhhuy/.config/orca/antigravity-chat/antigravity-acp/brain/d56f7ef7-eb31-4f35-8ee5-c9c39eb6ecba/sample_detail_cards_view.png
+  - 📸 Chế độ Bảng tra cứu (Table): file:///home/manhhuy/.config/orca/antigravity-chat/antigravity-acp/brain/d56f7ef7-eb31-4f35-8ee5-c9c39eb6ecba/sample_detail_table_view.png
+  - 📸 Chế độ Hàng rút gọn (Compact): file:///home/manhhuy/.config/orca/antigravity-chat/antigravity-acp/brain/d56f7ef7-eb31-4f35-8ee5-c9c39eb6ecba/sample_detail_compact_view.png
+
+## Description
+Đưa FlashcardPreview tương tác lật 3D lên đầu trang chi tiết học phần và cung cấp thanh Toolbar chuyển đổi giữa 3 chế độ xem (Cards, Table, Compact) kèm tìm kiếm tức thì.
+
+## Requirements
+- FlashcardPreview hỗ trợ lật thẻ 3D, nút nghe phát âm Web Speech API, tự động phát Auto Play và điều hướng qua lại các thẻ.
+- Toolbar chọn chế độ xem lưu trạng thái vào localStorage (`scoreup_vocab_view_mode`).
+- Hỗ trợ lọc danh sách từ vựng theo từ khóa tức thì trên cả 3 view modes.
+
+## Acceptance Criteria
+- [ ] Thẻ FlashcardPreview lật mặt 3D mượt mà và phát âm chuẩn khi bấm icon loa.
+- [ ] Chuyển đổi linh hoạt giữa 3 chế độ Cards, Table, Compact và lưu trạng thái vào localStorage.
+- [ ] Đạt 100% tests pass.
+
+---
+
+# [FE-71: Detail] — Chuẩn hóa 5 Phương thức Luyện tập (StudyModesSection) & Flow chuyển trang tương ứng
+
+- [ ]
+- **Phụ trách:** Huy & Worker
+- **Branch:** `feat/FE-71-study-modes-section-and-navigation-flow`
+- **Pull Request:** `[FE] FE-71 - Chuẩn hóa 5 Phương thức Luyện tập (StudyModesSection) & Flow chuyển trang tương ứng`
+- **Labels:** `module: test-detail`, `type: feature & flow`, `priority: high`
+- **Backend API tương ứng:** `GET /api/v1/study-modules/:id`
+- **Ảnh mẫu đối chứng:**
+  - 📸 Khối 5 Phương thức học: file:///home/manhhuy/.config/orca/antigravity-chat/antigravity-acp/brain/d56f7ef7-eb31-4f35-8ee5-c9c39eb6ecba/sample_detail_hero.png
+  - 📸 Modal Cấu hình bài kiểm tra: file:///home/manhhuy/.config/orca/antigravity-chat/antigravity-acp/brain/d56f7ef7-eb31-4f35-8ee5-c9c39eb6ecba/sample_modal_test_config.png
+
+## Description
+Hiển thị khối StudyModesSection với 5 thẻ phương thức luyện tập chuẩn Quizlet (Flashcards, Learn, Match, Test, Reading) và điều phối luồng chuyển trang chính xác.
+
+## Requirements
+- 5 thẻ đại diện 5 chế độ: Thẻ ghi nhớ (Flashcards), Học (Learn), Ghép thẻ (Match), Kiểm tra (Test), Luyện đọc (Reading).
+- Click "Kiểm tra" mở modal cấu hình bài thi (ExamTestConfigModal / QuestionCountModal) trước khi điều hướng.
+- Điều phối query params và route chính xác đến các module thi tương ứng.
+
+## Acceptance Criteria
+- [ ] 5 thẻ hiển thị đầy đủ icon, màu sắc và mô tả theo mẫu.
+- [ ] Click từng phương thức điều hướng chuẩn xác sang màn hình học tương ứng.
+- [ ] Đạt 100% tests pass.
+
+---
+
+# [FE-72: Learn] — Tái lập màn hình Cấu hình Học thích ứng trước khi vào bài (/test/[id]/learn)
+
+- [ ]
+- **Phụ trách:** Huy & Worker
+- **Branch:** `feat/FE-72-adaptive-learn-onboarding-setup`
+- **Pull Request:** `[FE] FE-72 - Tái lập màn hình Cấu hình Học thích ứng trước khi vào bài (/test/[id]/learn)`
+- **Labels:** `module: learn`, `type: feature & UX`, `priority: high`
+- **Backend API tương ứng:** `GET /api/v1/study-modules/:id, POST /api/v1/mascot/activity`
+- **Ảnh mẫu đối chứng:**
+  - 📸 Màn hình Setup Onboarding: file:///home/manhhuy/.config/orca/antigravity-chat/antigravity-acp/brain/d56f7ef7-eb31-4f35-8ee5-c9c39eb6ecba/sample_learn_page.png
+  - 📸 Màn hình Câu hỏi trắc nghiệm: file:///home/manhhuy/.config/orca/antigravity-chat/antigravity-acp/brain/d56f7ef7-eb31-4f35-8ee5-c9c39eb6ecba/sample_learn_question.png
+  - 📸 Màn hình Phản hồi Đúng/Sai: file:///home/manhhuy/.config/orca/antigravity-chat/antigravity-acp/brain/d56f7ef7-eb31-4f35-8ee5-c9c39eb6ecba/sample_learn_feedback.png
+
+## Description
+Thêm màn hình thiết lập Onboarding trước khi vào bài học thích ứng tại /test/[id]/learn, cho phép chọn hình thức câu hỏi (Thích ứng / Trắc nghiệm / Tự luận) và chiều câu hỏi (Nghĩa -> Từ / Từ -> Nghĩa / Song ngữ).
+
+## Requirements
+- Component LearnSetupView hiển thị trước khi người dùng bắt đầu câu hỏi đầu tiên.
+- Áp dụng cấu hình người dùng chọn vào phiên làm bài trắc nghiệm từ vựng.
+- Tích hợp hiệu ứng hạt lửa streak (FE-53) và thanh cấp độ linh vật Scory (FE-56).
+
+## Acceptance Criteria
+- [ ] Màn hình Onboarding setup khớp 100% giao diện dự án mẫu.
+- [ ] Lựa chọn hình thức và chiều câu hỏi có hiệu lực ngay trong phiên học.
+- [ ] Đạt 100% tests pass.
+
+---
+
+# [FE-73: Management] — Hoàn thiện Bộ Modals Quản lý Học phần Cá nhân (Thêm/Sửa từ, Nhập hàng loạt, Cài đặt)
+
+- [ ]
+- **Phụ trách:** Huy & Worker
+- **Branch:** `feat/FE-73-module-management-modals-and-crud`
+- **Pull Request:** `[FE] FE-73 - Hoàn thiện Bộ Modals Quản lý Học phần Cá nhân (Thêm/Sửa từ, Nhập hàng loạt, Cài đặt)`
+- **Labels:** `module: module-detail`, `type: feature & CRUD`, `priority: medium`
+- **Backend API tương ứng:** `POST /api/v1/study-modules/:id/vocabularies, PATCH /api/v1/study-modules/:id/vocabularies/:vocabId, DELETE /api/v1/study-modules/:id/vocabularies/:vocabId, PATCH /api/v1/study-modules/:id`
+
+## Description
+Cung cấp đầy đủ các modal quản lý học phần cho chủ sở hữu: VocabModal (thêm/sửa từ có gợi ý IPA), SmartParserModal/BatchVocabModal (nhập hàng loạt), và ModuleSettingsModal (đổi tên, cài đặt công khai/thư mục).
+
+## Requirements
+- VocabModal: hỗ trợ form nhập đầy đủ và nút tra cứu IPA tự động.
+- SmartParserModal: bóc tách văn bản dán vào dạng bảng từ - nghĩa.
+- ModuleSettingsModal: cập nhật tiêu đề, mô tả, thư mục và trạng thái công khai.
+- 100% tương tác qua REST API NestJS backend, không gọi Firebase Client SDK.
+
+## Acceptance Criteria
+- [ ] Thêm, sửa, xóa từ vựng hoạt động chính xác qua REST API.
+- [ ] Nhập từ vựng hàng loạt bóc tách đúng định dạng văn bản.
+- [ ] Đạt 100% tests pass và Turbopack build thành công.
+
+---
