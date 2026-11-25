@@ -42,6 +42,8 @@ export interface McFormData {
   explanation?: string;
 }
 
+export type VocabViewMode = "cards" | "table" | "compact";
+
 export type {
   UserStudyModule,
   VocabularyItem,

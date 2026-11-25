@@ -379,7 +379,7 @@ export default function FlashcardPreview({
           return false;
         }
       });
-    }, 3200);
+    }, 3000);
 
     return () => {
       if (autoPlayTimerRef.current) clearInterval(autoPlayTimerRef.current);
@@ -860,7 +860,7 @@ export default function FlashcardPreview({
                 ? "bg-amber-100 text-amber-800 border-amber-300"
                 : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
             }`}
-            title="Tự động lật và chuyển thẻ mỗi 3.2 giây"
+            title="Tự động lật và chuyển thẻ mỗi 3 giây"
           >
             {isAutoPlaying ? <Pause size={14} /> : <Play size={14} />}
             <span>{isAutoPlaying ? "Dừng tự động" : "Tự động chạy"}</span>

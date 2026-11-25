@@ -60,6 +60,12 @@ import {
   ReadingArticleModal,
 } from "@/features/test-detail/components";
 import { cleanExamTitle } from "@/features/test-library";
+import {
+  VocabViewMode,
+  getSavedVocabViewMode,
+  saveVocabViewMode,
+  filterVocabularies,
+} from "@/features/module-detail/utils";
 import { ToeicTest } from "@/types";
 
 function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> }) {
@@ -72,23 +78,11 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
   const [isAccordionOpen, setIsAccordionOpen] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<"structure" | "simulation" | "guide">("structure");
 
-  const [viewMode, setViewMode] = useState<"cards" | "table" | "compact">(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("scoreup_vocab_view_mode");
-        if (saved === "cards" || saved === "table" || saved === "compact") {
-          return saved;
-        }
-      } catch {}
-    }
-    return "cards";
-  });
+  const [viewMode, setViewMode] = useState<VocabViewMode>(() => getSavedVocabViewMode());
 
-  const handleSetViewMode = (mode: "cards" | "table" | "compact") => {
+  const handleSetViewMode = (mode: VocabViewMode) => {
     setViewMode(mode);
-    try {
-      localStorage.setItem("scoreup_vocab_view_mode", mode);
-    } catch {}
+    saveVocabViewMode(mode);
   };
 
   const item = detail.data;
@@ -170,15 +164,8 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
   // Search filter
   const filteredVocabs = useMemo(() => {
     if (!item?.vocabs) return [];
-    if (!searchTerm.trim()) return item.vocabs;
-    const term = searchTerm.toLowerCase().trim();
-    return item.vocabs.filter(
-      (v) =>
-        v.word.toLowerCase().includes(term) ||
-        v.meaning.toLowerCase().includes(term) ||
-        (v.example && v.example.toLowerCase().includes(term))
-    );
-  }, [item, searchTerm]);
+    return filterVocabularies(item.vocabs, searchTerm);
+  }, [item?.vocabs, searchTerm]);
 
   const filteredMcs = useMemo(() => {
     if (!item?.mcQuestions) return [];
@@ -840,7 +827,15 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
              STUDY MODULE / VOCABULARY VIEW
              ======================================================= */
           <div className="space-y-6">
-            {/* 1. STUDY MODES SECTION */}
+            {/* 1. FLASHCARD PREVIEW 3D (ĐẶT NGAY DƯỚI HEADER HỌC PHẦN) */}
+            {item.isVocab && item.vocabs.length > 0 && (
+              <FlashcardPreview
+                cards={item.vocabs}
+                onOpenFullFlashcard={() => detail.handleStartStudyMode("flashcard")}
+              />
+            )}
+
+            {/* 2. STUDY MODES SECTION */}
             {item.isVocab && item.totalItems > 0 && (
               <StudyModesSection
                 totalItems={item.totalItems}
@@ -889,14 +884,6 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                 }}
                 onOpenTestConfigModal={() => detail.setIsTestConfigModalOpen(true)}
                 onOpenCustomModal={(initialMode) => detail.handleOpenStudyModalWithMode(initialMode)}
-              />
-            )}
-
-            {/* 2. FLASHCARD PREVIEW 3D */}
-            {item.isVocab && item.vocabs.length > 0 && (
-              <FlashcardPreview
-                cards={item.vocabs}
-                onOpenFullFlashcard={() => detail.handleStartStudyMode("flashcard")}
               />
             )}
 
@@ -995,7 +982,7 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                 {/* SEARCH & VIEW MODE SWITCHER */}
                 <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end flex-wrap sm:flex-nowrap">
                   {item.isVocab && item.totalItems > 0 && (
-                    <div className="hidden sm:inline-flex items-center p-0.5 rounded-xl bg-slate-100/90 border border-slate-200/80 text-xs font-bold text-slate-500 shrink-0">
+                    <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100/90 border border-slate-200/80 text-xs font-bold text-slate-500 shrink-0">
                       <button
                         type="button"
                         onClick={() => handleSetViewMode("cards")}
@@ -1007,7 +994,7 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                         title="Chế độ xem Thẻ (Cards View)"
                       >
                         <LayoutGrid size={13} />
-                        <span className="hidden sm:inline">Thẻ</span>
+                        <span className="hidden xs:inline sm:inline">Thẻ</span>
                       </button>
 
                       <button
@@ -1021,7 +1008,7 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                         title="Chế độ xem Bảng (Table View)"
                       >
                         <Table size={13} />
-                        <span className="hidden sm:inline">Bảng</span>
+                        <span className="hidden xs:inline sm:inline">Bảng</span>
                       </button>
 
                       <button
@@ -1035,13 +1022,13 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                         title="Chế độ xem Tối giản (Compact List View)"
                       >
                         <List size={13} />
-                        <span className="hidden sm:inline">Tối giản</span>
+                        <span className="hidden xs:inline sm:inline">Tối giản</span>
                       </button>
                     </div>
                   )}
 
                   {/* SEARCH INPUT */}
-                  {item.totalItems > 3 && (
+                  {item.totalItems > 0 && (
                     <div className="relative flex-1 sm:w-64">
                       <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                       <input
@@ -1072,63 +1059,31 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                     {searchTerm ? "Không tìm thấy từ vựng khớp với từ khóa." : "Học phần này chưa có từ vựng nào."}
                   </div>
                 ) : viewMode === "table" ? (
-                  <>
-                    <div className="hidden sm:block">
-                      <VocabTableView
-                        vocabs={filteredVocabs}
-                        canManage={item.canManage}
-                        selectedItemIds={detail.selectedItemIds}
-                        onToggleSelect={detail.toggleSelectItem}
-                        onEdit={detail.setEditingVocab}
-                        onDelete={detail.handleDeleteVocab}
-                      />
-                    </div>
-                    <div className="block sm:hidden space-y-2.5">
-                      {filteredVocabs.map((vocab, idx) => (
-                        <VocabCard
-                          key={vocab.id}
-                          vocab={vocab}
-                          index={idx}
-                          canManage={item.canManage}
-                          isSelected={detail.selectedItemIds.has(vocab.id)}
-                          onToggleSelect={() => detail.toggleSelectItem(vocab.id)}
-                          onEdit={() => detail.setEditingVocab(vocab)}
-                          onDelete={() => detail.handleDeleteVocab(vocab.id)}
-                        />
-                      ))}
-                    </div>
-                  </>
+                  <div className="w-full overflow-x-auto">
+                    <VocabTableView
+                      vocabs={filteredVocabs}
+                      canManage={item.canManage}
+                      selectedItemIds={detail.selectedItemIds}
+                      onToggleSelect={detail.toggleSelectItem}
+                      onEdit={detail.setEditingVocab}
+                      onDelete={detail.handleDeleteVocab}
+                    />
+                  </div>
                 ) : viewMode === "compact" ? (
-                  <>
-                    <div className="hidden sm:block space-y-1.5">
-                      {filteredVocabs.map((vocab, idx) => (
-                        <VocabCompactRow
-                          key={vocab.id}
-                          vocab={vocab}
-                          index={idx}
-                          canManage={item.canManage}
-                          isSelected={detail.selectedItemIds.has(vocab.id)}
-                          onToggleSelect={() => detail.toggleSelectItem(vocab.id)}
-                          onEdit={() => detail.setEditingVocab(vocab)}
-                          onDelete={() => detail.handleDeleteVocab(vocab.id)}
-                        />
-                      ))}
-                    </div>
-                    <div className="block sm:hidden space-y-2.5">
-                      {filteredVocabs.map((vocab, idx) => (
-                        <VocabCard
-                          key={vocab.id}
-                          vocab={vocab}
-                          index={idx}
-                          canManage={item.canManage}
-                          isSelected={detail.selectedItemIds.has(vocab.id)}
-                          onToggleSelect={() => detail.toggleSelectItem(vocab.id)}
-                          onEdit={() => detail.setEditingVocab(vocab)}
-                          onDelete={() => detail.handleDeleteVocab(vocab.id)}
-                        />
-                      ))}
-                    </div>
-                  </>
+                  <div className="space-y-1.5">
+                    {filteredVocabs.map((vocab, idx) => (
+                      <VocabCompactRow
+                        key={vocab.id}
+                        vocab={vocab}
+                        index={idx}
+                        canManage={item.canManage}
+                        isSelected={detail.selectedItemIds.has(vocab.id)}
+                        onToggleSelect={() => detail.toggleSelectItem(vocab.id)}
+                        onEdit={() => detail.setEditingVocab(vocab)}
+                        onDelete={() => detail.handleDeleteVocab(vocab.id)}
+                      />
+                    ))}
+                  </div>
                 ) : (
                   <div className="space-y-2.5">
                     {filteredVocabs.map((vocab, idx) => (

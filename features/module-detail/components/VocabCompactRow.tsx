@@ -131,7 +131,7 @@ export function VocabCompactRow({
             <IpaBadge word={v.word} pos={v.pos} fallbackIpa={v.ipa} size="sm" showAudio={false} />
           </div>
 
-          <span className="text-slate-300 text-xs hidden sm:inline">➔</span>
+          <span className="text-slate-300 text-xs">➔</span>
 
           {/* Meaning (Nghĩa tiếng Việt) */}
           <span className="text-xs sm:text-sm font-bold text-slate-800 truncate">
