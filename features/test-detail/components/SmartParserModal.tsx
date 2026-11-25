@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState, useMemo } from "react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
-import { X, Copy, Check, Sparkles } from "lucide-react";
+import { X, Copy, Check, Sparkles, HelpCircle } from "lucide-react";
+import { parseBatchVocabText, VocabDelimiter } from "@/features/module-detail/utils/parser";
 
 interface SmartParserModalProps {
   isOpen: boolean;
@@ -30,8 +31,28 @@ export default function SmartParserModal({
   isSubmitting = false,
 }: SmartParserModalProps) {
   useBodyScrollLock(isOpen);
+  const [delimiter, setDelimiter] = useState<VocabDelimiter>("auto");
+
+  const parsedCount = useMemo(() => {
+    if (!isVocabTest || !rawParserText.trim()) return 0;
+    const { items } = parseBatchVocabText(rawParserText, delimiter);
+    return items.length;
+  }, [rawParserText, delimiter, isVocabTest]);
 
   if (!isOpen) return null;
+
+  const getPlaceholder = () => {
+    if (!isVocabTest) {
+      return `1. The manager decided to ______ the meeting until Friday.\nA. postpone\nB. postponement\nC. postponing\nD. postponed\nĐáp án: A\nGiải thích: Sau to là động từ nguyên mẫu.`;
+    }
+    if (delimiter === "tab") {
+      return `collaborate\tv\tcộng tác, hợp tác\tWe need to collaborate with the team.\nefficient\tadj\tcó hiệu quả\tThe new software makes work efficient.\ndeadline\tn\thạn chót\tPlease submit before the deadline.`;
+    }
+    if (delimiter === "colon") {
+      return `collaborate : v : cộng tác, hợp tác : We need to collaborate with the team.\nefficient : adj : có hiệu quả : The new software makes work efficient.\ndeadline : n : hạn chót : Please submit before the deadline.`;
+    }
+    return `collaborate - v - cộng tác, hợp tác - We need to collaborate with the team.\nefficient - adj - có hiệu quả - The new software makes work efficient.\ndeadline - n - hạn chót, kỳ hạn - Please submit before the deadline.`;
+  };
 
   return (
     <div className="positivus-modal-backdrop">
@@ -136,6 +157,68 @@ export default function SmartParserModal({
             </div>
           )}
 
+          {/* DELIMITER SELECTOR FOR VOCABULARY */}
+          {isVocabTest && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: "8px",
+                padding: "8px 12px",
+                backgroundColor: "#F8FAFC",
+                border: "1px solid #E2E8F0",
+                borderRadius: "8px",
+                marginBottom: "10px",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155" }}>
+                  Phân cách:
+                </span>
+                <div style={{ display: "inline-flex", gap: "4px" }}>
+                  {(["auto", "dash", "tab", "colon"] as const).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setDelimiter(d)}
+                      style={{
+                        padding: "3px 8px",
+                        fontSize: "0.72rem",
+                        fontWeight: 700,
+                        borderRadius: "6px",
+                        border: delimiter === d ? "1px solid #0B2F64" : "1px solid #CBD5E1",
+                        backgroundColor: delimiter === d ? "#0B2F64" : "#FFFFFF",
+                        color: delimiter === d ? "#FFFFFF" : "#475569",
+                        cursor: "pointer",
+                        transition: "all 0.15s ease",
+                      }}
+                    >
+                      {d === "auto" ? "Tự động" : d === "dash" ? "Gạch ngang (-)" : d === "tab" ? "Tab" : "Hai chấm (:)"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {parsedCount > 0 && (
+                <span
+                  style={{
+                    fontSize: "0.74rem",
+                    fontWeight: 700,
+                    color: "#047857",
+                    backgroundColor: "#ECFDF5",
+                    border: "1px solid #A7F3D0",
+                    padding: "2px 8px",
+                    borderRadius: "6px",
+                  }}
+                >
+                  ✓ Đã nhận diện {parsedCount} từ
+                </span>
+              )}
+            </div>
+          )}
+
           {/* TEXTAREA */}
           <div style={{ marginBottom: "16px" }}>
             <textarea
@@ -146,11 +229,7 @@ export default function SmartParserModal({
                 setRawParserText(e.target.value);
                 clearError();
               }}
-              placeholder={
-                isVocabTest
-                  ? `collaborate - v - cộng tác, hợp tác - We need to collaborate with the team.\nefficient - adj - có hiệu quả - The new software makes work efficient.\ndeadline - n - hạn chót, kỳ hạn - Please submit before the deadline.`
-                  : `1. The manager decided to ______ the meeting until Friday.\nA. postpone\nB. postponement\nC. postponing\nD. postponed\nĐáp án: A\nGiải thích: Sau to là động từ nguyên mẫu.`
-              }
+              placeholder={getPlaceholder()}
               className="w-full text-xs sm:text-sm font-mono text-slate-800 bg-slate-50/50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all resize-y"
               style={{
                 width: "100%",

@@ -1547,7 +1547,7 @@ Thêm màn hình thiết lập Onboarding trước khi vào bài học thích �
 
 # [FE-73: Management] — Hoàn thiện Bộ Modals Quản lý Học phần Cá nhân (Thêm/Sửa từ, Nhập hàng loạt, Cài đặt)
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy & Worker
 - **Branch:** `feat/FE-73-module-management-modals-and-crud`
 - **Pull Request:** `[FE] FE-73 - Hoàn thiện Bộ Modals Quản lý Học phần Cá nhân (Thêm/Sửa từ, Nhập hàng loạt, Cài đặt)`
@@ -1564,8 +1564,8 @@ Cung cấp đầy đủ các modal quản lý học phần cho chủ sở hữu:
 - 100% tương tác qua REST API NestJS backend, không gọi Firebase Client SDK.
 
 ## Acceptance Criteria
-- [ ] Thêm, sửa, xóa từ vựng hoạt động chính xác qua REST API.
-- [ ] Nhập từ vựng hàng loạt bóc tách đúng định dạng văn bản.
-- [ ] Đạt 100% tests pass và Turbopack build thành công.
+- [x] Thêm, sửa, xóa từ vựng hoạt động chính xác qua REST API.
+- [x] Nhập từ vựng hàng loạt bóc tách đúng định dạng văn bản.
+- [x] Đạt 100% tests pass và Turbopack build thành công.
 
 ---

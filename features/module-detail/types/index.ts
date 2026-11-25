@@ -26,6 +26,7 @@ export interface ParsedVocabItem {
 export interface VocabFormData {
   word: string;
   pos: string;
+  ipa?: string;
   meaning: string;
   example?: string;
   exampleVi?: string;

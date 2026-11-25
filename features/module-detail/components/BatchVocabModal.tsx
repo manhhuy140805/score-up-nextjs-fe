@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useMemo } from "react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   Zap,
@@ -15,6 +15,7 @@ import {
   parseVocabExcelFile,
   downloadVocabExcelTemplate,
 } from "@/features/my-space/utils/excelParser";
+import { parseBatchVocabText, VocabDelimiter } from "../utils/parser";
 
 interface BatchVocabModalProps {
   isOpen: boolean;
@@ -45,6 +46,23 @@ export function BatchVocabModal({
   const [isParsingFile, setIsParsingFile] = useState(false);
   const [fileMsg, setFileMsg] = useState("");
   const [isFileError, setIsFileError] = useState(false);
+  const [delimiter, setDelimiter] = useState<VocabDelimiter>("auto");
+
+  const parsedCount = useMemo(() => {
+    if (!batchText.trim()) return 0;
+    const { items } = parseBatchVocabText(batchText, delimiter);
+    return items.length;
+  }, [batchText, delimiter]);
+
+  const getPlaceholder = () => {
+    if (delimiter === "tab") {
+      return `collaborate\tv\tcộng tác, hợp tác\tWe need to collaborate with the team.\nefficient\tadj\tcó hiệu quả\tThe new software makes work efficient.\ndeadline\tn\thạn chót\tPlease submit before the deadline.`;
+    }
+    if (delimiter === "colon") {
+      return `collaborate : v : cộng tác, hợp tác : We need to collaborate with the team.\nefficient : adj : có hiệu quả : The new software makes work efficient.\ndeadline : n : hạn chót : Please submit before the deadline.`;
+    }
+    return `collaborate - v - cộng tác, hợp tác - We need to collaborate with the team. - Chúng ta cần hợp tác với đội ngũ.\nefficient - adj - có hiệu quả - The new software makes our work more efficient. - Phần mềm mới giúp công việc hiệu quả hơn.\ndeadline - n - hạn chót - Please submit before the deadline. - Vui lòng nộp trước thời hạn.`;
+  };
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -209,11 +227,71 @@ export function BatchVocabModal({
               </span>
             </button>
           </div>
+          {/* DELIMITER SELECTOR FOR VOCABULARY */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: "8px",
+              padding: "8px 12px",
+              backgroundColor: "#F8FAFC",
+              border: "1px solid #E2E8F0",
+              borderRadius: "8px",
+              marginBottom: "10px",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155" }}>
+                Phân cách:
+              </span>
+              <div style={{ display: "inline-flex", gap: "4px" }}>
+                {(["auto", "dash", "tab", "colon"] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setDelimiter(d)}
+                    style={{
+                      padding: "3px 8px",
+                      fontSize: "0.72rem",
+                      fontWeight: 700,
+                      borderRadius: "6px",
+                      border: delimiter === d ? "1.5px solid var(--color-dark)" : "1px solid #CBD5E1",
+                      backgroundColor: delimiter === d ? "var(--color-lime)" : "#FFFFFF",
+                      color: "var(--color-dark)",
+                      cursor: "pointer",
+                      transition: "all 0.15s ease",
+                    }}
+                  >
+                    {d === "auto" ? "Tự động" : d === "dash" ? "Gạch ngang (-)" : d === "tab" ? "Tab" : "Hai chấm (:)"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {parsedCount > 0 && (
+              <span
+                style={{
+                  fontSize: "0.74rem",
+                  fontWeight: 700,
+                  color: "#047857",
+                  backgroundColor: "#ECFDF5",
+                  border: "1px solid #A7F3D0",
+                  padding: "2px 8px",
+                  borderRadius: "6px",
+                }}
+              >
+                ✓ Đã nhận diện {parsedCount} từ
+              </span>
+            )}
+          </div>
+
           <textarea
             rows={7}
             value={batchText}
             onChange={(e) => onChangeText(e.target.value)}
-            placeholder={`collaborate - v - cộng tác, hợp tác - We need to collaborate with the marketing team. - Chúng ta cần hợp tác với đội ngũ tiếp thị.\nefficient - adj - có hiệu quả - The new software makes our work more efficient. - Phần mềm mới giúp công việc hiệu quả hơn.\ndeadline - n - hạn chót - Please submit before the deadline. - Vui lòng nộp trước thời hạn.`}
+            placeholder={getPlaceholder()}
             className="w-full text-xs sm:text-sm font-mono text-slate-800 bg-slate-50/60 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all resize-y"
             style={{ width: "100%", padding: "12px 14px", lineHeight: "1.5", boxSizing: "border-box" }}
           />

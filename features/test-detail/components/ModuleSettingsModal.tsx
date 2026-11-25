@@ -16,9 +16,11 @@ import {
   Loader2,
   Clock,
   Compass,
+  Folder,
 } from "lucide-react";
-import { StudyMode, CategoryItem } from "@/types";
+import { StudyMode, CategoryItem, UserFolder } from "@/types";
 import { UnifiedStudyData } from "../hooks/useUnifiedTestDetail";
+import { fetchUserFolders } from "@/services/folder.service";
 
 interface ModuleSettingsModalProps {
   isOpen: boolean;
@@ -30,8 +32,10 @@ interface ModuleSettingsModalProps {
     isPublic: boolean;
     allowedModes: StudyMode[];
     category?: string;
+    folderId?: string;
   }) => Promise<void>;
   categories?: CategoryItem[];
+  folders?: UserFolder[];
 }
 
 interface ModeOption {
@@ -95,6 +99,7 @@ export default function ModuleSettingsModal({
   data,
   onSave,
   categories = [],
+  folders,
 }: ModuleSettingsModalProps) {
   useBodyScrollLock(isOpen);
 
@@ -103,6 +108,8 @@ export default function ModuleSettingsModal({
   const [isPublic, setIsPublic] = useState(data.isPublic !== false);
   const [allowedModes, setAllowedModes] = useState<StudyMode[]>(data.allowedModes || []);
   const [category, setCategory] = useState(data.rawTestData?.category || "Ngữ pháp TOEIC");
+  const [folderId, setFolderId] = useState<string>(data.rawModuleData?.folderId || "");
+  const [userFolders, setUserFolders] = useState<UserFolder[]>(folders || []);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -120,10 +127,25 @@ export default function ModuleSettingsModal({
           : ["standard_mc", "standard_mc_practice"]
       );
       setCategory(data.rawTestData?.category || "Ngữ pháp TOEIC");
+      setFolderId(data.rawModuleData?.folderId || "");
       setErrorMsg("");
       setIsSubmitting(false);
+
+      if (data.source === "module") {
+        if (folders && folders.length > 0) {
+          setUserFolders(folders);
+        } else {
+          fetchUserFolders()
+            .then((res) => {
+              if (res && Array.isArray(res)) {
+                setUserFolders(res);
+              }
+            })
+            .catch(() => {});
+        }
+      }
     }
-  }, [isOpen, data]);
+  }, [isOpen, data, folders]);
 
   if (!isOpen) return null;
 
@@ -163,6 +185,7 @@ export default function ModuleSettingsModal({
         isPublic,
         allowedModes,
         category: data.source === "test" ? category : undefined,
+        folderId: data.source === "module" ? folderId || undefined : undefined,
       });
       onClose();
     } catch (err: any) {
@@ -273,7 +296,32 @@ export default function ModuleSettingsModal({
             </div>
           )}
 
-          {/* 4. CHẾ ĐỘ HIỂN THỊ (PUBLIC / PRIVATE CHO MODULE) */}
+          {/* 4. THƯ MỤC LƯU TRỮ (CHO HỌC PHẦN CÁ NHÂN) */}
+          {data.source === "module" && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                <Folder size={14} className="text-blue-600" />
+                <span>Thư mục lưu trữ</span>
+              </label>
+              <select
+                value={folderId}
+                onChange={(e) => setFolderId(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all shadow-2xs cursor-pointer"
+              >
+                <option value="">(Không thuộc thư mục nào / Mặc định)</option>
+                {userFolders.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    📁 {f.name}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-slate-500 mt-1">
+                Giúp bạn gom nhóm và sắp xếp học phần gọn gàng trong Không gian của tôi
+              </p>
+            </div>
+          )}
+
+          {/* 5. CHẾ ĐỘ HIỂN THỊ (PUBLIC / PRIVATE CHO MODULE) */}
           {data.source === "module" && (
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-2">
