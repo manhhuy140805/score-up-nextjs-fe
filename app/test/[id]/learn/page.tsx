@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
-  Sparkles,
   BookOpen,
 } from "lucide-react";
 import { useLearnSession } from "@/features/learn/hooks";
 import {
   LearnHeader,
   LearnConfigModal,
+  LearnSetupView,
   LearnQuestionCard,
   LearnCorrectionView,
   LearnRoundSummary,
@@ -180,28 +180,18 @@ function LearnSessionContent({
 
       {/* Main Content Area switched by session phase */}
       <main className="flex-1 w-full max-w-5xl mx-auto px-4 pt-4 sm:pt-6 pb-8 sm:pb-12 flex flex-col justify-start items-center bg-white">
-        {/* Phase: CONFIG */}
+        {/* Phase: CONFIG / ONBOARDING SETUP */}
         {phase === "config" && (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="w-full max-w-lg mx-auto text-center py-12 px-6 rounded-3xl bg-white border border-slate-200/90 shadow-sm animate-in fade-in-50 duration-300">
-              <div className="w-14 h-14 rounded-2xl bg-blue-50 text-[#0B2F64] flex items-center justify-center mx-auto mb-4 border border-blue-100 shadow-xs">
-                <Sparkles className="w-7 h-7" />
-              </div>
-              <h2 className="text-xl sm:text-2xl font-black text-[#0B2F64]">
-                Sẵn sàng làm chủ học phần?
-              </h2>
-              <p className="text-sm text-slate-500 mt-2 max-w-sm mx-auto">
-                Học thích ứng chia nhỏ {questionsCount} thuật ngữ thành từng vòng giúp bạn ghi nhớ nhanh và bền vững.
-              </p>
-              <button
-                type="button"
-                onClick={() => startSession()}
-                className="mt-6 inline-flex items-center gap-2 px-8 py-3.5 rounded-2xl bg-[#0B2F64] hover:bg-[#164282] active:bg-[#082247] text-white font-bold text-base shadow-sm hover:shadow transition-all cursor-pointer active:scale-98"
-              >
-                <span>Bắt đầu học ngay</span>
-              </button>
-            </div>
-          </div>
+          <LearnSetupView
+            testTitle={testData.title}
+            totalTerms={questionsCount}
+            initialConfig={config}
+            onStart={(selectedConfig) => {
+              updateConfig(selectedConfig);
+              startSession(selectedConfig);
+            }}
+            onBack={() => router.push(`/test/${encodeURIComponent(testId)}`)}
+          />
         )}
 
         {/* Phase: LEARNING */}

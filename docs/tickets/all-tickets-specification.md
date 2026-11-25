@@ -1519,7 +1519,7 @@ Hiển thị khối StudyModesSection với 5 thẻ phương thức luyện tậ
 
 # [FE-72: Learn] — Tái lập màn hình Cấu hình Học thích ứng trước khi vào bài (/test/[id]/learn)
 
-- [ ]
+- [x]
 - **Phụ trách:** Huy & Worker
 - **Branch:** `feat/FE-72-adaptive-learn-onboarding-setup`
 - **Pull Request:** `[FE] FE-72 - Tái lập màn hình Cấu hình Học thích ứng trước khi vào bài (/test/[id]/learn)`
@@ -1539,9 +1539,9 @@ Thêm màn hình thiết lập Onboarding trước khi vào bài học thích �
 - Tích hợp hiệu ứng hạt lửa streak (FE-53) và thanh cấp độ linh vật Scory (FE-56).
 
 ## Acceptance Criteria
-- [ ] Màn hình Onboarding setup khớp 100% giao diện dự án mẫu.
-- [ ] Lựa chọn hình thức và chiều câu hỏi có hiệu lực ngay trong phiên học.
-- [ ] Đạt 100% tests pass.
+- [x] Màn hình Onboarding setup khớp 100% giao diện dự án mẫu.
+- [x] Lựa chọn hình thức và chiều câu hỏi có hiệu lực ngay trong phiên học.
+- [x] Đạt 100% tests pass.
 
 ---
 
