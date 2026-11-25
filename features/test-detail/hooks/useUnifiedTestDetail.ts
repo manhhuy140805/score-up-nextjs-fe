@@ -299,7 +299,7 @@ export function useUnifiedTestDetail(rawParamId: string) {
     setIsCountModalOpen(true);
   };
 
-  const handleOpenStudyModalWithMode = (_initialMode?: StudyMode) => {
+  const handleOpenStudyModalWithMode = (_initialMode?: StudyMode | "reading" | "learn") => {
     setIsCountModalOpen(true);
   };
 
@@ -313,6 +313,11 @@ export function useUnifiedTestDetail(rawParamId: string) {
 
     if (studyMode === "meaning_mc_bilingual" || (studyMode as string) === "learn") {
       router.push(`/test/${encodeURIComponent(data.id)}/learn`);
+      return;
+    }
+
+    if (studyMode === "test") {
+      setIsTestConfigModalOpen(true);
       return;
     }
 
@@ -333,11 +338,24 @@ export function useUnifiedTestDetail(rawParamId: string) {
 
   const [isTestConfigModalOpen, setIsTestConfigModalOpen] = useState<boolean>(false);
 
-  const handleStartStudyMode = (studyMode: StudyMode, limit: number | null = null) => {
+  const handleStartStudyMode = (
+    studyMode: StudyMode | "reading" | "learn",
+    limit: number | null = null
+  ) => {
     if (!data) return;
+
+    if (studyMode === "reading") {
+      router.push(`/test/${encodeURIComponent(data.rawId)}/reading`);
+      return;
+    }
 
     if (studyMode === "meaning_mc_bilingual" || (studyMode as string) === "learn") {
       router.push(`/test/${encodeURIComponent(data.id)}/learn`);
+      return;
+    }
+
+    if (studyMode === "test") {
+      setIsTestConfigModalOpen(true);
       return;
     }
 

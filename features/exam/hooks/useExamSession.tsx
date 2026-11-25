@@ -47,6 +47,7 @@ const VALID_MODES: StudyMode[] = [
   "test",
   "quiz",
   "match",
+  "learn",
 ];
 
 export const MODE_LABELS: Record<StudyMode, string> = {
@@ -66,6 +67,7 @@ export const MODE_LABELS: Record<StudyMode, string> = {
   test: "Bài kiểm tra (Tổng hợp)",
   quiz: "Trắc nghiệm phản xạ (Quiz)",
   match: "Trò chơi ghép thẻ (Match Game)",
+  learn: "Học thích ứng (Learn)",
 };
 
 function formatSeconds(totalSecs: number): string {

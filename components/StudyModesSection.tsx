@@ -5,28 +5,27 @@ import { StudyMode } from "@/types";
 import {
   Layers,
   Sparkles,
-  Headphones,
+  Gamepad2,
   FileText,
-  Pencil,
+  BookOpen,
   ArrowRight,
   Settings2,
-  BookOpen,
-  Zap,
-  Gamepad2,
 } from "lucide-react";
+
+export type StudySectionMode = StudyMode | "reading" | "learn";
 
 export interface StudyModesSectionProps {
   totalItems: number;
   isRealExam?: boolean;
-  onSelectMode: (mode: StudyMode | "reading", limit?: number | null) => void;
-  onOpenCustomModal: (initialMode?: StudyMode) => void;
+  onSelectMode: (mode: StudySectionMode, limit?: number | null) => void;
+  onOpenCustomModal: (initialMode?: StudySectionMode) => void;
   onOpenTestConfigModal?: () => void;
   title?: string;
   itemLabel?: string;
 }
 
-interface ModeCardDef {
-  mode: StudyMode | "reading";
+export interface ModeCardDef {
+  mode: StudySectionMode;
   title: string;
   subtitle: string;
   badge: string;
@@ -38,6 +37,91 @@ interface ModeCardDef {
     hoverBg: string;
     border: string;
   };
+}
+
+export const STANDARDIZED_STUDY_MODES: Array<{
+  mode: StudySectionMode;
+  title: string;
+  subtitle: string;
+  badge: string;
+  description: string;
+  route: string;
+}> = [
+  {
+    mode: "flashcard",
+    title: "Thẻ ghi nhớ",
+    subtitle: "Lật thẻ phản xạ",
+    badge: "Cơ bản",
+    description: "Lật thẻ 2 chiều ghi nhớ từ vựng, phiên âm IPA và ví dụ.",
+    route: "/exam/[id]?mode=flashcard",
+  },
+  {
+    mode: "learn",
+    title: "Học",
+    subtitle: "Ghi nhớ thích ứng",
+    badge: "Thích ứng",
+    description: "Lộ trình ghi nhớ thích ứng từ nhận biết trắc nghiệm đến viết sâu chuẩn Quizlet Learn.",
+    route: "/test/[id]/learn",
+  },
+  {
+    mode: "match",
+    title: "Ghép thẻ",
+    subtitle: "Nối từ với nghĩa",
+    badge: "Phản xạ",
+    description: "Nối từ vựng với định nghĩa tương ứng chạy đua với thời gian.",
+    route: "/exam/[id]?mode=match",
+  },
+  {
+    mode: "test",
+    title: "Kiểm tra",
+    subtitle: "Bài test tổng hợp",
+    badge: "Đánh giá",
+    description: "Bài test trắc nghiệm & tự luận cuộn dọc nộp bài 1 lần chuẩn Quizlet.",
+    route: "/exam/[id]?mode=test",
+  },
+  {
+    mode: "reading",
+    title: "Luyện đọc",
+    subtitle: "Bài đọc tra từ tức thì",
+    badge: "Ngữ cảnh",
+    description: "Đọc bài viết chứa toàn bộ từ vựng học phần, tra từ và phân tích câu tức thì.",
+    route: "/test/[id]/reading",
+  },
+];
+
+export function getStudyModeRoute(
+  id: string,
+  mode: StudySectionMode,
+  options?: {
+    limit?: number | null;
+    folderId?: string;
+    isCustomModule?: boolean;
+  }
+): string {
+  const cleanId = id.trim();
+  const rawId = cleanId.replace(/^custom_module_test_/, "");
+  const examId =
+    options?.isCustomModule && !cleanId.startsWith("custom_module_test_")
+      ? `custom_module_test_${cleanId}`
+      : cleanId;
+
+  if (mode === "learn") {
+    return `/test/${encodeURIComponent(rawId)}/learn`;
+  }
+  if (mode === "reading") {
+    return `/test/${encodeURIComponent(rawId)}/reading`;
+  }
+  if (mode === "flashcard" || mode === "match" || mode === "test") {
+    const params = new URLSearchParams();
+    params.set("mode", mode);
+    if (options?.limit) params.set("limit", String(options.limit));
+    if (options?.folderId) params.set("folderId", options.folderId);
+    if (options?.isCustomModule) {
+      params.set("moduleId", rawId);
+    }
+    return `/exam/${encodeURIComponent(examId)}?${params.toString()}`;
+  }
+  return `/test/${encodeURIComponent(rawId)}`;
 }
 
 export default function StudyModesSection({
@@ -66,87 +150,31 @@ export default function StudyModesSection({
       },
     },
     {
-      mode: "quiz",
-      title: "Trắc nghiệm",
-      subtitle: "12s/câu ép phản xạ",
-      badge: "Tính giờ",
-      description: "Trắc nghiệm 4 đáp án tính giờ từng câu, ép phản xạ tức thì.",
-      icon: <Zap size={18} />,
+      mode: "learn",
+      title: "Học",
+      subtitle: "Ghi nhớ thích ứng",
+      badge: "Thích ứng",
+      description: "Lộ trình ghi nhớ thích ứng từ nhận biết trắc nghiệm đến viết sâu chuẩn Quizlet Learn.",
+      icon: <Sparkles size={18} />,
       colorClass: {
-        bgLight: "bg-amber-50 text-amber-600",
-        text: "text-amber-600",
-        hoverBg: "group-hover:bg-amber-600 group-hover:text-white",
-        border: "hover:border-amber-400",
+        bgLight: "bg-blue-50 text-blue-600",
+        text: "text-blue-600",
+        hoverBg: "group-hover:bg-blue-600 group-hover:text-white",
+        border: "hover:border-blue-400",
       },
     },
     {
       mode: "match",
       title: "Ghép thẻ",
       subtitle: "Nối từ với nghĩa",
-      badge: "Trò chơi",
+      badge: "Phản xạ",
       description: "Nối từ vựng với định nghĩa tương ứng chạy đua với thời gian.",
       icon: <Gamepad2 size={18} />,
       colorClass: {
-        bgLight: "bg-purple-50 text-purple-600",
-        text: "text-purple-600",
-        hoverBg: "group-hover:bg-purple-600 group-hover:text-white",
-        border: "hover:border-purple-400",
-      },
-    },
-    {
-      mode: "meaning_mc_bilingual",
-      title: "Học & Luyện tập",
-      subtitle: "Ghi nhớ thích ứng",
-      badge: "Phổ biến",
-      description: "Lộ trình ghi nhớ thích ứng từ nhận biết trắc nghiệm đến viết sâu chuẩn Quizlet Learn.",
-      icon: <Sparkles size={18} />,
-      colorClass: {
-        bgLight: "bg-emerald-50 text-emerald-600",
-        text: "text-emerald-600",
-        hoverBg: "group-hover:bg-emerald-600 group-hover:text-white",
-        border: "hover:border-emerald-400",
-      },
-    },
-    {
-      mode: "reading",
-      title: "Đọc hiểu ngữ cảnh",
-      subtitle: "Bài đọc tra từ tức thì",
-      badge: "Ngữ cảnh",
-      description: "Đọc bài viết chứa toàn bộ từ vựng học phần, tra từ và phân tích câu tức thì.",
-      icon: <BookOpen size={18} />,
-      colorClass: {
-        bgLight: "bg-blue-50 text-blue-600",
-        text: "text-blue-600",
-        hoverBg: "group-hover:bg-[#0B2F64] group-hover:text-white",
-        border: "hover:border-blue-400",
-      },
-    },
-    {
-      mode: "dictation",
-      title: "Luyện chính tả",
-      subtitle: "Nghe phát âm & gõ",
-      badge: "Luyện nghe",
-      description: "Nghe phát âm chuẩn và gõ lại đúng chuẩn xác từng ký tự.",
-      icon: <Headphones size={18} />,
-      colorClass: {
-        bgLight: "bg-amber-50 text-amber-700",
-        text: "text-amber-700",
+        bgLight: "bg-amber-50 text-amber-600",
+        text: "text-amber-600",
         hoverBg: "group-hover:bg-amber-600 group-hover:text-white",
         border: "hover:border-amber-400",
-      },
-    },
-    {
-      mode: "meaning_essay_bilingual",
-      title: "Tự luận (Viết)",
-      subtitle: "Gõ từ nhớ sâu",
-      badge: "Ghi nhớ sâu",
-      description: "Tự gõ từ vựng hoặc nghĩa không có gợi ý để nhớ lâu.",
-      icon: <Pencil size={18} />,
-      colorClass: {
-        bgLight: "bg-sky-50 text-sky-600",
-        text: "text-sky-600",
-        hoverBg: "group-hover:bg-sky-600 group-hover:text-white",
-        border: "hover:border-sky-400",
       },
     },
     {
@@ -161,6 +189,20 @@ export default function StudyModesSection({
         text: "text-rose-600",
         hoverBg: "group-hover:bg-rose-600 group-hover:text-white",
         border: "hover:border-rose-400",
+      },
+    },
+    {
+      mode: "reading",
+      title: "Luyện đọc",
+      subtitle: "Bài đọc tra từ tức thì",
+      badge: "Ngữ cảnh",
+      description: "Đọc bài viết chứa toàn bộ từ vựng học phần, tra từ và phân tích câu tức thì.",
+      icon: <BookOpen size={18} />,
+      colorClass: {
+        bgLight: "bg-emerald-50 text-emerald-600",
+        text: "text-emerald-600",
+        hoverBg: "group-hover:bg-emerald-600 group-hover:text-white",
+        border: "hover:border-emerald-400",
       },
     },
   ];
@@ -190,12 +232,13 @@ export default function StudyModesSection({
         </button>
       </div>
 
-      {/* COMPACT MODERN STUDY CARDS GRID */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-3">
-        {modes.map((item) => (
+      {/* COMPACT MODERN 5 STUDY CARDS GRID */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {modes.map((item, idx) => (
           <button
             type="button"
             key={item.mode}
+            data-testid={`study-mode-card-${item.mode}`}
             onClick={() => {
               if (item.mode === "test" && onOpenTestConfigModal) {
                 onOpenTestConfigModal();
@@ -204,7 +247,9 @@ export default function StudyModesSection({
               }
             }}
             title={`${item.title}: ${item.description}`}
-            className={`group relative flex flex-col justify-between p-3.5 rounded-2xl border border-slate-200/90 bg-white hover:bg-slate-50/80 transition-all duration-200 shadow-2xs hover:shadow-xs cursor-pointer text-left active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${item.colorClass.border}`}
+            className={`group relative flex flex-col justify-between p-3.5 rounded-2xl border border-slate-200/90 bg-white hover:bg-slate-50/80 transition-all duration-200 shadow-2xs hover:shadow-xs cursor-pointer text-left active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
+              item.colorClass.border
+            } ${idx === 4 ? "col-span-2 sm:col-span-1 lg:col-span-1" : ""}`}
           >
             {/* TOP: ICON + BADGE */}
             <div className="flex items-center justify-between w-full mb-3">

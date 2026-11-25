@@ -20,9 +20,14 @@ export default async function ModuleRedirect({
   if (
     resolvedQuery.mode === "flashcard" ||
     resolvedQuery.mode === "match" ||
-    resolvedQuery.mode === "quiz"
+    resolvedQuery.mode === "quiz" ||
+    resolvedQuery.mode === "test"
   ) {
     redirect(`/exam/${encodeURIComponent(resolved.id)}${suffix}`);
+  }
+
+  if (resolvedQuery.mode === "learn") {
+    redirect(`/test/${encodeURIComponent(resolved.id)}/learn${suffix}`);
   }
 
   if (resolvedQuery.mode === "reading") {
