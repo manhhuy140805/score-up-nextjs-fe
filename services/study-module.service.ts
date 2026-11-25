@@ -1,6 +1,7 @@
 import { api, AppException } from "@/lib/api-client";
 import { auth } from "@/lib/local-db";
 import { getSampleModulesForSeedFolder } from "./folder.service";
+import { extractReadingArticlesMap } from "@/features/reading/types";
 import {
   UserStudyModule,
   StudyMode,
@@ -144,15 +145,68 @@ function getLocalCommunityModules(): UserStudyModule[] {
 }
 
 /**
+ * Chuẩn hóa dữ liệu học phần từ Backend DTO (author: { id, displayName }, folderId: null)
+ * sang định dạng UserStudyModule của Frontend (userId, authorName, folderId, readingArticles).
+ */
+export function normalizeStudyModule(raw: any): UserStudyModule {
+  if (!raw || typeof raw !== "object") return raw;
+
+  const normalized: any = { ...raw };
+
+  if (raw.id !== undefined || raw._id !== undefined) {
+    normalized.id = String(raw.id || raw._id);
+  }
+
+  if ("folderId" in raw) {
+    normalized.folderId = raw.folderId ? String(raw.folderId) : "";
+  }
+
+  const resolvedUserId =
+    raw.userId ||
+    raw.author?.id ||
+    (typeof raw.user === "string" ? raw.user : raw.user?.id || raw.user?._id);
+  if (resolvedUserId) {
+    normalized.userId = String(resolvedUserId);
+  }
+
+  const resolvedAuthorName =
+    raw.authorName ||
+    raw.author?.displayName ||
+    (raw.user?.firstName || raw.user?.lastName
+      ? `${raw.user.firstName || ""} ${raw.user.lastName || ""}`.trim()
+      : "");
+  if (resolvedAuthorName) {
+    normalized.authorName = resolvedAuthorName;
+  }
+
+  if (Array.isArray(raw.mcQuestions)) {
+    normalized.mcQuestions = raw.mcQuestions.map((q: any, idx: number) => ({
+      ...q,
+      id: q?.id !== undefined && q?.id !== null ? String(q.id) : `mc_${idx + 1}`,
+    }));
+  }
+
+  const byLevel = extractReadingArticlesMap(raw);
+  if (Object.keys(byLevel).length > 0) {
+    normalized.readingArticles = byLevel;
+    normalized.readingArticle =
+      raw.readingArticle || byLevel["A1-B2"] || Object.values(byLevel)[0];
+  }
+
+  return normalized as UserStudyModule;
+}
+
+/**
  * 1. NẠP TOÀN BỘ HỌC PHẦN CỦA NGƯỜI DÙNG HIỆN TẠI (FE-35)
  * Endpoint: GET /api/v1/study-modules
  */
 export async function fetchUserModules(): Promise<UserStudyModule[]> {
   try {
     const res = await api.get<any>("/study-modules");
-    const list: UserStudyModule[] = Array.isArray(res) ? res : res?.data;
+    const rawList: any[] = Array.isArray(res) ? res : res?.data;
 
-    if (Array.isArray(list)) {
+    if (Array.isArray(rawList)) {
+      const list = rawList.map(normalizeStudyModule);
       saveLocalUserModules(list);
       return list;
     }
@@ -215,9 +269,10 @@ export async function createStudyModule(
 
   try {
     const res = await api.post<any>("/study-modules", requestBody);
-    const created: UserStudyModule = res && res.data ? res.data : res;
+    const rawCreated = res && res.data ? res.data : res;
 
-    if (created && created.id) {
+    if (rawCreated && (rawCreated.id || rawCreated._id)) {
+      const created = normalizeStudyModule(rawCreated);
       const currentList = getLocalUserModules();
       saveLocalUserModules([created, ...currentList.filter((m) => m.id !== created.id)]);
       return created;
@@ -407,9 +462,10 @@ export async function cloneTestToStudyModule(
       customTitle: payload.customTitle?.trim() || undefined,
     });
 
-    const created: UserStudyModule = res && res.data ? res.data : res;
+    const rawCreated = res && res.data ? res.data : res;
 
-    if (created && created.id) {
+    if (rawCreated && (rawCreated.id || rawCreated._id)) {
+      const created = normalizeStudyModule(rawCreated);
       const currentList = getLocalUserModules();
       saveLocalUserModules([created, ...currentList.filter((m) => m.id !== created.id)]);
       return created;
@@ -445,9 +501,10 @@ export async function cloneStudyModule(
       title: payload?.title?.trim() || undefined,
     });
 
-    const clonedModule: UserStudyModule = res && res.data ? res.data : res;
+    const rawCloned = res && res.data ? res.data : res;
 
-    if (clonedModule && clonedModule.id) {
+    if (rawCloned && (rawCloned.id || rawCloned._id)) {
+      const clonedModule = normalizeStudyModule(rawCloned);
       const currentList = getLocalUserModules(currentUserId);
       saveLocalUserModules(
         [clonedModule, ...currentList.filter((m) => m.id !== clonedModule.id)],
@@ -567,9 +624,10 @@ export async function fetchCommunityModules(
       params: Object.keys(queryParams).length > 0 ? queryParams : undefined,
     });
 
-    const list: UserStudyModule[] = Array.isArray(res) ? res : res?.data;
+    const rawList: any[] = Array.isArray(res) ? res : res?.data;
 
-    if (Array.isArray(list) && list.length > 0) {
+    if (Array.isArray(rawList) && rawList.length > 0) {
+      const list = rawList.map(normalizeStudyModule);
       saveLocalCommunityModules(list);
       return list;
     }
@@ -593,6 +651,47 @@ export async function fetchCommunityModules(
     isPublic: true,
   }));
   return [...seed1, ...seed2];
+}
+
+/**
+ * LẤY CHI TIẾT HỌC PHẦN THEO ID (Hỗ trợ cả cá nhân, cộng đồng & khách vãng lai)
+ * Endpoint: GET /api/v1/study-modules/:id
+ */
+export async function fetchStudyModuleById(
+  moduleId: string
+): Promise<UserStudyModule | null> {
+  const cleanId = moduleId?.trim().replace(/^custom_module_test_/, "");
+  if (!cleanId) return null;
+
+  try {
+    const res = await api.get<any>(`/study-modules/${encodeURIComponent(cleanId)}`);
+    const raw = res && res.data ? res.data : res;
+    if (raw && (raw.id || raw._id)) {
+      return normalizeStudyModule(raw);
+    }
+  } catch (err: any) {
+    if (err?.status !== 404 && err?.response?.status !== 404) {
+      console.warn(`Backend fetchStudyModuleById failed for ${cleanId}:`, err);
+    }
+  }
+
+  // Fallback 1: Local user modules cache
+  const localUser = getLocalUserModules().find((m) => m.id === cleanId);
+  if (localUser) return normalizeStudyModule(localUser);
+
+  // Fallback 2: Local community modules cache
+  const localCommunity = getLocalCommunityModules().find((m) => m.id === cleanId);
+  if (localCommunity) return normalizeStudyModule(localCommunity);
+
+  // Fallback 3: Default community seed modules
+  const seedModules = [
+    ...getSampleModulesForSeedFolder("community_folder_part5"),
+    ...getSampleModulesForSeedFolder("community_folder_vocab600"),
+  ];
+  const foundSeed = seedModules.find((m) => m.id === cleanId);
+  if (foundSeed) return normalizeStudyModule(foundSeed);
+
+  return null;
 }
 
 /**
@@ -963,6 +1062,7 @@ import { autoGenerateReadingArticleForModuleApi } from "./ai.service";
  */
 export const studyModuleService = {
   fetchUserModules,
+  fetchStudyModuleById,
   createStudyModule,
   updateStudyModule,
   updateStudyModuleMetadata,

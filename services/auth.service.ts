@@ -1,6 +1,6 @@
 import { api, AppException } from "@/lib/api-client";
 import { setTokens, clearTokens } from "@/lib/auth-tokens";
-import { UserProfile } from "@/types";
+import { UserProfile, UserRole } from "@/types";
 
 export interface SendRegisterOtpPayload {
   email: string;
@@ -85,6 +85,30 @@ export interface AuthResponseData {
   user: UserProfile;
 }
 
+
+export function normalizeUserRole(rawRole: unknown): UserRole {
+  if (rawRole === "admin" || rawRole === "teacher" || rawRole === "user") {
+    return rawRole;
+  }
+  const roleVal =
+    typeof rawRole === "object" && rawRole !== null && "id" in rawRole
+      ? String((rawRole as { id?: unknown }).id)
+      : String(rawRole ?? "");
+  if (roleVal === "1" || roleVal.toLowerCase() === "admin") return "admin";
+  if (roleVal === "3" || roleVal.toLowerCase() === "teacher") return "teacher";
+  return "user";
+}
+
+export function normalizeUserProfile(raw: any): UserProfile {
+  if (!raw || typeof raw !== "object") return raw;
+  const uid = String(raw.uid || raw.id || raw._id || "");
+  return {
+    ...raw,
+    uid,
+    role: normalizeUserRole(raw.role),
+  } as UserProfile;
+}
+
 export const authService = {
   /**
    * Gửi mã OTP xác thực đăng ký đến email người dùng
@@ -124,7 +148,7 @@ export const authService = {
         refreshToken: data.refreshToken,
       });
     }
-    return data;
+    return data?.user ? { ...data, user: normalizeUserProfile(data.user) } : data;
   },
 
   /**
@@ -140,7 +164,7 @@ export const authService = {
           refreshToken: data.refreshToken,
         });
       }
-      return data;
+      return data?.user ? { ...data, user: normalizeUserProfile(data.user) } : data;
     } catch (err: unknown) {
       if (err instanceof AppException && (err.status === 404 || err.status === 405)) {
         const data = await api.post<AuthResponseData>("/auth/login", payload);
@@ -150,7 +174,7 @@ export const authService = {
             refreshToken: data.refreshToken,
           });
         }
-        return data;
+        return data?.user ? { ...data, user: normalizeUserProfile(data.user) } : data;
       }
       throw err;
     }
@@ -162,10 +186,12 @@ export const authService = {
    */
   getMe: async (): Promise<UserProfile> => {
     try {
-      return await api.get<UserProfile>("/users/me");
+      const profile = await api.get<UserProfile>("/auth/me");
+      return normalizeUserProfile(profile);
     } catch (err: unknown) {
       if (err instanceof AppException && (err.status === 404 || err.status === 405)) {
-        return await api.get<UserProfile>("/auth/me");
+        const profile = await api.get<UserProfile>("/users/me");
+        return normalizeUserProfile(profile);
       }
       throw err;
     }
@@ -232,19 +258,19 @@ export const authService = {
   loginWithGoogle: async (payload: SocialLoginPayload): Promise<AuthResponseData> => {
     const data = await api.post<AuthResponseData>("/auth/google/login", payload);
     if (data?.token) setTokens({ accessToken: data.token, refreshToken: data.refreshToken });
-    return data;
+    return data?.user ? { ...data, user: normalizeUserProfile(data.user) } : data;
   },
 
   loginWithFacebook: async (payload: SocialLoginPayload): Promise<AuthResponseData> => {
     const data = await api.post<AuthResponseData>("/auth/facebook/login", payload);
     if (data?.token) setTokens({ accessToken: data.token, refreshToken: data.refreshToken });
-    return data;
+    return data?.user ? { ...data, user: normalizeUserProfile(data.user) } : data;
   },
 
   loginWithApple: async (payload: SocialLoginPayload): Promise<AuthResponseData> => {
     const data = await api.post<AuthResponseData>("/auth/apple/login", payload);
     if (data?.token) setTokens({ accessToken: data.token, refreshToken: data.refreshToken });
-    return data;
+    return data?.user ? { ...data, user: normalizeUserProfile(data.user) } : data;
   },
 };
 

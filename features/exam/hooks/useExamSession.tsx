@@ -4,6 +4,8 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   fetchTestById,
+  fetchStudyModuleById,
+  moduleToToeicTest,
   saveExamResult,
   submitExamResult,
   saveExamProgress,
@@ -180,7 +182,14 @@ export function useExamSession(testId: string) {
   useEffect(() => {
     async function loadTest() {
       setLoading(true);
-      const foundTest = await fetchTestById(testId);
+      let foundTest = await fetchTestById(testId);
+      if (!foundTest && testId) {
+        const cleanModId = testId.replace(/^custom_module_test_/, "");
+        const mod = await fetchStudyModuleById(cleanModId);
+        if (mod) {
+          foundTest = moduleToToeicTest(mod);
+        }
+      }
 
       if (!foundTest) {
         setLoading(false);
