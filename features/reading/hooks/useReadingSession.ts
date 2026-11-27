@@ -12,6 +12,22 @@ import {
 import { fetchTestById, updateToeicTestQuestionsInFirestore, saveToeicTestReadingArticle } from "@/services/exam.service";
 import { isVocabularyTest, cleanExamTitle } from "@/features/test-library";
 import { tokenizeReadingPassage, cleanWord } from "../utils/textTokenizer";
+import { enrichVocabulariesWithIpa } from "@/services/ipa.service";
+import { playSpeechWithFallback, stopAllSpeechPlayback } from "@/lib/tts-player";
+import {
+  DEFAULT_TTS_VOICE,
+  DEFAULT_TTS_VOICES,
+  clearTtsSessionCache,
+  fetchTtsVoices,
+  getSavedTtsVoice,
+  saveTtsVoice,
+  syncSavedTtsVoiceWithCatalog,
+  type TtsVoiceOption,
+} from "@/services/tts.service";
+import {
+  runSequentialReadingTtsPrefetch,
+  type ReadingTtsPrefetchProgress,
+} from "../utils/readingTtsPrefetcher";
 import type {
   VocabularyItem,
   ToeicTest,
@@ -31,6 +47,25 @@ export type ReadingFontFamily = "sans" | "serif";
 export type ReadingFontSize = "sm" | "base" | "lg" | "xl";
 
 const FONT_SIZE_STEPS: ReadingFontSize[] = ["sm", "base", "lg", "xl"];
+
+/**
+ * Chỉ cross-fetch `custom_module_test_${id}` khi URL dùng prefix đồng bộ cũ hoặc học phần thực sự thiếu bài đọc/câu hỏi,
+ * tránh gọi GET thừa gây lỗi 404 Not Found cho các học phần bình thường.
+ */
+export function shouldCrossFetchSyncedModuleTest(params: {
+  rawId: string;
+  moduleType?: "vocabulary" | "real_exam";
+  articlesCount: number;
+  questionsCount: number;
+  vocabCount: number;
+}): boolean {
+  const { rawId, moduleType, articlesCount, questionsCount, vocabCount } = params;
+  if (rawId.startsWith("custom_module_test_")) return true;
+  if (articlesCount === 0 && vocabCount === 0 && questionsCount === 0) return true;
+  if (articlesCount === 0 && moduleType === "real_exam") return true;
+  if (moduleType === "real_exam" && questionsCount === 0) return true;
+  return false;
+}
 
 export interface UseReadingSessionReturn {
   // Loading & Error states
@@ -88,6 +123,10 @@ export interface UseReadingSessionReturn {
   isPlayingAudio: boolean;
   playSentenceAudio: (sentenceIndex?: number) => void;
   stopAudio: () => void;
+  ttsVoice: string;
+  ttsVoices: TtsVoiceOption[];
+  setTtsVoice: (voice: string) => void;
+  ttsPrefetchProgress: ReadingTtsPrefetchProgress;
 
   // Action handlers
   handleSelectToken: (token: ParsedToken, event?: React.MouseEvent) => void;
@@ -149,6 +188,28 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [isArticleModalOpen, setIsArticleModalOpen] = useState(false);
+  const [ttsVoice, setTtsVoiceState] = useState<string>(DEFAULT_TTS_VOICE);
+  const [ttsVoices, setTtsVoices] = useState<TtsVoiceOption[]>(DEFAULT_TTS_VOICES);
+  const [ttsPrefetchProgress, setTtsPrefetchProgress] = useState<ReadingTtsPrefetchProgress>({
+    completed: 0,
+    total: 0,
+    status: "idle",
+  });
+
+  useEffect(() => {
+    setTtsVoiceState(getSavedTtsVoice());
+    let active = true;
+    fetchTtsVoices().then((catalog) => {
+      if (!active) return;
+      if (catalog.voices.length > 0) {
+        setTtsVoices(catalog.voices);
+      }
+      setTtsVoiceState(syncSavedTtsVoiceWithCatalog(catalog));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Normalized clean module ID
   const cleanModuleId = useMemo(() => {
@@ -156,6 +217,11 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
       ? rawId.replace("custom_module_test_", "")
       : rawId;
   }, [rawId]);
+
+  const readingSessionScope = useMemo(
+    () => `reading:${cleanModuleId || rawId || "default"}`,
+    [cleanModuleId, rawId]
+  );
 
   // Load Module or Test data
   useEffect(() => {
@@ -177,6 +243,13 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
           setModuleTitle(cleanExamTitle(moduleDoc.title));
           setVocabs(vocabList);
           setCanManage(userCanManage);
+          if (vocabList.length > 0) {
+            void enrichVocabulariesWithIpa(vocabList).then((enriched) => {
+              if (isMounted && enriched !== vocabList) {
+                setVocabs(enriched);
+              }
+            });
+          }
 
           // Trích xuất câu hỏi đọc hiểu (từ mcQuestions hoặc synced test)
           let moduleQuestions: Question[] = [];
@@ -194,18 +267,32 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
 
           let byLevel: Partial<Record<ReadingLevel, ReadingArticle>> = extractReadingArticlesMap(moduleDoc);
 
-          // Cố gắng cross-fetch từ custom_module_test_${cleanModuleId} để gom thêm bất kỳ bài đọc nào
-          try {
-            const syncedTest = await fetchTestById(`custom_module_test_${cleanModuleId}`);
-            if (syncedTest) {
-              const testByLevel = extractReadingArticlesMap(syncedTest);
-              byLevel = { ...testByLevel, ...byLevel };
-              if (moduleQuestions.length === 0 && Array.isArray(syncedTest.questions) && syncedTest.questions.length > 0) {
-                moduleQuestions = syncedTest.questions;
+          // Chỉ cross-fetch custom_module_test_${cleanModuleId} khi thực sự cần (tránh 404 thừa trên học phần đã có dữ liệu)
+          if (
+            shouldCrossFetchSyncedModuleTest({
+              rawId,
+              moduleType: moduleDoc.moduleType,
+              articlesCount: Object.keys(byLevel).length,
+              questionsCount: moduleQuestions.length,
+              vocabCount: vocabList.length,
+            })
+          ) {
+            try {
+              const syncedTest = await fetchTestById(`custom_module_test_${cleanModuleId}`);
+              if (syncedTest) {
+                const testByLevel = extractReadingArticlesMap(syncedTest);
+                byLevel = { ...testByLevel, ...byLevel };
+                if (
+                  moduleQuestions.length === 0 &&
+                  Array.isArray(syncedTest.questions) &&
+                  syncedTest.questions.length > 0
+                ) {
+                  moduleQuestions = syncedTest.questions;
+                }
               }
+            } catch {
+              // ignore
             }
-          } catch {
-            // ignore
           }
 
           setQuestions(moduleQuestions);
@@ -292,6 +379,13 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
           setVocabs(extractedVocabs);
           setQuestions(rawQs);
           setCanManage(userCanManage);
+          if (extractedVocabs.length > 0) {
+            void enrichVocabulariesWithIpa(extractedVocabs).then((enriched) => {
+              if (isMounted && enriched !== extractedVocabs) {
+                setVocabs(enriched);
+              }
+            });
+          }
 
           let byLevel: Partial<Record<ReadingLevel, ReadingArticle>> = extractReadingArticlesMap(testDoc);
 
@@ -440,11 +534,20 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
 
   // TTS Audio playback
   const stopAudio = useCallback(() => {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-      setIsPlayingAudio(false);
-    }
+    stopAllSpeechPlayback();
+    setIsPlayingAudio(false);
   }, []);
+
+  const setTtsVoice = useCallback(
+    (voice: string) => {
+      const clean = voice.trim();
+      if (!clean) return;
+      saveTtsVoice(clean);
+      setTtsVoiceState(clean);
+      stopAudio();
+    },
+    [stopAudio]
+  );
 
   // Smooth scroll a sentence into the center of the screen
   const scrollToSentence = useCallback((sentenceIndex: number) => {
@@ -463,36 +566,64 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
 
   const playSentenceAudio = useCallback(
     (targetIndex?: number) => {
-      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-        return;
-      }
-
       const idx = targetIndex ?? activeSentenceIndex;
       const sentence = sentences[idx];
       if (!sentence || !sentence.text.trim()) return;
 
       scrollToSentence(idx);
 
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(sentence.text);
-      utterance.lang = "en-US";
-      utterance.rate = 0.95;
-
-      utterance.onstart = () => setIsPlayingAudio(true);
-      utterance.onend = () => setIsPlayingAudio(false);
-      utterance.onerror = () => setIsPlayingAudio(false);
-
-      window.speechSynthesis.speak(utterance);
+      void playSpeechWithFallback({
+        text: sentence.text,
+        lang: "en-US",
+        rate: 0.95,
+        voice: ttsVoice,
+        sessionScope: readingSessionScope,
+        onStart: () => setIsPlayingAudio(true),
+        onEnd: () => setIsPlayingAudio(false),
+        onError: () => setIsPlayingAudio(false),
+      });
     },
-    [activeSentenceIndex, sentences, scrollToSentence]
+    [activeSentenceIndex, sentences, scrollToSentence, ttsVoice, readingSessionScope]
   );
+
+  // Pre-fetch tuần tự toàn bộ câu trong bài đọc & tự hủy/xóa sạch khi unmount, đổi bài hoặc đổi giọng
+  useEffect(() => {
+    if (!articleContent || sentences.length === 0) {
+      clearTtsSessionCache(readingSessionScope);
+      setTtsPrefetchProgress({ completed: 0, total: 0, status: "idle" });
+      return;
+    }
+
+    const controller = new AbortController();
+    const sentenceTexts = sentences.map((s) => s.text);
+
+    void runSequentialReadingTtsPrefetch({
+      sentences: sentenceTexts,
+      voice: ttsVoice,
+      sessionScope: readingSessionScope,
+      signal: controller.signal,
+      onProgress: (progress) => {
+        if (!controller.signal.aborted) {
+          setTtsPrefetchProgress(progress);
+        }
+      },
+    });
+
+    return () => {
+      controller.abort();
+      stopAllSpeechPlayback();
+      setIsPlayingAudio(false);
+      clearTtsSessionCache(readingSessionScope);
+    };
+  }, [articleContent, sentences, ttsVoice, readingSessionScope]);
 
   // Stop audio on unmount
   useEffect(() => {
     return () => {
       stopAudio();
+      clearTtsSessionCache(readingSessionScope);
     };
-  }, [stopAudio]);
+  }, [stopAudio, readingSessionScope]);
 
   // Navigate sentences with smooth scroll to center of screen
   const handleNextSentence = useCallback(() => {
@@ -985,6 +1116,7 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
         const articleWithLevel: ReadingArticle = {
           ...newArticle,
           level: targetLevel,
+          generatedBy: newArticle.generatedBy || articlesByLevel[targetLevel]?.generatedBy || "manual",
         };
 
         let success = false;
@@ -1010,13 +1142,14 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
           setActiveLookupTarget(null);
           return true;
         }
+        console.warn("Failed to persist reading article for level:", targetLevel);
         return false;
       } catch (err) {
         console.error("Error saving reading article in session:", err);
         return false;
       }
     },
-    [source, cleanModuleId, rawId, modalTargetLevel, currentLevel]
+    [source, cleanModuleId, rawId, modalTargetLevel, currentLevel, articlesByLevel]
   );
 
   return {
@@ -1062,6 +1195,10 @@ export function useReadingSession(rawId: string): UseReadingSessionReturn {
     isPlayingAudio,
     playSentenceAudio,
     stopAudio,
+    ttsVoice,
+    ttsVoices,
+    setTtsVoice,
+    ttsPrefetchProgress,
     handleSelectToken,
     handleTextSelection,
     handleSaveWord,

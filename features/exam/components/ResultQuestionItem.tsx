@@ -7,7 +7,7 @@ import {
   getQuestionDisplayExample,
   getQuestionDisplayExampleVi
 } from "../utils/textHelpers";
-import { playSpeechAudio } from "../utils/speech";
+import { playSpeechAudio, stopSpeechAudio } from "../utils/speech";
 import { Clock, RotateCcw, CheckCircle2, XCircle, ArrowRight, Volume2, FileText, ChevronDown, ChevronUp } from "lucide-react";
 
 interface ResultQuestionItemProps {
@@ -62,7 +62,10 @@ export function ResultQuestionItem({
     }
   }
 
-  const isVocab = activeMode !== "standard_mc";
+  const isVocab =
+    activeMode !== "standard_mc" &&
+    activeMode !== "simulation" &&
+    activeMode !== "standard_mc_practice";
   const exampleSentence = getQuestionDisplayExample(q);
   const exampleViSentence = getQuestionDisplayExampleVi(q);
 
@@ -77,9 +80,7 @@ export function ResultQuestionItem({
 
   const handlePlayAudio = () => {
     if (isPlayingAudio) {
-      if (typeof window !== "undefined" && window.speechSynthesis) {
-        window.speechSynthesis.cancel();
-      }
+      stopSpeechAudio();
       setIsPlayingAudio(false);
       return;
     }
@@ -162,6 +163,27 @@ export function ResultQuestionItem({
           />
         )}
       </div>
+
+      {/* Image / Passage Preview (Part 1, 6, 7) */}
+      {q.imageUrl && (
+        <div className="mb-3.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex justify-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={q.imageUrl}
+            alt={`Câu ${index + 1}`}
+            className="max-h-60 w-auto rounded-lg object-contain"
+          />
+        </div>
+      )}
+
+      {q.passage && (
+        <div className="mb-3.5 p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 text-xs sm:text-sm text-slate-700 space-y-1">
+          <div className="font-bold text-[#0B2F64]">
+            {q.passageTitle || "Đoạn văn đọc hiểu"}
+          </div>
+          <p className="whitespace-pre-line leading-relaxed m-0">{q.passage}</p>
+        </div>
+      )}
 
       {/* Options Breakdown (For Multiple Choice) */}
       {q.options && q.options.length > 0 && (

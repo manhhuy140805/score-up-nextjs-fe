@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Volume2, Volume1, CheckCircle2, XCircle } from "lucide-react";
+import { stopSpeechAudio } from "../utils/speech";
 
 interface ExamDictationInputProps {
   typedAnswer: string;
@@ -148,9 +149,7 @@ export function ExamDictationInput({
     return () => {
       window.removeEventListener("keydown", handleGlobalKeyDown);
       if (playTimerRef.current) clearTimeout(playTimerRef.current);
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopSpeechAudio();
     };
   }, [audioText]);
 

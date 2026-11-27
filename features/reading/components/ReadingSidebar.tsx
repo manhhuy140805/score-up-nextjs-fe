@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   Check,
   Search,
@@ -11,6 +11,7 @@ import {
   CheckCircle2
 } from "lucide-react";
 import type { VocabularyItem } from "@/types";
+import { playSpeechAudio, stopSpeechAudio } from "@/features/exam/utils/speech";
 import { formatPosLabel } from "../utils/textTokenizer";
 
 export interface ReadingSidebarProps {
@@ -74,16 +75,17 @@ export function ReadingSidebar({
     return list;
   }, [vocabs, filterMode, searchTerm, encounteredWordIds]);
 
-  // Pronounce word via Web Speech API
+  // Cleanup active speech on sidebar unmount
+  useEffect(() => {
+    return () => {
+      stopSpeechAudio();
+    };
+  }, []);
+
+  // Pronounce word via shared Neural TTS + Web Speech fallback
   const speakWord = (word: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(word);
-      utterance.lang = "en-US";
-      utterance.rate = 0.95;
-      window.speechSynthesis.speak(utterance);
-    }
+    playSpeechAudio(word, 0.95);
   };
 
   return (

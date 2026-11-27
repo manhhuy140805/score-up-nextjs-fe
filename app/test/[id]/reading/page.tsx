@@ -70,7 +70,7 @@ function ReadingSessionContent({
         <Loader2 size={38} className="animate-spin text-[var(--color-primary)]" />
         <h2 className="text-base font-extrabold text-slate-800">
           {session.isAutoGeneratingDefault
-            ? "Đang tự động khởi tạo bài đọc A1-B2 bằng Groq AI..."
+            ? "Đang tự động khởi tạo bài đọc A1-B2 bằng AI..."
             : "Đang nạp bài đọc hiểu ngữ cảnh..."}
         </h2>
         <p className="text-xs text-slate-500">
@@ -126,7 +126,7 @@ function ReadingSessionContent({
                     className="w-full py-2.5 px-4 rounded-xl bg-[var(--color-primary)] hover:bg-blue-900 text-white text-xs font-extrabold transition shadow-xs inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Sparkles size={14} />
-                    <span>Biên soạn bài đọc bằng Groq AI ngay</span>
+                    <span>Biên soạn bài đọc bằng AI ngay</span>
                   </button>
 
                   <ReadingArticleModal
@@ -179,6 +179,10 @@ function ReadingSessionContent({
         onDecreaseFontSize={session.decreaseFontSize}
         isPlayingAudio={session.isPlayingAudio}
         onPlayAudio={() => session.playSentenceAudio()}
+        ttsVoice={session.ttsVoice}
+        ttsVoices={session.ttsVoices}
+        onChangeTtsVoice={session.setTtsVoice}
+        ttsPrefetchProgress={session.ttsPrefetchProgress}
         onToggleSidebar={() => session.setIsSidebarOpen((v) => !v)}
         isSidebarOpen={session.isSidebarOpen}
         canManage={session.canManage}
@@ -376,7 +380,9 @@ function ReadingSessionContent({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => session.playSentenceAudio()}
+                  onClick={() =>
+                    session.isPlayingAudio ? session.stopAudio() : session.playSentenceAudio()
+                  }
                   className={`px-3.5 py-1.5 rounded-full flex items-center gap-1.5 text-xs font-bold transition-all cursor-pointer ${
                     session.isPlayingAudio
                       ? "bg-amber-400 text-[#0B2F64] animate-pulse shadow-sm"

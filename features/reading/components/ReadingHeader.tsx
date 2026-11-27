@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import ConfirmModal from "@/components/ConfirmModal";
 import type { ReadingFontFamily, ReadingFontSize } from "../hooks/useReadingSession";
+import { DEFAULT_TTS_VOICE, type TtsVoiceOption } from "@/services/tts.service";
+import type { ReadingTtsPrefetchProgress } from "../utils/readingTtsPrefetcher";
 
 export interface ReadingHeaderProps {
   moduleId: string;
@@ -33,6 +35,10 @@ export interface ReadingHeaderProps {
   onDecreaseFontSize: () => void;
   isPlayingAudio?: boolean;
   onPlayAudio?: () => void;
+  ttsVoice?: string;
+  ttsVoices?: TtsVoiceOption[];
+  onChangeTtsVoice?: (voice: string) => void;
+  ttsPrefetchProgress?: ReadingTtsPrefetchProgress;
   onToggleSidebar?: () => void;
   isSidebarOpen?: boolean;
   canManage?: boolean;
@@ -52,6 +58,10 @@ export function ReadingHeader({
   onDecreaseFontSize,
   isPlayingAudio = false,
   onPlayAudio,
+  ttsVoice,
+  ttsVoices,
+  onChangeTtsVoice,
+  ttsPrefetchProgress,
   onToggleSidebar,
   isSidebarOpen = false,
   canManage = false,
@@ -379,6 +389,45 @@ export function ReadingHeader({
                     </button>
                   </div>
                 </div>
+
+                {/* Giọng đọc Neural TTS */}
+                {ttsVoices && ttsVoices.length > 0 && onChangeTtsVoice && (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="reading-tts-voice-select"
+                        className="text-xs text-slate-600 font-medium inline-flex items-center gap-1.5"
+                      >
+                        <Headphones size={13} className="text-[#0B2F64]" />
+                        <span>Giọng đọc:</span>
+                      </label>
+                      <select
+                        id="reading-tts-voice-select"
+                        value={ttsVoice || DEFAULT_TTS_VOICE}
+                        onChange={(e) => onChangeTtsVoice(e.target.value)}
+                        className="max-w-[155px] px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#0B2F64] cursor-pointer"
+                      >
+                        {ttsVoices.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {ttsPrefetchProgress && ttsPrefetchProgress.total > 0 && (
+                      <div className="text-[11px] text-slate-500 flex items-center justify-between px-0.5">
+                        <span>Âm thanh bài đọc:</span>
+                        <span className="font-semibold text-[#0B2F64]">
+                          {ttsPrefetchProgress.status === "ready"
+                            ? `Sẵn sàng (${ttsPrefetchProgress.completed}/${ttsPrefetchProgress.total} câu)`
+                            : ttsPrefetchProgress.status === "prefetching"
+                            ? `Đang chuẩn bị (${ttsPrefetchProgress.completed}/${ttsPrefetchProgress.total})`
+                            : `Đã tải ${ttsPrefetchProgress.completed}/${ttsPrefetchProgress.total} câu`}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Nút Biên soạn AI dành cho tác giả / quản trị */}
                 {canManage && onOpenArticleModal && (

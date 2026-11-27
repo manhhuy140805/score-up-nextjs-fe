@@ -1,30 +1,36 @@
+import { playSpeechWithFallback, stopAllSpeechPlayback } from "@/lib/tts-player";
+
 /**
- * Phát âm tiếng Anh thông qua SpeechSynthesis của trình duyệt
+ * Phát âm tiếng Anh qua Neural TTS Backend kèm cache & fallback Web Speech API tự động.
  */
 export function playSpeechAudio(
   text: string,
   rateOrLang: number | string = 1.0,
   rate: number = 1.0
 ): void {
-  if (!text) return;
-  if (typeof window === "undefined" || !window.speechSynthesis) return;
+  if (!text || !text.trim()) return;
 
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  if (typeof rateOrLang === "string") {
-    utterance.lang = rateOrLang || "en-US";
-    utterance.rate = typeof rate === "number" ? rate : 1.0;
-  } else {
-    utterance.lang = "en-US";
-    utterance.rate = typeof rateOrLang === "number" ? rateOrLang : 1.0;
-  }
-  window.speechSynthesis.speak(utterance);
+  const resolvedLang =
+    typeof rateOrLang === "string" ? rateOrLang || "en-US" : "en-US";
+  const resolvedRate =
+    typeof rateOrLang === "string"
+      ? typeof rate === "number"
+        ? rate
+        : 1.0
+      : typeof rateOrLang === "number"
+      ? rateOrLang
+      : 1.0;
+
+  void playSpeechWithFallback({
+    text,
+    lang: resolvedLang,
+    rate: resolvedRate,
+  });
 }
 
 /**
- * Dừng phát âm thanh
+ * Dừng phát âm thanh ngay lập tức (hủy cả request TTS đang tải và SpeechSynthesis).
  */
 export function stopSpeechAudio(): void {
-  if (typeof window === "undefined" || !window.speechSynthesis) return;
-  window.speechSynthesis.cancel();
+  stopAllSpeechPlayback();
 }
