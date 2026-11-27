@@ -1,6 +1,9 @@
 import { api } from "@/lib/api-client";
 import { generateEnglishDistractors } from "@/features/exam/utils/distractorGenerator";
-import { ReadingArticle, ReadingLevel } from "@/types";
+import { ReadingArticle, ReadingLevel, ReadingProvider } from "@/types";
+
+export const AI_READING_TIMEOUT_MS = 65000;
+export const AI_DISTRACTORS_TIMEOUT_MS = 35000;
 
 export interface GenerateDistractorsPayload {
   word: string;
@@ -30,11 +33,15 @@ export async function generateDistractorsViaAi(
   const exampleSentence = payload.exampleSentence || payload.example || "";
 
   try {
-    const res = await api.post<Record<string, unknown> | string[]>("/ai/generate-distractors", {
-      word: cleanWord,
-      partOfSpeech,
-      exampleSentence,
-    });
+    const res = await api.post<Record<string, unknown> | string[]>(
+      "/ai/generate-distractors",
+      {
+        word: cleanWord,
+        partOfSpeech,
+        exampleSentence,
+      },
+      { timeout: AI_DISTRACTORS_TIMEOUT_MS }
+    );
 
     const data =
       res && typeof res === "object" && "data" in res && res.data
@@ -106,6 +113,39 @@ function cleanVocabs(vocabs?: (VocabInputItem | string)[]): VocabInputItem[] {
 }
 
 /**
+ * Chuẩn hóa tên AI provider từ phản hồi của Backend
+ */
+export function resolveReadingProvider(value: unknown, fallback: ReadingProvider = "ai"): ReadingProvider {
+  if (typeof value !== "string" || !value.trim()) return fallback;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "openrouter" || normalized.includes("openrouter")) return "openrouter";
+  if (normalized === "groq" || normalized.includes("groq")) return "groq";
+  if (normalized === "gemini" || normalized.includes("gemini")) return "gemini";
+  if (normalized === "manual") return "manual";
+  if (normalized === "ai") return "ai";
+  return fallback;
+}
+
+/**
+ * Định dạng nhãn hiển thị AI Provider trên giao diện
+ */
+export function formatReadingProviderLabel(generatedBy?: ReadingProvider | string): string {
+  switch (generatedBy) {
+    case "openrouter":
+      return "Được tạo bởi OpenRouter AI";
+    case "groq":
+      return "Được tạo bởi Groq AI";
+    case "gemini":
+      return "Được tạo bởi Gemini AI";
+    case "ai":
+      return "Được tạo bởi AI";
+    case "manual":
+    default:
+      return "Biên soạn thủ công";
+  }
+}
+
+/**
  * Chuẩn hóa đối tượng ReadingArticle từ bất kỳ định dạng phản hồi nào của Backend
  */
 export function normalizeReadingArticleResponse(
@@ -118,6 +158,14 @@ export function normalizeReadingArticleResponse(
   const content = typeof raw.content === "string" ? raw.content.trim() : "";
   if (!content) return null;
 
+  const rawProvider =
+    raw.generatedBy ??
+    raw.provider ??
+    res.data?.provider ??
+    res.data?.generatedBy ??
+    res.provider ??
+    res.generatedBy;
+
   return {
     title: typeof raw.title === "string" && raw.title.trim() ? raw.title.trim() : "Reading Comprehension",
     content,
@@ -126,19 +174,68 @@ export function normalizeReadingArticleResponse(
       ? raw.targetWords.map((w: any) => String(w || "").trim()).filter(Boolean)
       : [],
     level: (raw.level || defaultLevel) as ReadingLevel,
-    generatedBy: raw.generatedBy === "manual" ? "manual" : "groq",
+    generatedBy: resolveReadingProvider(rawProvider, "ai"),
     createdAt: raw.createdAt || new Date().toISOString(),
     updatedAt: raw.updatedAt || new Date().toISOString(),
   };
 }
 
+export interface GenerateReadingDetailedResult {
+  article: ReadingArticle | null;
+  errorMessage?: string;
+  promptFallback?: string;
+  isRateLimited?: boolean;
+  rateLimit?: {
+    limitMinute: number;
+    remainingMinute: number;
+    limitDay: number;
+    remainingDay: number;
+    retryAfterSeconds?: number;
+    period?: "minute" | "day";
+  };
+}
+
+function buildFriendlyAiErrorMessage(rawMessage?: string, status?: number, code?: string): {
+  message: string;
+  isRateLimited: boolean;
+} {
+  const msg = (rawMessage || "").trim();
+  const isRateLimited =
+    status === 429 ||
+    /rate.?limit|too many requests|429|quota/i.test(msg);
+
+  if (isRateLimited) {
+    return {
+      isRateLimited: true,
+      message:
+        msg ||
+        "Hệ thống AI đang quá tải hoặc đạt giới hạn tốc độ (Rate Limit). Vui lòng đợi ít giây rồi thử lại hoặc sao chép Prompt mẫu bên dưới.",
+    };
+  }
+
+  if (code === "ECONNABORTED" || /timeout/i.test(msg)) {
+    return {
+      isRateLimited: false,
+      message:
+        "Kết nối tới AI mất quá nhiều thời gian phản hồi. Vui lòng thử lại hoặc sao chép Prompt mẫu để tạo thủ công.",
+    };
+  }
+
+  return {
+    isRateLimited: false,
+    message:
+      msg ||
+      "Không thể tạo bài đọc bằng AI (có thể model miễn phí đang bận). Bạn có thể thử lại hoặc sao chép Prompt để tạo bên ngoài.",
+  };
+}
+
 /**
- * 1. TỰ ĐỘNG SINH BÀI ĐỌC HIỂU TOEIC TỪ TỪ VỰNG MỤC TIÊU BẰNG AI (FE-48)
+ * 1. TỰ ĐỘNG SINH BÀI ĐỌC HIỂU TOEIC (TRẢ VỀ KÈM CHI TIẾT LỖI / PROMPT FALLBACK)
  * Endpoint: POST /api/v1/ai/generate-reading
  */
-export async function generateReadingArticleApi(
+export async function generateReadingArticleDetailedApi(
   payload: GenerateReadingPayload
-): Promise<ReadingArticle | null> {
+): Promise<GenerateReadingDetailedResult> {
   try {
     const body: Record<string, any> = {
       topic: payload.topic?.trim() || "English Reading Comprehension",
@@ -146,12 +243,74 @@ export async function generateReadingArticleApi(
       vocabs: cleanVocabs(payload.vocabs),
     };
     if (payload.userId?.trim()) body.userId = payload.userId.trim();
-    const res = await api.post<any>("/ai/generate-reading", body);
-    return normalizeReadingArticleResponse(res, payload.level);
-  } catch (err) {
+
+    const res = await api.post<any>("/ai/generate-reading", body, {
+      timeout: AI_READING_TIMEOUT_MS,
+    });
+
+    const isExplicitFailure =
+      res && typeof res === "object" && (res.success === false || res.data?.success === false);
+    if (isExplicitFailure) {
+      const promptFallback =
+        typeof res.promptFallback === "string"
+          ? res.promptFallback
+          : typeof res.data?.promptFallback === "string"
+          ? res.data.promptFallback
+          : undefined;
+      const rateLimit = res.rateLimit || res.data?.rateLimit;
+      const rawMsg = res.message || res.data?.message;
+      const friendly = buildFriendlyAiErrorMessage(rawMsg, res.statusCode);
+      return {
+        article: null,
+        errorMessage: friendly.message,
+        promptFallback,
+        isRateLimited: friendly.isRateLimited || Boolean(rateLimit),
+        rateLimit,
+      };
+    }
+
+    const article = normalizeReadingArticleResponse(res, payload.level);
+    if (!article) {
+      const promptFallback =
+        typeof res?.promptFallback === "string"
+          ? res.promptFallback
+          : typeof res?.data?.promptFallback === "string"
+          ? res.data.promptFallback
+          : undefined;
+      return {
+        article: null,
+        errorMessage: buildFriendlyAiErrorMessage(res?.message || res?.data?.message).message,
+        promptFallback,
+      };
+    }
+
+    return { article };
+  } catch (err: any) {
     console.warn("Backend generateReadingArticleApi failed:", err);
-    return null;
+    const errData = err?.data && typeof err.data === "object" ? err.data : undefined;
+    const promptFallback =
+      typeof errData?.promptFallback === "string" ? errData.promptFallback : undefined;
+    const rateLimit = errData?.rateLimit;
+    const friendly = buildFriendlyAiErrorMessage(err?.message, err?.status, err?.code);
+    return {
+      article: null,
+      errorMessage: friendly.message,
+      promptFallback,
+      isRateLimited: friendly.isRateLimited || Boolean(rateLimit),
+      rateLimit,
+    };
   }
+}
+
+/**
+ * 1b. TỰ ĐỘNG SINH BÀI ĐỌC HIỂU TOEIC TỪ TỪ VỰNG MỤC TIÊU BẰNG AI (FE-48)
+ * Endpoint: POST /api/v1/ai/generate-reading
+ */
+export async function generateReadingArticleApi(
+  payload: GenerateReadingPayload
+): Promise<ReadingArticle | null> {
+  const result = await generateReadingArticleDetailedApi(payload);
+  return result.article;
 }
 
 /**
@@ -174,7 +333,8 @@ export async function autoGenerateReadingArticleForModuleApi(
 
     const res = await api.post<any>(
       `/study-modules/${encodeURIComponent(cleanId)}/reading-articles/auto-generate`,
-      Object.keys(body).length > 0 ? body : undefined
+      Object.keys(body).length > 0 ? body : undefined,
+      { timeout: AI_READING_TIMEOUT_MS }
     );
     return normalizeReadingArticleResponse(res, payload?.level);
   } catch (err) {
@@ -189,8 +349,11 @@ export async function autoGenerateReadingArticleForModuleApi(
 export const aiService = {
   generateDistractorsViaAi,
   generateReadingArticleApi,
+  generateReadingArticleDetailedApi,
   autoGenerateReadingArticleForModuleApi,
   generateReading: generateReadingArticleApi,
   autoGenerateReadingArticle: autoGenerateReadingArticleForModuleApi,
   normalizeReadingArticleResponse,
+  resolveReadingProvider,
+  formatReadingProviderLabel,
 };

@@ -1,7 +1,20 @@
 import test, { describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { api, AppException } from "../lib/api-client";
-import { generateReadingArticleApi, autoGenerateReadingArticleForModuleApi, aiService, GenerateReadingPayload } from "../services/ai.service";
+import {
+  generateReadingArticleApi,
+  generateReadingArticleDetailedApi,
+  autoGenerateReadingArticleForModuleApi,
+  generateDistractorsViaAi,
+  normalizeReadingArticleResponse,
+  formatReadingProviderLabel,
+  AI_READING_TIMEOUT_MS,
+  AI_DISTRACTORS_TIMEOUT_MS,
+  aiService,
+  GenerateReadingPayload,
+} from "../services/ai.service";
 import { autoGenerateAndSaveReadingArticle } from "../services/module.service";
 
 describe("FE-48: AI Generator - Sinh Bài đọc Hiểu TOEIC (Reading Article)", () => {
@@ -17,10 +30,10 @@ describe("FE-48: AI Generator - Sinh Bài đọc Hiểu TOEIC (Reading Article)"
       userId: "u123",
     };
 
-    test("should send POST to /ai/generate-reading with normalized payload and return ReadingArticle", async () => {
-      let capPath = "", capBody: any = null;
-      api.post = (async (path: string, body: any) => {
-        capPath = path; capBody = body;
+    test("should send POST to /ai/generate-reading with timeout 65000ms and return ReadingArticle", async () => {
+      let capPath = "", capBody: any = null, capConfig: any = null;
+      api.post = (async (path: string, body: any, config?: any) => {
+        capPath = path; capBody = body; capConfig = config;
         return { success: true, data: { title: "HQ Expansion", content: "We will relocate soon.", targetWords: ["relocate"], level: "A1-B2" } };
       }) as any;
 
@@ -28,8 +41,33 @@ describe("FE-48: AI Generator - Sinh Bài đọc Hiểu TOEIC (Reading Article)"
       assert.ok(res);
       assert.strictEqual(capPath, "/ai/generate-reading");
       assert.strictEqual(capBody.topic, "Corporate Relocation");
+      assert.strictEqual(capConfig?.timeout, 65000);
+      assert.strictEqual(AI_READING_TIMEOUT_MS, 65000);
       assert.strictEqual(res.title, "HQ Expansion");
       assert.deepStrictEqual(res.targetWords, ["relocate"]);
+    });
+
+    test("generateReadingArticleDetailedApi surfaces friendly error and promptFallback on success=false or rate-limit", async () => {
+      api.post = (async () => ({
+        success: false,
+        statusCode: 429,
+        message: "Rate limit reached on free models",
+        promptFallback: "CUSTOM PROMPT FALLBACK",
+      })) as any;
+
+      const res = await generateReadingArticleDetailedApi(payload);
+      assert.strictEqual(res.article, null);
+      assert.strictEqual(res.isRateLimited, true);
+      assert.strictEqual(res.promptFallback, "CUSTOM PROMPT FALLBACK");
+      assert.match(res.errorMessage || "", /Rate limit/i);
+
+      api.post = (async () => {
+        throw new AppException("Too many requests", { status: 429 });
+      }) as any;
+      const errRes = await generateReadingArticleDetailedApi(payload);
+      assert.strictEqual(errRes.article, null);
+      assert.strictEqual(errRes.isRateLimited, true);
+      assert.match(errRes.errorMessage || "", /Too many requests/i);
     });
 
     test("should handle envelope format with { article: ... }", async () => {
@@ -63,10 +101,10 @@ describe("FE-48: AI Generator - Sinh Bài đọc Hiểu TOEIC (Reading Article)"
   });
 
   describe("2. POST /api/v1/study-modules/:id/reading-articles/auto-generate", () => {
-    test("should send POST to /study-modules/:id/reading-articles/auto-generate and return article", async () => {
-      let capPath = "", capBody: any = null;
-      api.post = (async (path: string, body: any) => {
-        capPath = path; capBody = body;
+    test("should send POST to /study-modules/:id/reading-articles/auto-generate with timeout 65000ms and return article", async () => {
+      let capPath = "", capBody: any = null, capConfig: any = null;
+      api.post = (async (path: string, body: any, config?: any) => {
+        capPath = path; capBody = body; capConfig = config;
         return { success: true, data: { title: "Auto Title", content: "Auto Content", targetWords: ["m1"], level: "A1-B2" } };
       }) as any;
 
@@ -74,7 +112,21 @@ describe("FE-48: AI Generator - Sinh Bài đọc Hiểu TOEIC (Reading Article)"
       assert.ok(res);
       assert.strictEqual(capPath, "/study-modules/mod-auto-1/reading-articles/auto-generate");
       assert.strictEqual(capBody.topic, "Client");
+      assert.strictEqual(capConfig?.timeout, 65000);
       assert.strictEqual(res.title, "Auto Title");
+    });
+
+    test("generateDistractorsViaAi passes timeout 35000ms to /ai/generate-distractors", async () => {
+      let capConfig: any = null;
+      api.post = (async (_path: string, _body: any, config?: any) => {
+        capConfig = config;
+        return { distractors: ["option1", "option2", "option3"] };
+      }) as any;
+
+      const distractors = await generateDistractorsViaAi({ word: "budget", partOfSpeech: "n" });
+      assert.strictEqual(capConfig?.timeout, 35000);
+      assert.strictEqual(AI_DISTRACTORS_TIMEOUT_MS, 35000);
+      assert.strictEqual(distractors.length, 3);
     });
 
     test("should URL-encode moduleId and return null immediately if moduleId is blank", async () => {
@@ -149,12 +201,68 @@ describe("FE-48: AI Generator - Sinh Bài đọc Hiểu TOEIC (Reading Article)"
     });
   });
 
-  describe("4. Service namespace exports consistency", () => {
+  describe("4. Service namespace exports consistency & Multi-provider AI labeling", () => {
     test("aiService should export generateReadingArticleApi and autoGenerateReadingArticleForModuleApi", () => {
       assert.strictEqual(typeof aiService.generateReadingArticleApi, "function");
       assert.strictEqual(typeof aiService.autoGenerateReadingArticleForModuleApi, "function");
       assert.strictEqual(typeof aiService.generateReading, "function");
       assert.strictEqual(typeof aiService.autoGenerateReadingArticle, "function");
+    });
+
+    test("normalizeReadingArticleResponse preserves backend provider (openrouter, gemini, groq, manual) and avoids hardcoded groq", () => {
+      const openRouterArticle = normalizeReadingArticleResponse({
+        success: true,
+        provider: "openrouter",
+        data: { title: "OR", content: "OpenRouter body", targetWords: [] },
+      });
+      assert.strictEqual(openRouterArticle?.generatedBy, "openrouter");
+
+      const geminiArticle = normalizeReadingArticleResponse({
+        success: true,
+        data: { title: "GM", content: "Gemini body", generatedBy: "gemini" },
+      });
+      assert.strictEqual(geminiArticle?.generatedBy, "gemini");
+
+      const groqArticle = normalizeReadingArticleResponse({
+        success: true,
+        data: { title: "GQ", content: "Groq body", provider: "groq" },
+      });
+      assert.strictEqual(groqArticle?.generatedBy, "groq");
+
+      const manualArticle = normalizeReadingArticleResponse({
+        success: true,
+        data: { title: "MN", content: "Manual body", generatedBy: "manual" },
+      });
+      assert.strictEqual(manualArticle?.generatedBy, "manual");
+
+      const defaultAiArticle = normalizeReadingArticleResponse({
+        success: true,
+        data: { title: "AI", content: "Generic AI body" },
+      });
+      assert.strictEqual(defaultAiArticle?.generatedBy, "ai");
+    });
+
+    test("formatReadingProviderLabel renders human-friendly provider labels", () => {
+      assert.strictEqual(formatReadingProviderLabel("openrouter"), "Được tạo bởi OpenRouter AI");
+      assert.strictEqual(formatReadingProviderLabel("gemini"), "Được tạo bởi Gemini AI");
+      assert.strictEqual(formatReadingProviderLabel("groq"), "Được tạo bởi Groq AI");
+      assert.strictEqual(formatReadingProviderLabel("ai"), "Được tạo bởi AI");
+      assert.strictEqual(formatReadingProviderLabel("manual"), "Biên soạn thủ công");
+    });
+
+    test("ReadingArticleModal and reading page do not contain hardcoded Groq AI labels", () => {
+      const modalSrc = fs.readFileSync(
+        path.resolve(process.cwd(), "features/test-detail/components/ReadingArticleModal.tsx"),
+        "utf8"
+      );
+      const readingPageSrc = fs.readFileSync(
+        path.resolve(process.cwd(), "app/test/[id]/reading/page.tsx"),
+        "utf8"
+      );
+
+      assert.doesNotMatch(modalSrc, /Groq AI/);
+      assert.doesNotMatch(readingPageSrc, /Groq AI/);
+      assert.match(modalSrc, /saveResult === false[\s\S]*?setErrorMsg/);
     });
   });
 });
