@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Edit, Trash2, Check, Lightbulb } from "lucide-react";
+import { Edit, Trash2, Check, Lightbulb, BookOpen, Headphones, Image as ImageIcon } from "lucide-react";
 import IpaBadge from "@/components/IpaBadge";
 import { Question, ToeicTest } from "@/types";
 
@@ -174,6 +174,15 @@ export default function TestDetailQuestionList({
                 <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-[var(--color-primary)] text-white shadow-xs">
                   CÂU HỎI {idx + 1}
                 </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                    (q.part || 5) <= 4
+                      ? "bg-sky-100 text-sky-800"
+                      : "bg-emerald-100 text-emerald-800"
+                  }`}
+                >
+                  {q.partName || `Part ${q.part || 5}`}
+                </span>
               </div>
 
               {/* NÚT SỬA / XÓA DÀNH CHO ADMIN */}
@@ -199,6 +208,44 @@ export default function TestDetailQuestionList({
                 </div>
               )}
             </div>
+
+            {/* MEDIA / PASSAGE PREVIEW NẾU CÓ (PART 1-4, 6, 7) */}
+            {q.audioUrl && (
+              <div className="p-3 rounded-xl bg-sky-50/70 border border-sky-200/70 flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-800 shrink-0">
+                  <Headphones size={14} />
+                  <span>Audio:</span>
+                </div>
+                <audio controls className="w-full h-9" src={q.audioUrl} preload="metadata" />
+              </div>
+            )}
+
+            {q.imageUrl && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col items-center gap-2">
+                <div className="self-start inline-flex items-center gap-1 text-[11px] font-bold text-slate-500">
+                  <ImageIcon size={13} />
+                  <span>Hình ảnh đính kèm</span>
+                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={q.imageUrl}
+                  alt={`Question ${idx + 1}`}
+                  className="max-h-64 w-auto rounded-lg object-contain"
+                />
+              </div>
+            )}
+
+            {q.passage && (
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-xs sm:text-sm text-slate-700 space-y-1.5">
+                <div className="flex items-center gap-1.5 font-bold text-[#0B2F64]">
+                  <BookOpen size={14} />
+                  <span>{q.passageTitle || "Đoạn văn đọc hiểu"}</span>
+                </div>
+                <p className="whitespace-pre-line leading-relaxed m-0 text-slate-700">
+                  {q.passage}
+                </p>
+              </div>
+            )}
 
             {/* NỘI DUNG CÂU HỎI */}
             <h3 className="text-base sm:text-lg font-bold text-slate-800 leading-relaxed m-0">

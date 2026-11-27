@@ -5,7 +5,8 @@ import { StudyMode } from "@/types";
 import {
   Layers,
   Sparkles,
-  Gamepad2,
+  Headphones,
+  PenLine,
   FileText,
   BookOpen,
   ArrowRight,
@@ -57,19 +58,35 @@ export const STANDARDIZED_STUDY_MODES: Array<{
   },
   {
     mode: "learn",
-    title: "Học",
+    title: "Học & Luyện tập",
     subtitle: "Ghi nhớ thích ứng",
-    badge: "Thích ứng",
+    badge: "Phổ biến",
     description: "Lộ trình ghi nhớ thích ứng từ nhận biết trắc nghiệm đến viết sâu chuẩn Quizlet Learn.",
     route: "/test/[id]/learn",
   },
   {
-    mode: "match",
-    title: "Ghép thẻ",
-    subtitle: "Nối từ với nghĩa",
-    badge: "Phản xạ",
-    description: "Nối từ vựng với định nghĩa tương ứng chạy đua với thời gian.",
-    route: "/exam/[id]?mode=match",
+    mode: "reading",
+    title: "Đọc hiểu ngữ cảnh",
+    subtitle: "Bài đọc tra từ tức thì",
+    badge: "Ngữ cảnh",
+    description: "Đọc bài viết chứa toàn bộ từ vựng học phần, tra từ và phân tích câu tức thì.",
+    route: "/test/[id]/reading",
+  },
+  {
+    mode: "dictation",
+    title: "Luyện chính tả",
+    subtitle: "Nghe phát âm & gõ",
+    badge: "Luyện nghe",
+    description: "Nghe phát âm chuẩn bản xứ và gõ lại chính xác từ vựng TOEIC.",
+    route: "/exam/[id]?mode=dictation",
+  },
+  {
+    mode: "meaning_essay_en_vi",
+    title: "Tự luận (Viết)",
+    subtitle: "Gõ từ nhớ sâu",
+    badge: "Ghi nhớ sâu",
+    description: "Gõ từ vựng hoặc nghĩa tương ứng giúp khắc sâu trí nhớ dài hạn.",
+    route: "/exam/[id]?mode=meaning_essay_en_vi",
   },
   {
     mode: "test",
@@ -78,14 +95,6 @@ export const STANDARDIZED_STUDY_MODES: Array<{
     badge: "Đánh giá",
     description: "Bài test trắc nghiệm & tự luận cuộn dọc nộp bài 1 lần chuẩn Quizlet.",
     route: "/exam/[id]?mode=test",
-  },
-  {
-    mode: "reading",
-    title: "Luyện đọc",
-    subtitle: "Bài đọc tra từ tức thì",
-    badge: "Ngữ cảnh",
-    description: "Đọc bài viết chứa toàn bộ từ vựng học phần, tra từ và phân tích câu tức thì.",
-    route: "/test/[id]/reading",
   },
 ];
 
@@ -111,7 +120,13 @@ export function getStudyModeRoute(
   if (mode === "reading") {
     return `/test/${encodeURIComponent(rawId)}/reading`;
   }
-  if (mode === "flashcard" || mode === "match" || mode === "test") {
+  if (
+    mode === "flashcard" ||
+    mode === "match" ||
+    mode === "test" ||
+    mode === "dictation" ||
+    mode.startsWith("meaning_essay")
+  ) {
     const params = new URLSearchParams();
     params.set("mode", mode);
     if (options?.limit) params.set("limit", String(options.limit));
@@ -151,11 +166,25 @@ export default function StudyModesSection({
     },
     {
       mode: "learn",
-      title: "Học",
+      title: "Học & Luyện tập",
       subtitle: "Ghi nhớ thích ứng",
-      badge: "Thích ứng",
+      badge: "Phổ biến",
       description: "Lộ trình ghi nhớ thích ứng từ nhận biết trắc nghiệm đến viết sâu chuẩn Quizlet Learn.",
       icon: <Sparkles size={18} />,
+      colorClass: {
+        bgLight: "bg-emerald-50 text-emerald-600",
+        text: "text-emerald-600",
+        hoverBg: "group-hover:bg-emerald-600 group-hover:text-white",
+        border: "hover:border-emerald-400",
+      },
+    },
+    {
+      mode: "reading",
+      title: "Đọc hiểu ngữ cảnh",
+      subtitle: "Bài đọc tra từ tức thì",
+      badge: "Ngữ cảnh",
+      description: "Đọc bài viết chứa toàn bộ từ vựng học phần, tra từ và phân tích câu tức thì.",
+      icon: <BookOpen size={18} />,
       colorClass: {
         bgLight: "bg-blue-50 text-blue-600",
         text: "text-blue-600",
@@ -164,17 +193,31 @@ export default function StudyModesSection({
       },
     },
     {
-      mode: "match",
-      title: "Ghép thẻ",
-      subtitle: "Nối từ với nghĩa",
-      badge: "Phản xạ",
-      description: "Nối từ vựng với định nghĩa tương ứng chạy đua với thời gian.",
-      icon: <Gamepad2 size={18} />,
+      mode: "dictation",
+      title: "Luyện chính tả",
+      subtitle: "Nghe phát âm & gõ",
+      badge: "Luyện nghe",
+      description: "Nghe phát âm chuẩn bản xứ và gõ lại chính xác từ vựng TOEIC.",
+      icon: <Headphones size={18} />,
       colorClass: {
         bgLight: "bg-amber-50 text-amber-600",
         text: "text-amber-600",
         hoverBg: "group-hover:bg-amber-600 group-hover:text-white",
         border: "hover:border-amber-400",
+      },
+    },
+    {
+      mode: "meaning_essay_en_vi",
+      title: "Tự luận (Viết)",
+      subtitle: "Gõ từ nhớ sâu",
+      badge: "Ghi nhớ sâu",
+      description: "Gõ từ vựng hoặc nghĩa tương ứng giúp khắc sâu trí nhớ dài hạn.",
+      icon: <PenLine size={18} />,
+      colorClass: {
+        bgLight: "bg-sky-50 text-sky-600",
+        text: "text-sky-600",
+        hoverBg: "group-hover:bg-sky-600 group-hover:text-white",
+        border: "hover:border-sky-400",
       },
     },
     {
@@ -189,20 +232,6 @@ export default function StudyModesSection({
         text: "text-rose-600",
         hoverBg: "group-hover:bg-rose-600 group-hover:text-white",
         border: "hover:border-rose-400",
-      },
-    },
-    {
-      mode: "reading",
-      title: "Luyện đọc",
-      subtitle: "Bài đọc tra từ tức thì",
-      badge: "Ngữ cảnh",
-      description: "Đọc bài viết chứa toàn bộ từ vựng học phần, tra từ và phân tích câu tức thì.",
-      icon: <BookOpen size={18} />,
-      colorClass: {
-        bgLight: "bg-emerald-50 text-emerald-600",
-        text: "text-emerald-600",
-        hoverBg: "group-hover:bg-emerald-600 group-hover:text-white",
-        border: "hover:border-emerald-400",
       },
     },
   ];
@@ -232,9 +261,9 @@ export default function StudyModesSection({
         </button>
       </div>
 
-      {/* COMPACT MODERN 5 STUDY CARDS GRID */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {modes.map((item, idx) => (
+      {/* COMPACT MODERN 6 STUDY CARDS GRID */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {modes.map((item) => (
           <button
             type="button"
             key={item.mode}
@@ -247,19 +276,17 @@ export default function StudyModesSection({
               }
             }}
             title={`${item.title}: ${item.description}`}
-            className={`group relative flex flex-col justify-between p-3.5 rounded-2xl border border-slate-200/90 bg-white hover:bg-slate-50/80 transition-all duration-200 shadow-2xs hover:shadow-xs cursor-pointer text-left active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
-              item.colorClass.border
-            } ${idx === 4 ? "col-span-2 sm:col-span-1 lg:col-span-1" : ""}`}
+            className={`group relative flex flex-col justify-between p-3.5 rounded-2xl border border-slate-200/90 bg-white hover:bg-slate-50/80 transition-all duration-200 shadow-2xs hover:shadow-xs cursor-pointer text-left active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${item.colorClass.border}`}
           >
-            {/* TOP: ICON + BADGE */}
-            <div className="flex items-center justify-between w-full mb-3">
+            {/* TOP: ICON + SINGLE-LINE BADGE */}
+            <div className="flex items-center justify-between gap-1.5 w-full mb-3">
               <div
                 className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 group-hover:scale-105 shadow-2xs shrink-0 ${item.colorClass.bgLight}`}
               >
                 {item.icon}
               </div>
 
-              <span className="text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 group-hover:bg-slate-200/80 transition-colors">
+              <span className="text-[9.5px] sm:text-[10px] font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 group-hover:bg-slate-200/80 transition-colors whitespace-nowrap shrink-0">
                 {item.badge}
               </span>
             </div>

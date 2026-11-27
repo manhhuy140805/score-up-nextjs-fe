@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { X, Copy, Check, Sparkles, HelpCircle } from "lucide-react";
 import { parseBatchVocabText, VocabDelimiter } from "@/features/module-detail/utils/parser";
+import { TOEIC_PART_META } from "@/features/test-detail/utils/toeicExamHelpers";
 
 interface SmartParserModalProps {
   isOpen: boolean;
@@ -15,6 +16,8 @@ interface SmartParserModalProps {
   setRawParserText: (v: string) => void;
   clearError: () => void;
   isSubmitting?: boolean;
+  defaultPart?: number;
+  onChangeDefaultPart?: (part: number) => void;
 }
 
 export default function SmartParserModal({
@@ -29,6 +32,8 @@ export default function SmartParserModal({
   setRawParserText,
   clearError,
   isSubmitting = false,
+  defaultPart = 5,
+  onChangeDefaultPart,
 }: SmartParserModalProps) {
   useBodyScrollLock(isOpen);
   const [delimiter, setDelimiter] = useState<VocabDelimiter>("auto");
@@ -154,6 +159,48 @@ export default function SmartParserModal({
               }}
             >
               {parserError}
+            </div>
+          )}
+
+          {/* DEFAULT PART SELECTOR FOR REAL EXAM */}
+          {!isVocabTest && onChangeDefaultPart && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: "8px",
+                padding: "8px 12px",
+                backgroundColor: "#F8FAFC",
+                border: "1px solid #E2E8F0",
+                borderRadius: "8px",
+                marginBottom: "10px",
+              }}
+            >
+              <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155" }}>
+                Phần thi mặc định (Part 1–7):
+              </span>
+              <select
+                value={defaultPart}
+                onChange={(e) => onChangeDefaultPart(Number(e.target.value))}
+                style={{
+                  padding: "4px 10px",
+                  fontSize: "0.76rem",
+                  fontWeight: 700,
+                  borderRadius: "6px",
+                  border: "1px solid #CBD5E1",
+                  backgroundColor: "#FFFFFF",
+                  color: "#0F172A",
+                  cursor: "pointer",
+                }}
+              >
+                {TOEIC_PART_META.map((meta) => (
+                  <option key={meta.part} value={meta.part}>
+                    Part {meta.part}: {meta.name}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
 
