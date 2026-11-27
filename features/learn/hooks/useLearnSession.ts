@@ -37,6 +37,7 @@ import {
   addMascotXp,
 } from "@/services";
 import { playSpeechAudio } from "@/features/exam/utils/speech";
+import { enrichVocabulariesWithIpa } from "@/services/ipa.service";
 
 /**
  * Maps the user's config and current word mastery stage to the concrete question type.
@@ -188,6 +189,49 @@ export function useLearnSession(testId: string): UseLearnSessionReturn {
         }
         if (isMounted && data) {
           setTestData(data);
+
+          if (data.questions && data.questions.length > 0) {
+            const sourceQuestions = data.questions;
+            void enrichVocabulariesWithIpa(sourceQuestions).then((enrichedQuestions) => {
+              if (!isMounted || enrichedQuestions === sourceQuestions) return;
+              const ipaById = new Map<number, string>();
+              enrichedQuestions.forEach((eq) => {
+                if (eq.ipa && eq.ipa.trim()) {
+                  ipaById.set(eq.id, eq.ipa);
+                }
+              });
+              if (ipaById.size === 0) return;
+
+              setTestData((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      questions: prev.questions.map((pq) =>
+                        !pq.ipa?.trim() && ipaById.has(pq.id)
+                          ? { ...pq, ipa: ipaById.get(pq.id) }
+                          : pq
+                      ),
+                    }
+                  : prev
+              );
+              setRounds((prevRounds) =>
+                prevRounds.map((r) =>
+                  r.map((rq) =>
+                    !rq.ipa?.trim() && ipaById.has(rq.id)
+                      ? { ...rq, ipa: ipaById.get(rq.id) }
+                      : rq
+                  )
+                )
+              );
+              setRoundQueue((prevQueue) =>
+                prevQueue.map((item) =>
+                  !item.ipa?.trim() && ipaById.has(item.questionId)
+                    ? { ...item, ipa: ipaById.get(item.questionId) }
+                    : item
+                )
+              );
+            });
+          }
 
           // Restore initial mastery from backend
           const cleanModuleId =

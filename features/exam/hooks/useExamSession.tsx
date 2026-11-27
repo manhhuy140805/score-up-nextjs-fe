@@ -28,9 +28,14 @@ import { transformQuestionsForMode } from "../utils/modeTransform";
 import { generateTestQuestions } from "../utils/testQuestionGenerator";
 import { gradeTestSubmission } from "../utils/smartGrading";
 import { getCompletedQuestion, getQuestionTranslation } from "../utils/textHelpers";
-import { playSpeechAudio } from "../utils/speech";
+import { playSpeechAudio, stopSpeechAudio } from "../utils/speech";
 import { scrollToTopInstant } from "../utils/scrollHelpers";
+import {
+  prepareExamQuestionPool,
+  resolveExamDurationSeconds,
+} from "../utils/toeicExamSessionHelpers";
 import { translateText } from "@/services/translation.service";
+import { enrichVocabulariesWithIpa } from "@/services/ipa.service";
 
 const VALID_MODES: StudyMode[] = [
   "pos",
@@ -46,6 +51,7 @@ const VALID_MODES: StudyMode[] = [
   "meaning_essay_bilingual",
   "standard_mc",
   "standard_mc_practice",
+  "simulation",
   "test",
   "quiz",
   "match",
@@ -64,8 +70,9 @@ export const MODE_LABELS: Record<StudyMode, string> = {
   meaning_essay_vi_en: "Tự luận (Việt-Anh)",
   meaning_essay_en_vi: "Tự luận (Anh-Việt)",
   meaning_essay_bilingual: "Tự luận song ngữ",
-  standard_mc: "Thi thử Part 5 (Tính giờ)",
-  standard_mc_practice: "Luyện đề Part 5 (Từng câu)",
+  standard_mc: "Thi thử TOEIC (Tính giờ)",
+  standard_mc_practice: "Luyện tập TOEIC (Từng câu)",
+  simulation: "Thi thử TOEIC Chuẩn (Mô phỏng)",
   test: "Bài kiểm tra (Tổng hợp)",
   quiz: "Trắc nghiệm phản xạ (Quiz)",
   match: "Trò chơi ghép thẻ (Match Game)",
@@ -89,14 +96,18 @@ export function useExamSession(testId: string) {
   const mcCountParam = searchParams.get("mcCount");
   const essayCountParam = searchParams.get("essayCount");
   const ansLangParam = searchParams.get("ansLang") as "en" | "vi" | "both" | null;
-  const shuffleParam = searchParams.get("shuffle") === "true";
+  const rawShuffleParam = searchParams.get("shuffle");
+  const shuffleParam = rawShuffleParam === "true";
+  const partParam = searchParams.get("part");
+  const partsParam = searchParams.get("parts");
+  const timeLimitParam = searchParams.get("timeLimit");
   const retakeResultIdParam = searchParams.get("retakeResultId") || searchParams.get("resultId");
   const filterParam = searchParams.get("filter");
 
   const activeMode: StudyMode =
     rawModeParam && VALID_MODES.includes(rawModeParam) ? rawModeParam : "standard_mc";
 
-  const isSimulationMode = activeMode === "standard_mc";
+  const isSimulationMode = activeMode === "standard_mc" || activeMode === "simulation";
   const isFlashcardMode = activeMode === "flashcard";
   const isTestSheetMode = activeMode === "test";
   const isPracticeMode = !isSimulationMode && !isFlashcardMode && !isTestSheetMode;
@@ -119,6 +130,9 @@ export function useExamSession(testId: string) {
   const [originalTotalQuestions, setOriginalTotalQuestions] = useState<number>(0);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number>(0);
   const initialDeckQuestionsRef = useRef<TransformedQuestion[]>([]);
+  const shouldShuffleRef = useRef<boolean>(false);
+  const configuredDurationRef = useRef<number>(1200);
+  const [selectedPartsFilter, setSelectedPartsFilter] = useState<number[]>([]);
 
   // Lưu đáp án & cắm cờ
   const [userAnswers, setUserAnswers] = useState<UserAnswers>({});
@@ -180,6 +194,8 @@ export function useExamSession(testId: string) {
 
   // Khởi tạo bài thi khi nạp trang hoặc đổi mode
   useEffect(() => {
+    let isMounted = true;
+
     async function loadTest() {
       setLoading(true);
       let foundTest = await fetchTestById(testId);
@@ -191,6 +207,8 @@ export function useExamSession(testId: string) {
         }
       }
 
+      if (!isMounted) return;
+
       if (!foundTest) {
         setLoading(false);
         return;
@@ -199,6 +217,47 @@ export function useExamSession(testId: string) {
       setTestData(foundTest);
       setStudyMode(activeMode);
       setLoading(false);
+
+      const triggerExamIpaEnrich = (rawList: typeof foundTest.questions) => {
+        if (!Array.isArray(rawList) || rawList.length === 0) return;
+        void enrichVocabulariesWithIpa(rawList).then((enriched) => {
+          if (!isMounted || enriched === rawList) return;
+          const ipaById = new Map<number, string>();
+          enriched.forEach((q) => {
+            if (q.ipa && q.ipa.trim()) ipaById.set(q.id, q.ipa);
+          });
+          if (ipaById.size === 0) return;
+
+          setTestData((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  questions: prev.questions.map((q) =>
+                    !q.ipa?.trim() && ipaById.has(q.id) ? { ...q, ipa: ipaById.get(q.id) } : q
+                  ),
+                }
+              : prev
+          );
+          setTestSheetQuestions((prev) =>
+            prev.map((q) =>
+              !q.ipa?.trim() && ipaById.has(q.id) ? { ...q, ipa: ipaById.get(q.id) } : q
+            )
+          );
+          setQuestionsQueue((prev) =>
+            prev.map((q) =>
+              !q.ipa?.trim() && ipaById.has(q.id) ? { ...q, ipa: ipaById.get(q.id) } : q
+            )
+          );
+          setOriginalQuestionsList((prev) =>
+            prev.map((q) =>
+              !q.ipa?.trim() && ipaById.has(q.id) ? { ...q, ipa: ipaById.get(q.id) } : q
+            )
+          );
+          initialDeckQuestionsRef.current = initialDeckQuestionsRef.current.map((q) =>
+            !q.ipa?.trim() && ipaById.has(q.id) ? { ...q, ipa: ipaById.get(q.id) } : q
+          );
+        });
+      };
 
       if (activeMode === "test") {
         const rawVocabs = foundTest.questions || [];
@@ -219,6 +278,7 @@ export function useExamSession(testId: string) {
         setTestSheetGradingResult(null);
         setIsExamActive(true);
         setIsFinished(false);
+        triggerExamIpaEnrich(rawVocabs);
         return;
       }
 
@@ -254,14 +314,34 @@ export function useExamSession(testId: string) {
         }
       }
 
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
+      const isRealExamTest =
+        foundTest.moduleType === "real_exam" ||
+        foundTest.categoryType === "part5-mc" ||
+        foundTest.categoryType === "full-test" ||
+        activeMode === "simulation" ||
+        activeMode === "standard_mc" ||
+        activeMode === "standard_mc_practice";
+
+      if (!isRealExamTest) {
+        triggerExamIpaEnrich(pool);
       }
 
-      if (urlLimit && urlLimit >= 10 && urlLimit < pool.length) {
-        pool = pool.slice(0, urlLimit);
-      }
+      const { questions: preparedPool, selectedParts, shouldShuffle } = prepareExamQuestionPool(
+        pool,
+        {
+          partParam,
+          partsParam,
+          limitParam: urlLimit,
+          shuffleParam: rawShuffleParam,
+          timeLimitParam,
+          isSimulationMode,
+          isRealExam: isRealExamTest,
+        }
+      );
+
+      pool = preparedPool;
+      shouldShuffleRef.current = shouldShuffle;
+      setSelectedPartsFilter(selectedParts);
 
       const transformed = transformQuestionsForMode(
         pool,
@@ -281,8 +361,12 @@ export function useExamSession(testId: string) {
       setAttemptCountByQuestion({});
       setSolvedQuestionIds(new Set());
 
-      // Khởi tạo thời gian thi thử: 45s mỗi câu, tối thiểu 600s
-      const calculatedDuration = Math.max(600, transformed.length * 45);
+      const calculatedDuration = resolveExamDurationSeconds(foundTest, transformed.length, {
+        timeLimitParam,
+        selectedPartsCount: selectedParts.length,
+        limitParam: urlLimit,
+      });
+      configuredDurationRef.current = calculatedDuration;
       setTotalTimeAllowed(calculatedDuration);
       setTimeLeft(calculatedDuration);
 
@@ -297,68 +381,73 @@ export function useExamSession(testId: string) {
       setIsExamActive(true);
       setIsFinished(false);
 
-      // Khôi phục tiến trình thi dở dang (nếu có)
-      try {
-        const savedProgress = await getExamProgress(testId);
-        const hasAnswers =
-          savedProgress?.userAnswers &&
-          Object.keys(savedProgress.userAnswers).length > 0;
-        const hasTime =
-          typeof savedProgress?.timeLeft === "number" &&
-          savedProgress.timeLeft > 0;
+      // Khôi phục tiến trình thi dở dang (nếu có và không phải phiên lọc Part rỗng)
+      if (transformed.length > 0 && selectedParts.length === 0) {
+        try {
+          const savedProgress = await getExamProgress(testId);
+          const hasAnswers =
+            savedProgress?.userAnswers &&
+            Object.keys(savedProgress.userAnswers).length > 0;
+          const hasTime =
+            typeof savedProgress?.timeLeft === "number" &&
+            savedProgress.timeLeft > 0;
 
-        if (savedProgress && (hasAnswers || hasTime)) {
-          const answeredCount = Object.keys(
-            savedProgress.userAnswers || {},
-          ).length;
-          setConfirmModalConfig({
-            isOpen: true,
-            title: "Khôi phục bài thi dở dang",
-            message: `Hệ thống tìm thấy tiến trình thi chưa hoàn thành (${answeredCount} câu đã chọn${
-              hasTime ? `, còn ${formatSeconds(savedProgress.timeLeft!)}` : ""
-            }). Bạn có muốn tiếp tục làm bài không?`,
-            confirmText: "Tiếp tục làm tiếp",
-            cancelText: "Làm lại từ đầu",
-            type: "info",
-            icon: "⏱️",
-            onConfirm: () => {
-              setConfirmModalConfig(null);
-              if (savedProgress.userAnswers) {
-                setUserAnswers(savedProgress.userAnswers);
-              }
-              if (savedProgress.flaggedQuestions) {
-                setFlaggedQuestions(savedProgress.flaggedQuestions);
-              }
-              if (typeof savedProgress.currentQuestionIndex === "number") {
-                const targetIdx = Math.max(
-                  0,
-                  Math.min(
-                    savedProgress.currentQuestionIndex,
-                    transformed.length - 1,
-                  ),
-                );
-                setCurrentQuestionIndex(targetIdx);
-              }
-              if (
-                typeof savedProgress.timeLeft === "number" &&
-                savedProgress.timeLeft > 0
-              ) {
-                setTimeLeft(savedProgress.timeLeft);
-              }
-            },
-            onClose: () => {
-              setConfirmModalConfig(null);
-              void clearExamProgress(testId);
-            },
-          });
+          if (savedProgress && (hasAnswers || hasTime)) {
+            const answeredCount = Object.keys(
+              savedProgress.userAnswers || {},
+            ).length;
+            setConfirmModalConfig({
+              isOpen: true,
+              title: "Khôi phục bài thi dở dang",
+              message: `Hệ thống tìm thấy tiến trình thi chưa hoàn thành (${answeredCount} câu đã chọn${
+                hasTime ? `, còn ${formatSeconds(savedProgress.timeLeft!)}` : ""
+              }). Bạn có muốn tiếp tục làm bài không?`,
+              confirmText: "Tiếp tục làm tiếp",
+              cancelText: "Làm lại từ đầu",
+              type: "info",
+              icon: "⏱️",
+              onConfirm: () => {
+                setConfirmModalConfig(null);
+                if (savedProgress.userAnswers) {
+                  setUserAnswers(savedProgress.userAnswers);
+                }
+                if (savedProgress.flaggedQuestions) {
+                  setFlaggedQuestions(savedProgress.flaggedQuestions);
+                }
+                if (typeof savedProgress.currentQuestionIndex === "number") {
+                  const targetIdx = Math.max(
+                    0,
+                    Math.min(
+                      savedProgress.currentQuestionIndex,
+                      transformed.length - 1,
+                    ),
+                  );
+                  setCurrentQuestionIndex(targetIdx);
+                }
+                if (
+                  typeof savedProgress.timeLeft === "number" &&
+                  savedProgress.timeLeft > 0
+                ) {
+                  setTimeLeft(savedProgress.timeLeft);
+                }
+              },
+              onClose: () => {
+                setConfirmModalConfig(null);
+                void clearExamProgress(testId);
+              },
+            });
+          }
+        } catch (err) {
+          console.warn("Failed to check exam progress:", err);
         }
-      } catch (err) {
-        console.warn("Failed to check exam progress:", err);
       }
     }
 
     loadTest();
-  }, [testId, urlLimit, activeMode, mcCountParam, essayCountParam, ansLangParam, shuffleParam, retakeResultIdParam, filterParam]);
+    return () => {
+      isMounted = false;
+    };
+  }, [testId, urlLimit, activeMode, isSimulationMode, partParam, partsParam, rawShuffleParam, timeLimitParam, mcCountParam, essayCountParam, ansLangParam, shuffleParam, retakeResultIdParam, filterParam]);
 
   // Bộ đếm ngược thời gian trong chế độ Thi thử (Simulation Mode)
   useEffect(() => {
@@ -377,12 +466,10 @@ export function useExamSession(testId: string) {
     return () => clearInterval(timer);
   }, [isExamActive, isFinished, isSimulationMode]);
 
-  // Dọn dẹp âm thanh SpeechSynthesis khi unmount trang thi
+  // Dọn dẹp âm thanh TTS / SpeechSynthesis khi unmount trang thi
   useEffect(() => {
     return () => {
-      if (typeof window !== "undefined" && window.speechSynthesis) {
-        window.speechSynthesis.cancel();
-      }
+      stopSpeechAudio();
     };
   }, []);
 
@@ -553,9 +640,11 @@ export function useExamSession(testId: string) {
 
   const isVocabExercise =
     activeMode !== "standard_mc" &&
+    activeMode !== "simulation" &&
     activeMode !== "standard_mc_practice" &&
     testData?.moduleType !== "real_exam" &&
     testData?.categoryType !== "part5-mc" &&
+    testData?.categoryType !== "full-test" &&
     (!!currentQ?.word ||
       !!currentQ?.targetWord ||
       (testData?.categoryType === "word-form" &&
@@ -668,9 +757,7 @@ export function useExamSession(testId: string) {
       overrideSolvedIds?: Set<number>,
       overrideWrongIds?: Set<number>,
     ) => {
-      if (typeof window !== "undefined" && window.speechSynthesis) {
-        window.speechSynthesis.cancel();
-      }
+      stopSpeechAudio();
 
       const total = originalTotalQuestions;
       const solvedIds = overrideSolvedIds ? new Set(overrideSolvedIds) : new Set(solvedQuestionIds);
@@ -711,7 +798,7 @@ export function useExamSession(testId: string) {
             testTitle: `${testData.title} (${MODE_LABELS[activeMode]})`,
             answers: isSimulationMode ? userAnswers : firstAttemptAnswers,
             timeSpentSeconds,
-            mode: activeMode,
+            mode: activeMode === "simulation" ? "standard_mc" : activeMode,
             totalQuestions: total,
           });
           setSubmittedResult(res);
@@ -1069,7 +1156,7 @@ export function useExamSession(testId: string) {
 
     const completedQuestion = getCompletedQuestion(currentQ);
     if (
-      (activeMode === "standard_mc" || activeMode === "standard_mc_practice") &&
+      (activeMode === "standard_mc" || activeMode === "simulation" || activeMode === "standard_mc_practice") &&
       !getQuestionTranslation(currentQ) &&
       completedQuestion
     ) {
@@ -1241,9 +1328,11 @@ export function useExamSession(testId: string) {
 
     if (baseList.length === 0) return;
 
-    for (let i = baseList.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [baseList[i], baseList[j]] = [baseList[j], baseList[i]];
+    if (shouldShuffleRef.current) {
+      for (let i = baseList.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [baseList[i], baseList[j]] = [baseList[j], baseList[i]];
+      }
     }
 
     setQuestionsQueue(baseList);
@@ -1258,7 +1347,10 @@ export function useExamSession(testId: string) {
     setSolvedQuestionIds(new Set());
     setFlashcardHistory([]);
 
-    const calculatedDuration = Math.max(600, baseList.length * 45);
+    const calculatedDuration =
+      configuredDurationRef.current > 0
+        ? configuredDurationRef.current
+        : Math.max(600, baseList.length * 45);
     setTotalTimeAllowed(calculatedDuration);
     setTimeLeft(calculatedDuration);
     sessionStartTimeRef.current = Date.now();
@@ -1491,6 +1583,7 @@ export function useExamSession(testId: string) {
     handleRetake,
     handleRetakeWrongOnly,
     isRetakeSession,
+    selectedPartsFilter,
     handleSubmitTestSheet,
     handleRetakeTestSheetAll,
     handleRetakeTestSheetWrong,

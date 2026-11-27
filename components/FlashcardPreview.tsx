@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { speakWord } from "@/lib/ipa";
+import { speakWord, useWordIPA } from "@/lib/ipa";
 import {
   Volume2,
   ChevronLeft,
@@ -109,7 +109,23 @@ export default function FlashcardPreview({
     };
   }, [isSettingsOpen]);
 
+  const prevDeckSignatureRef = useRef<string>(
+    initialCards.map((c) => `${c.id ?? ""}:${c.word}`).join("|")
+  );
+
   useEffect(() => {
+    const nextSignature = initialCards.map((c) => `${c.id ?? ""}:${c.word}`).join("|");
+    if (nextSignature === prevDeckSignatureRef.current) {
+      // Deck items unchanged (e.g. async IPA enrichment completed) -> preserve active index, flip & shuffle
+      setCards((prevCards) => {
+        const byKey = new Map<string, FlashcardItem>();
+        initialCards.forEach((c) => byKey.set(`${c.id ?? ""}:${c.word}`, c));
+        return prevCards.map((c) => byKey.get(`${c.id ?? ""}:${c.word}`) || c);
+      });
+      return;
+    }
+
+    prevDeckSignatureRef.current = nextSignature;
     setCards(initialCards);
     setCurrentIndex(0);
     setIsFlipped(false);
@@ -122,6 +138,8 @@ export default function FlashcardPreview({
   }, [initialCards]);
 
   const current = cards[currentIndex];
+  const { ipa: resolvedCurrentIpa } = useWordIPA(current?.word, current?.ipa);
+  const displayIpa = resolvedCurrentIpa || current?.ipa || null;
 
   const handleNext = useCallback(() => {
     if (currentIndex < cards.length - 1) {
@@ -630,9 +648,9 @@ export default function FlashcardPreview({
                     <div className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--color-primary)] select-text">
                       {current.word}
                     </div>
-                    {current.ipa && (
+                    {displayIpa && (
                       <div className="inline-block text-xs sm:text-sm font-mono font-semibold text-blue-600 bg-blue-50/80 border border-blue-200/60 px-3 py-0.5 rounded-full">
-                        /{current.ipa}/
+                        /{displayIpa.replace(/^\/+|\/+$/g, "")}/
                       </div>
                     )}
                   </div>
@@ -726,9 +744,9 @@ export default function FlashcardPreview({
                         <span className="text-base sm:text-lg md:text-xl font-bold text-[var(--color-primary)] tracking-tight">
                           {current.word}
                         </span>
-                        {current.ipa && (
+                        {displayIpa && (
                           <span className="text-[11px] sm:text-xs font-mono font-medium text-blue-600 bg-blue-100/60 border border-blue-200/70 px-2 py-0.5 rounded-full">
-                            /{current.ipa}/
+                            /{displayIpa.replace(/^\/+|\/+$/g, "")}/
                           </span>
                         )}
                       </div>
@@ -750,9 +768,9 @@ export default function FlashcardPreview({
                         <span className="text-xl sm:text-2xl md:text-3xl font-black text-[var(--color-primary)] tracking-tight">
                           {current.word}
                         </span>
-                        {current.ipa && (
+                        {displayIpa && (
                           <span className="text-xs sm:text-sm font-mono font-bold text-blue-600 bg-blue-100/60 border border-blue-200/70 px-2.5 py-0.5 rounded-full">
-                            /{current.ipa}/
+                            /{displayIpa.replace(/^\/+|\/+$/g, "")}/
                           </span>
                         )}
                       </div>

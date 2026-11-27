@@ -5,11 +5,13 @@
 import { useState, useEffect } from "react";
 import {
   getIpaForWord,
+  enrichVocabulariesWithIpa,
   cleanWordForLookup,
   normalizeIpaSymbols,
 } from "@/services/ipa.service";
+import { playSpeechWithFallback } from "@/lib/tts-player";
 
-export { cleanWordForLookup, normalizeIpaSymbols };
+export { cleanWordForLookup, normalizeIpaSymbols, enrichVocabulariesWithIpa };
 
 // In-memory runtime cache for ultrafast 0ms re-lookups
 const ipaMemoryCache: Record<string, string> = {
@@ -88,54 +90,72 @@ export async function fetchWordIPA(word: string): Promise<string | null> {
   }
 }
 
+export function hasValidFallbackIpa(fallbackIpa?: string | null): boolean {
+  return typeof fallbackIpa === "string" && fallbackIpa.trim().length > 0;
+}
+
+export function resolveInitialWordIpa(
+  word?: string,
+  fallbackIpa?: string | null
+): string | null {
+  if (hasValidFallbackIpa(fallbackIpa)) {
+    return normalizeIpaSymbols(fallbackIpa!);
+  }
+  if (!word) return null;
+  return getInstantIPA(word);
+}
+
 /**
  * Custom React Hook for seamless, zero-config IPA resolution for any word
  */
-export function useWordIPA(word?: string, fallbackIpa?: string) {
-  const [ipa, setIpa] = useState<string | null>(() => {
-    if (fallbackIpa !== undefined) {
-      return fallbackIpa.trim() ? normalizeIpaSymbols(fallbackIpa) : null;
-    }
-    if (!word) return null;
-    return getInstantIPA(word);
-  });
+export function useWordIPA(word?: string, fallbackIpa?: string | null) {
+  const [ipa, setIpa] = useState<string | null>(() =>
+    resolveInitialWordIpa(word, fallbackIpa)
+  );
   const [loading, setLoading] = useState<boolean>(false);
 
   useEffect(() => {
-    // Nếu dữ liệu đã có trường fallbackIpa (dù rỗng hay có giá trị), không cần fetch
-    if (fallbackIpa !== undefined) {
-      setIpa(fallbackIpa.trim() ? normalizeIpaSymbols(fallbackIpa) : null);
+    // Chỉ bỏ qua fetch khi fallbackIpa là chuỗi có nội dung hợp lệ; rỗng / null / undefined vẫn tự tra
+    if (hasValidFallbackIpa(fallbackIpa)) {
+      setIpa(normalizeIpaSymbols(fallbackIpa!));
+      setLoading(false);
       return;
     }
     if (!word) {
       setIpa(null);
+      setLoading(false);
       return;
     }
 
     const clean = cleanWordForLookup(word);
     if (!clean) {
       setIpa(null);
+      setLoading(false);
       return;
     }
 
     // Không tra từ điển đơn cho các câu hoặc cụm từ quá 3 từ
     if (clean.split(/\s+/).length > 3) {
       setIpa(null);
+      setLoading(false);
       return;
     }
 
     if (clean in ipaMemoryCache) {
       setIpa(ipaMemoryCache[clean] || null);
+      setLoading(false);
       return;
     }
 
     const instant = getInstantIPA(word);
     if (instant) {
       setIpa(instant);
+      setLoading(false);
       return;
     }
     if (clean in ipaMemoryCache && !ipaMemoryCache[clean]) {
       setIpa(null);
+      setLoading(false);
       return;
     }
 
@@ -161,18 +181,14 @@ export function useWordIPA(word?: string, fallbackIpa?: string) {
 }
 
 /**
- * Text-To-Speech Pronunciation trigger
+ * Text-To-Speech Pronunciation trigger (Neural TTS + Cache + Natural Web Speech fallback)
  */
 export function speakWord(text: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const clean = cleanWordForLookup(text) || text;
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.lang = "en-US";
-    utterance.rate = 0.9;
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    // Speech synthesis fallback
-  }
+  if (!text || !text.trim()) return;
+  const clean = cleanWordForLookup(text) || text;
+  void playSpeechWithFallback({
+    text: clean,
+    lang: "en-US",
+    rate: 0.9,
+  });
 }
