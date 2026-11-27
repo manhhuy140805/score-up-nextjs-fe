@@ -108,10 +108,16 @@ export function parseRawVocabText(rawText: string): ParsedVocabItem[] {
 }
 
 /**
- * Phân tích chuỗi văn bản đề thi Part 5 thành mảng câu hỏi trắc nghiệm
+ * Phân tích chuỗi văn bản đề thi TOEIC (hỗ trợ tag Part 1-7) thành mảng câu hỏi trắc nghiệm
  */
-export function parseRawExamQuestions(rawText: string): ParsedExamQuestion[] {
+export function parseRawExamQuestions(
+  rawText: string,
+  defaultPart: number = 5
+): ParsedExamQuestion[] {
   if (!rawText.trim()) return [];
+
+  const safeDefaultPart = defaultPart >= 1 && defaultPart <= 7 ? defaultPart : 5;
+  let activePart = safeDefaultPart;
 
   const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const parsedQuestions: ParsedExamQuestion[] = [];
@@ -121,6 +127,8 @@ export function parseRawExamQuestions(rawText: string): ParsedExamQuestion[] {
     options: [string, string, string, string];
     answer: number;
     explanation: string;
+    part: number;
+    partName: string;
   } | null = null;
 
   for (const line of lines) {
@@ -133,6 +141,12 @@ export function parseRawExamQuestions(rawText: string): ParsedExamQuestion[] {
       continue;
     }
 
+    const partHeaderMatch = line.match(/^(?:[-=#*\s]*)(?:Part)\s*([1-7])\b/i);
+    if (partHeaderMatch && !line.match(/^(?:Câu\s*)?(\d+)[\.\:\-\)]/i)) {
+      activePart = parseInt(partHeaderMatch[1], 10);
+      continue;
+    }
+
     const qMatch = line.match(/^(?:Câu\s*)?(\d+)[\.\:\-\)]\s*(.+)/i);
     if (qMatch) {
       if (currentQuestion && currentQuestion.question && currentQuestion.options[0] && currentQuestion.options[1]) {
@@ -142,7 +156,9 @@ export function parseRawExamQuestions(rawText: string): ParsedExamQuestion[] {
         question: qMatch[2].trim(),
         options: ["", "", "", ""],
         answer: 0,
-        explanation: ""
+        explanation: "",
+        part: activePart,
+        partName: `Part ${activePart}`,
       };
       continue;
     }

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Star, Volume2 } from "lucide-react";
+import { Star, Volume2, Headphones, BookOpen } from "lucide-react";
 import IpaBadge from "@/components/IpaBadge";
 import { StudyMode } from "@/types";
 import { TransformedQuestion } from "../types";
@@ -19,6 +19,7 @@ interface ExamQuestionCardProps {
   fontSize?: "sm" | "md" | "lg";
   questionTimeLeft?: number;
   quizDuration?: number;
+  hidePassageInCard?: boolean;
   onToggleFlag: () => void;
   onPlayAudio: () => void;
 }
@@ -36,6 +37,7 @@ export function ExamQuestionCard({
   fontSize = "md",
   questionTimeLeft,
   quizDuration = 12,
+  hidePassageInCard = false,
   onToggleFlag,
   onPlayAudio,
 }: ExamQuestionCardProps) {
@@ -46,15 +48,25 @@ export function ExamQuestionCard({
       (typeof promptText === "string" && /^[a-zA-Z\s\-\,\/\.]+$/.test(promptText.trim()))) &&
     !!englishWord;
 
-  // Rút gọn part label nếu dài hoặc chứa mode
+  const partNumber =
+    typeof currentQ.part === "number" && currentQ.part >= 1 && currentQ.part <= 7
+      ? currentQ.part
+      : null;
+
   const cleanPartLabel = (() => {
+    if (isVocabExercise) {
+      return currentQ.partLabel || "Từ vựng";
+    }
+    if (partNumber !== null) {
+      if (currentQ.partName && !/^part\s*\d+$/i.test(currentQ.partName.trim())) {
+        return currentQ.partName.toLowerCase().includes(`part ${partNumber}`)
+          ? currentQ.partName
+          : `Part ${partNumber} • ${currentQ.partName}`;
+      }
+      return `Part ${partNumber}`;
+    }
     if (currentQ.partName) return currentQ.partName;
-    const raw = currentQ.partLabel || "Part 5";
-    if (raw.toLowerCase().includes("part 5")) return "Part 5";
-    if (raw.toLowerCase().includes("part 6")) return "Part 6";
-    if (raw.toLowerCase().includes("part 7")) return "Part 7";
-    if (raw.toLowerCase().includes("từ vựng") || raw.toLowerCase().includes("flashcard")) return "Từ vựng";
-    return raw;
+    return currentQ.partLabel || "Part 5";
   })();
 
   return (
@@ -65,9 +77,22 @@ export function ExamQuestionCard({
           <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200/80 text-[#0B2F64] text-xs font-bold uppercase tracking-wide font-numeric shrink-0 whitespace-nowrap shadow-2xs">
             Câu {currentQuestionIndex + 1} / {originalTotalQuestions}
           </span>
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">
-            {cleanPartLabel}
-          </span>
+          {!isVocabExercise && partNumber !== null ? (
+            <span
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold uppercase tracking-wider truncate ${
+                partNumber <= 4
+                  ? "bg-sky-100/90 text-sky-800 border border-sky-200/70"
+                  : "bg-emerald-100/80 text-emerald-900 border border-emerald-200/70"
+              }`}
+              title={cleanPartLabel}
+            >
+              {cleanPartLabel}
+            </span>
+          ) : (
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">
+              {cleanPartLabel}
+            </span>
+          )}
         </div>
 
         <button
@@ -134,16 +159,69 @@ export function ExamQuestionCard({
           )}
         </div>
       ) : (
-        <div
-          className={`p-3.5 sm:p-4.5 rounded-xl bg-white border border-slate-200/80 text-slate-900 ${
-            fontSize === "sm"
-              ? "text-xs sm:text-sm"
-              : fontSize === "lg"
-              ? "text-base sm:text-lg"
-              : "text-sm sm:text-base"
-          } font-semibold leading-relaxed mb-2.5 sm:mb-3 shadow-2xs`}
-        >
-          {promptText}
+        <div className="space-y-2.5 mb-2.5 sm:mb-3">
+          {/* AUDIO PLAYER (PART 1–4) */}
+          {currentQ.audioUrl && (
+            <div className="p-3 rounded-xl bg-sky-50/70 border border-sky-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B2F64] shrink-0">
+                <Headphones size={15} className="text-sky-600" />
+                <span>Audio câu hỏi</span>
+              </div>
+              <audio
+                key={`${currentQ.id}-${currentQ.audioUrl}`}
+                controls
+                preload="metadata"
+                src={currentQ.audioUrl}
+                className="w-full h-9"
+              />
+            </div>
+          )}
+
+          {/* HÌNH ẢNH (PART 1 / PART 7) */}
+          {currentQ.imageUrl && (!hidePassageInCard || !currentQ.passage) && (
+            <div className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={currentQ.imageUrl}
+                alt={`Hình minh họa câu ${currentQuestionIndex + 1}`}
+                className="max-h-72 w-auto rounded-lg object-contain"
+              />
+            </div>
+          )}
+
+          {/* ĐOẠN VĂN (KHI KHÔNG HIỂN THỊ Ở CỘT TRÁI RIÊNG) */}
+          {!hidePassageInCard && currentQ.passage && (
+            <div className="p-3.5 sm:p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-2 max-h-72 overflow-y-auto">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0B2F64]">
+                <BookOpen size={14} className="text-emerald-600 shrink-0" />
+                <span>{currentQ.passageTitle || "Đoạn văn đọc hiểu"}</span>
+              </div>
+              <div
+                className={`${
+                  fontSize === "sm"
+                    ? "text-xs"
+                    : fontSize === "lg"
+                      ? "text-sm sm:text-base"
+                      : "text-xs sm:text-sm"
+                } text-slate-700 leading-relaxed whitespace-pre-line font-normal`}
+              >
+                {currentQ.passage}
+              </div>
+            </div>
+          )}
+
+          {/* NỘI DUNG CÂU HỎI */}
+          <div
+            className={`p-3.5 sm:p-4.5 rounded-xl bg-white border border-slate-200/80 text-slate-900 ${
+              fontSize === "sm"
+                ? "text-xs sm:text-sm"
+                : fontSize === "lg"
+                  ? "text-base sm:text-lg"
+                  : "text-sm sm:text-base"
+            } font-semibold leading-relaxed shadow-2xs`}
+          >
+            {promptText}
+          </div>
         </div>
       )}
     </div>

@@ -43,6 +43,15 @@ export function McQuestionCard({
           <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-[var(--color-primary)] text-white shadow-xs">
             CÂU HỎI {index + 1}
           </span>
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+              (q.part || 5) <= 4
+                ? "bg-sky-100 text-sky-800"
+                : "bg-emerald-100 text-emerald-800"
+            }`}
+          >
+            {q.partName || `Part ${q.part || 5}`}
+          </span>
         </div>
 
         {/* NÚT SỬA / XÓA */}

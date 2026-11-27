@@ -98,10 +98,14 @@ export default function PartStructureMatrix({ questions, activePart, onSelectPar
               key={p.part}
               type="button"
               onClick={() => onSelectPart(p.part)}
-              className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
-                isSelected
-                  ? "border-[var(--color-primary)] bg-red-50/30 ring-2 ring-[var(--color-primary)]/20 shadow-xs"
-                  : "border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/70"
+              className={`text-left p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-2.5 ${
+                count === 0
+                  ? isSelected
+                    ? "border-slate-300 bg-slate-50/80 opacity-75 cursor-pointer"
+                    : "border-slate-200/70 bg-slate-50/40 opacity-55 hover:opacity-80 cursor-pointer"
+                  : isSelected
+                    ? "border-[var(--color-primary)] bg-red-50/30 ring-2 ring-[var(--color-primary)]/20 shadow-xs cursor-pointer"
+                    : "border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/70 cursor-pointer"
               }`}
             >
               <div className="flex items-center justify-between gap-1 w-full">

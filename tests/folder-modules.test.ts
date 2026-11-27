@@ -108,15 +108,13 @@ describe("FE-33: fetchFolderModules - GET /folders/:id/study-modules & Resilienc
     assert.strictEqual(result[0].id, "cached-mod-1");
   });
 
-  test("5. Falls back to seed modules for community_folder_* when API fails and cache is empty", async () => {
+  test("5. Falls back to empty seed modules for community_folder_* when API fails and cache is empty", async () => {
     api.get = (async () => {
       throw new AppException("Backend offline", { status: 503 });
     }) as any;
 
     const result = await fetchFolderModules("community_folder_part5");
-
-    assert.ok(result.length > 0, "Should return seed modules for community_folder_part5");
-    assert.strictEqual(result[0].folderId, "community_folder_part5");
+    assert.deepStrictEqual(result, []);
   });
 
   test("6. Returns [] for regular folder when API fails and no cache exists", async () => {

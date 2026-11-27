@@ -2,12 +2,18 @@ import { getInstantIPA } from "../../../lib/ipa";
 import { ParsedExamItem, ParsedVocabItem } from "../types";
 
 /**
- * Phân tích cú pháp đề thi Part 5 từ văn bản thô
+ * Phân tích cú pháp đề thi TOEIC (hỗ trợ tag Part 1-7) từ văn bản thô
  */
-export function parseRawExamText(raw: string): { items: ParsedExamItem[]; error: string } {
+export function parseRawExamText(
+  raw: string,
+  defaultPart: number = 5
+): { items: ParsedExamItem[]; error: string } {
   if (!raw.trim()) {
     return { items: [], error: "" };
   }
+
+  const safeDefaultPart = defaultPart >= 1 && defaultPart <= 7 ? defaultPart : 5;
+  let activePart = safeDefaultPart;
 
   const result: ParsedExamItem[] = [];
   const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -17,17 +23,25 @@ export function parseRawExamText(raw: string): { items: ParsedExamItem[]; error:
     options: [string, string, string, string];
     answer: number;
     explanation: string;
+    part: number;
   } | null = null;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+
+    // Nhận diện tiêu đề Part (ví dụ: "Part 5", "--- PART 7 ---", "Part 6:")
+    const partHeaderMatch = line.match(/^(?:[-=#*\s]*)(?:Part)\s*([1-7])\b/i);
+    if (partHeaderMatch && !line.match(/^(?:(?:\d+[\.\)]|(?:Câu|Question)\s*\d+))/i)) {
+      activePart = parseInt(partHeaderMatch[1], 10);
+      continue;
+    }
 
     // Kiểm tra dòng chứa cả 4 lựa chọn A, B, C, D trên cùng 1 hàng
     const multiOptMatch = line.match(
       /(?:\(A\)|A[\.\)])\s*(.+?)\s+(?:\(B\)|B[\.\)])\s*(.+?)\s+(?:\(C\)|C[\.\)])\s*(.+?)\s+(?:\(D\)|D[\.\)])\s*(.+)/i
     );
     if (multiOptMatch) {
-      if (!currentQuestion) currentQuestion = { question: "", options: ["", "", "", ""], answer: 0, explanation: "" };
+      if (!currentQuestion) currentQuestion = { question: "", options: ["", "", "", ""], answer: 0, explanation: "", part: activePart };
       currentQuestion.options[0] = multiOptMatch[1].trim();
       currentQuestion.options[1] = multiOptMatch[2].trim();
       currentQuestion.options[2] = multiOptMatch[3].trim();
@@ -41,22 +55,22 @@ export function parseRawExamText(raw: string): { items: ParsedExamItem[]; error:
     const optDMatch = line.match(/^(?:\(D\)|D[\.\):])\s*(.+)/i);
 
     if (optAMatch) {
-      if (!currentQuestion) currentQuestion = { question: "", options: ["", "", "", ""], answer: 0, explanation: "" };
+      if (!currentQuestion) currentQuestion = { question: "", options: ["", "", "", ""], answer: 0, explanation: "", part: activePart };
       currentQuestion.options[0] = optAMatch[1].trim();
       continue;
     }
     if (optBMatch) {
-      if (!currentQuestion) currentQuestion = { question: "", options: ["", "", "", ""], answer: 0, explanation: "" };
+      if (!currentQuestion) currentQuestion = { question: "", options: ["", "", "", ""], answer: 0, explanation: "", part: activePart };
       currentQuestion.options[1] = optBMatch[1].trim();
       continue;
     }
     if (optCMatch) {
-      if (!currentQuestion) currentQuestion = { question: "", options: ["", "", "", ""], answer: 0, explanation: "" };
+      if (!currentQuestion) currentQuestion = { question: "", options: ["", "", "", ""], answer: 0, explanation: "", part: activePart };
       currentQuestion.options[2] = optCMatch[1].trim();
       continue;
     }
     if (optDMatch) {
-      if (!currentQuestion) currentQuestion = { question: "", options: ["", "", "", ""], answer: 0, explanation: "" };
+      if (!currentQuestion) currentQuestion = { question: "", options: ["", "", "", ""], answer: 0, explanation: "", part: activePart };
       currentQuestion.options[3] = optDMatch[1].trim();
       continue;
     }
@@ -90,17 +104,19 @@ export function parseRawExamText(raw: string): { items: ParsedExamItem[]; error:
             `D. ${currentQuestion.options[3] || "N/A"}`
           ],
           answer: currentQuestion.answer,
-          explanation: currentQuestion.explanation
+          explanation: currentQuestion.explanation,
+          part: currentQuestion.part,
+          partName: `Part ${currentQuestion.part}`,
         });
       }
-      currentQuestion = { question: qStartMatch[1]?.trim() || "", options: ["", "", "", ""], answer: 0, explanation: "" };
+      currentQuestion = { question: qStartMatch[1]?.trim() || "", options: ["", "", "", ""], answer: 0, explanation: "", part: activePart };
       continue;
     }
 
     if (currentQuestion && !currentQuestion.options[0]) {
       currentQuestion.question = (currentQuestion.question + " " + line).trim();
     } else if (!currentQuestion) {
-      currentQuestion = { question: line, options: ["", "", "", ""], answer: 0, explanation: "" };
+      currentQuestion = { question: line, options: ["", "", "", ""], answer: 0, explanation: "", part: activePart };
     }
   }
 
@@ -114,7 +130,9 @@ export function parseRawExamText(raw: string): { items: ParsedExamItem[]; error:
         `D. ${currentQuestion.options[3] || "N/A"}`
       ],
       answer: currentQuestion.answer,
-      explanation: currentQuestion.explanation
+      explanation: currentQuestion.explanation,
+      part: currentQuestion.part,
+      partName: `Part ${currentQuestion.part}`,
     });
   }
 

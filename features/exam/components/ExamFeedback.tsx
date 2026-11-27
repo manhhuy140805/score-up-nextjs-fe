@@ -3,7 +3,7 @@
 import React from "react";
 import { StudyMode } from "@/types";
 import { TransformedQuestion } from "../types";
-import { CheckCircle2, AlertCircle, Loader2, Lightbulb, BookOpen } from "lucide-react";
+import { CheckCircle2, AlertCircle, Loader2, Lightbulb, BookOpen, FileText } from "lucide-react";
 import {
   getQuestionDisplayExample,
   getQuestionDisplayExampleVi,
@@ -28,7 +28,9 @@ export function ExamFeedback({
   translatingQuestionIds,
 }: ExamFeedbackProps) {
   const isVocab =
-    activeMode !== "standard_mc" && activeMode !== "standard_mc_practice";
+    activeMode !== "standard_mc" &&
+    activeMode !== "simulation" &&
+    activeMode !== "standard_mc_practice";
   const exampleText = getQuestionDisplayExample(currentQ);
   const exampleViText = getQuestionDisplayExampleVi(currentQ);
   const completedQuestion = getCompletedQuestion(currentQ);
@@ -123,6 +125,19 @@ export function ExamFeedback({
                   <span>Đang tải bản dịch tiếng Việt...</span>
                 </div>
               ) : null}
+            </div>
+          )}
+
+          {/* 3. TRANSCRIPT NẾU CÓ (PART 1-4) */}
+          {currentQ.transcript && (
+            <div className="p-3 sm:p-3.5 rounded-lg bg-slate-50/80 border border-slate-200/80 space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <FileText size={13} className="text-blue-600 shrink-0" />
+                <span>Lời thoại bài nghe (Transcript)</span>
+              </div>
+              <p className="text-xs sm:text-sm italic text-slate-700 leading-relaxed whitespace-pre-line m-0">
+                {currentQ.transcript}
+              </p>
             </div>
           )}
         </div>

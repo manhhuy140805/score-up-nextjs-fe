@@ -281,6 +281,8 @@ export interface ParsedExamExcelItem {
   options: [string, string, string, string];
   answer: number; // 0 (A), 1 (B), 2 (C), 3 (D)
   explanation?: string;
+  part?: number;
+  partName?: string;
 }
 
 /**
@@ -325,6 +327,7 @@ export async function parseExamExcelFile(file: File): Promise<ParsedExamExcelIte
   let optDCol = -1;
   let answerCol = -1;
   let explanationCol = -1;
+  let partCol = -1;
 
   let startRowIdx = 0;
 
@@ -336,8 +339,12 @@ export async function parseExamExcelFile(file: File): Promise<ParsedExamExcelIte
       const key = toSearchKey(cell);
       if (!key) return;
 
+      // 0. Part TOEIC (nếu có cột Part)
+      if (/^(?:part|phan(?:\s*thi)?)$/i.test(key) || /\bpart\b/i.test(key)) {
+        if (partCol === -1) partCol = idx;
+      }
       // 1. Đáp án đúng (kiểm tra trước để không trùng lựa chọn A/B/C/D)
-      if (/(?:dap\s*an\s*dung|correct|key|dap\s*an\s*chinh\s*xac)/i.test(key)) {
+      else if (/(?:dap\s*an\s*dung|correct|key|dap\s*an\s*chinh\s*xac)/i.test(key)) {
         if (answerCol === -1) answerCol = idx;
       }
       // 2. Lựa chọn A
@@ -409,11 +416,20 @@ export async function parseExamExcelFile(file: File): Promise<ParsedExamExcelIte
 
     const explanation = String(row[explanationCol] ?? "").trim();
 
+    let parsedPart: number | undefined;
+    if (partCol !== -1) {
+      const partMatch = String(row[partCol] ?? "").match(/([1-7])/);
+      if (partMatch) {
+        parsedPart = parseInt(partMatch[1], 10);
+      }
+    }
+
     result.push({
       question: cleanQuestion,
       options: [rawOptA, rawOptB, rawOptC, rawOptD],
       answer: answerIndex,
-      explanation: explanation || undefined
+      explanation: explanation || undefined,
+      ...(parsedPart ? { part: parsedPart, partName: `Part ${parsedPart}` } : {}),
     });
   }
 

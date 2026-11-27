@@ -14,6 +14,8 @@ export interface ParsedExamQuestion {
   options: string[];
   answer: number;
   explanation?: string;
+  part?: number;
+  partName?: string;
 }
 
 export type ModuleType = "vocabulary" | "real_exam";

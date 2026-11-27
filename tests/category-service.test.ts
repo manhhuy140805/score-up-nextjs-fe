@@ -70,8 +70,7 @@ describe("categoryService - FE-24 Tests Categories & Filtering", () => {
       const result = await fetchCategories();
 
       assert.ok(Array.isArray(result));
-      assert.equal(result.length, DEFAULT_CATEGORIES.length);
-      assert.equal(result[0].id, DEFAULT_CATEGORIES[0].id);
+      assert.deepEqual(result, DEFAULT_CATEGORIES);
     });
 
     test("should graceful fallback to DEFAULT_CATEGORIES when backend returns empty array", async () => {

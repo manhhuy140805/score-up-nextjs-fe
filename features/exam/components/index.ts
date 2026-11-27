@@ -12,6 +12,7 @@ export * from "./ResultSummaryCard";
 export * from "./ResultQuestionItem";
 export * from "./ExamResultView";
 export * from "./ExamTestConfigModal";
+export * from "./ToeicExamConfigModal";
 export * from "./ExamTestSheetCard";
 export * from "./ExamTestSheetView";
 export * from "./ExamMatchGame";

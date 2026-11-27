@@ -234,19 +234,37 @@ export function useModuleDetail(moduleId: string) {
       `D. ${formData.optD.replace(/^D\.\s*/i, "") || "N/A"}`
     ];
 
+    const resolvedPart =
+      typeof formData.part === "number" && formData.part >= 1 && formData.part <= 7
+        ? formData.part
+        : editingMc.part || 5;
+    const resolvedPartName = formData.partName?.trim() || `Part ${resolvedPart}`;
+
     if (editingMc.id === "new") {
       await addMcQuestionToModule(moduleId, {
         question: formData.question.trim(),
         options,
         answer: formData.answer,
-        explanation: formData.explanation?.trim() || ""
+        explanation: formData.explanation?.trim() || "",
+        part: resolvedPart,
+        partName: resolvedPartName,
+        passageTitle: formData.passageTitle,
+        passage: formData.passage,
+        imageUrl: formData.imageUrl,
+        audioUrl: formData.audioUrl,
       });
     } else {
       await updateMcQuestionInModule(moduleId, editingMc.id, {
         question: formData.question.trim(),
         options,
         answer: formData.answer,
-        explanation: formData.explanation?.trim() || ""
+        explanation: formData.explanation?.trim() || "",
+        part: resolvedPart,
+        partName: resolvedPartName,
+        passageTitle: formData.passageTitle,
+        passage: formData.passage,
+        imageUrl: formData.imageUrl,
+        audioUrl: formData.audioUrl,
       });
     }
 

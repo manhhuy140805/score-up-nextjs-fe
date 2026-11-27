@@ -5,14 +5,7 @@
 import { CategoryItem } from "@/types";
 import { api } from "@/lib/api-client";
 
-export const DEFAULT_CATEGORIES: CategoryItem[] = [
-  { id: "word-form", name: "Word Form (Từ Loại)", icon: "🏷️", description: "Nhận diện danh từ, động từ, tính từ, trạng từ", order: 1 },
-  { id: "grammar", name: "Ngữ pháp TOEIC", icon: "📐", description: "Các chủ điểm ngữ pháp trọng tâm đề thi TOEIC Part 5", order: 2 },
-  { id: "passive-voice", name: "Câu bị động", icon: "🔄", description: "Cấu trúc và bài tập câu bị động thường gặp", order: 3 },
-  { id: "suffix", name: "Đuôi từ loại", icon: "🔤", description: "Quy tắc nhận diện hậu tố từ vựng TOEIC", order: 4 },
-  { id: "vocabulary", name: "Từ vựng TOEIC", icon: "📚", description: "Bộ từ vựng trọng tâm 600+ và 900+ TOEIC", order: 5 },
-  { id: "full-test", name: "Đề thi thử Full Test", icon: "🎯", description: "Đề thi thử mô phỏng thời gian và cấu trúc chuẩn", order: 6 }
-];
+export const DEFAULT_CATEGORIES: CategoryItem[] = [];
 
 /**
  * Lấy toàn bộ danh sách danh mục đề thi từ Backend

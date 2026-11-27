@@ -117,30 +117,17 @@ describe("FE-34: fetchCommunityFolders - GET /community/folders & Resilience Fal
     assert.strictEqual(result[0].name, "Cached Community Folder");
   });
 
-  test("4. Falls back to 5 default seed folders when API fails and cache is empty", async () => {
+  test("4. Falls back to empty array when API fails, cache is empty, and seed folders are cleared", async () => {
     api.get = (async () => {
       throw new AppException("Connection Refused", { status: 500 });
     }) as any;
 
     const result = await fetchCommunityFolders();
-
-    assert.strictEqual(result.length, 5, "Should return 5 default community seed folders");
-    assert.strictEqual(result[0].id, "community_folder_part5");
-    assert.strictEqual(result[1].id, "community_folder_vocab600");
-    assert.strictEqual(result[2].id, "community_folder_collocations");
-    assert.strictEqual(result[3].id, "community_folder_office_biz");
-    assert.strictEqual(result[4].id, "community_folder_advanced_grammar");
+    assert.deepStrictEqual(result, []);
   });
 
-  test("5. getDefaultCommunitySeedFolders returns valid seed folders directly", () => {
+  test("5. getDefaultCommunitySeedFolders returns empty array when seed data is cleared", () => {
     const seeds = getDefaultCommunitySeedFolders();
-    assert.strictEqual(seeds.length, 5);
-    for (const seed of seeds) {
-      assert.ok(seed.id.startsWith("community_folder_"));
-      assert.ok(seed.name);
-      assert.ok(seed.authorName);
-      assert.ok(typeof seed.modulesCount === "number");
-      assert.ok(typeof seed.questionsCount === "number");
-    }
+    assert.deepStrictEqual(seeds, []);
   });
 });
