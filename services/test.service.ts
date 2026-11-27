@@ -43,10 +43,21 @@ export async function fetchTests(
   if (query?.search) params.search = query.search;
 
   try {
-    const response = await api.get<PaginatedTestsResponse>("/tests", { params });
+    const response = await api.get<PaginatedTestsResponse | ToeicTest[]>("/tests", { params });
+
+    const data: ToeicTest[] = Array.isArray(response)
+      ? response
+      : Array.isArray((response as PaginatedTestsResponse)?.data)
+      ? (response as PaginatedTestsResponse).data
+      : [];
+
+    const hasNextPage = Array.isArray(response)
+      ? false
+      : Boolean((response as any)?.hasNextPage || (response as any)?.pagination?.hasNextPage);
+
     return {
-      data: Array.isArray(response?.data) ? response.data : [],
-      hasNextPage: Boolean(response?.hasNextPage),
+      data,
+      hasNextPage,
     };
   } catch (error) {
     console.warn("Failed to fetch tests from backend API:", error);
