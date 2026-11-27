@@ -32,6 +32,73 @@ export interface MascotXpResponse {
 
 const LOCAL_MASCOT_STATS_KEY = "scoreup_mascot_stats";
 export const MASCOT_UPDATED_EVENT = "scoreup:mascot-updated";
+export const MASCOT_STATS_DEFAULT_TTL_MS = 60_000;
+const MASCOT_UNAUTHORIZED_COOLDOWN_MS = 30_000;
+
+interface MascotCacheEntry {
+  tokenKey: string;
+  fetchedAt: number;
+  stats: MascotStatsResponse;
+}
+
+interface FetchDtoCacheEntry {
+  tokenKey: string;
+  fetchedAt: number;
+  dto: MascotStatsResponseDto;
+}
+
+let cachedStatsEntry: MascotCacheEntry | null = null;
+let cachedDtoEntry: FetchDtoCacheEntry | null = null;
+let inFlightStatsRequest: { tokenKey: string; promise: Promise<MascotStatsResponse> } | null = null;
+let inFlightDtoRequest: { tokenKey: string; promise: Promise<MascotStatsResponseDto | null> } | null = null;
+let lastUnauthorizedToken: string | null = null;
+let lastUnauthorizedAt = 0;
+
+export function clearMascotStatsMemoryCache(): void {
+  cachedStatsEntry = null;
+  cachedDtoEntry = null;
+  inFlightStatsRequest = null;
+  inFlightDtoRequest = null;
+  lastUnauthorizedToken = null;
+  lastUnauthorizedAt = 0;
+}
+
+function getCurrentTokenKey(): string {
+  if (typeof window === "undefined") return "ssr";
+  return getAccessToken() || "";
+}
+
+function isTokenInUnauthorizedCooldown(tokenKey: string): boolean {
+  if (!tokenKey || !lastUnauthorizedToken) return false;
+  return (
+    tokenKey === lastUnauthorizedToken &&
+    Date.now() - lastUnauthorizedAt < MASCOT_UNAUTHORIZED_COOLDOWN_MS
+  );
+}
+
+function isUnauthorizedError(err: any): boolean {
+  return err?.status === 401 || err?.code === "UNAUTHORIZED" || err?.code === "SESSION_EXPIRED";
+}
+
+/**
+ * Hợp nhất sự kiện cập nhật XP hoặc MascotStats vào state hiện tại mà không gọi lại API
+ */
+export function applyMascotUpdateToStats(
+  prev: MascotStatsResponse | null,
+  updateData: MascotStatsResponse | MascotXpResponse
+): MascotStatsResponse {
+  if ("companionMood" in updateData) {
+    return normalizeMascotStats(updateData);
+  }
+  const base = prev || getLocalMascotStats() || normalizeMascotStats();
+  return normalizeMascotStats({
+    ...base,
+    companionLevel: updateData.companionLevel || base.companionLevel,
+    currentXp: updateData.currentXp,
+    nextLevelXp: updateData.nextLevelXp || base.nextLevelXp,
+    companionMood: updateData.leveledUp ? "excited" : base.companionMood,
+  });
+}
 
 /**
  * Chuẩn hóa dữ liệu trạng thái linh vật Scory với giá trị mặc định an toàn
@@ -93,26 +160,76 @@ function broadcastMascotUpdate(data: MascotStatsResponse | MascotXpResponse): vo
 /**
  * Lấy thông tin linh vật và chuỗi streak học tập (GET /api/v1/users/me/mascot-stats)
  */
-export async function fetchMascotStats(): Promise<MascotStatsResponseDto | null> {
-  if (typeof window !== "undefined" && !getAccessToken()) {
+export async function fetchMascotStats(options?: {
+  maxAgeMs?: number;
+  forceRefresh?: boolean;
+}): Promise<MascotStatsResponseDto | null> {
+  const tokenKey = getCurrentTokenKey();
+  if (typeof window !== "undefined" && !tokenKey) {
     return null;
   }
-  try {
-    const res = await api.get<MascotStatsResponseDto>("/users/me/mascot-stats");
-    return res;
-  } catch (err: any) {
-    if (err?.status !== 401 && err?.code !== "UNAUTHORIZED") {
-      console.warn("Failed to fetch mascot stats:", err);
+  if (isTokenInUnauthorizedCooldown(tokenKey)) {
+    return null;
+  }
+
+  const maxAgeMs = options?.maxAgeMs ?? 0;
+  if (
+    !options?.forceRefresh &&
+    maxAgeMs > 0 &&
+    cachedDtoEntry &&
+    cachedDtoEntry.tokenKey === tokenKey &&
+    Date.now() - cachedDtoEntry.fetchedAt < maxAgeMs
+  ) {
+    return cachedDtoEntry.dto;
+  }
+
+  if (inFlightDtoRequest && inFlightDtoRequest.tokenKey === tokenKey) {
+    return inFlightDtoRequest.promise;
+  }
+
+  const requestPromise = (async (): Promise<MascotStatsResponseDto | null> => {
+    try {
+      const res = await api.get<MascotStatsResponseDto>("/users/me/mascot-stats");
+      if (lastUnauthorizedToken === tokenKey) {
+        lastUnauthorizedToken = null;
+      }
+      if (res) {
+        cachedDtoEntry = {
+          tokenKey,
+          fetchedAt: Date.now(),
+          dto: res,
+        };
+      }
+      return res;
+    } catch (err: any) {
+      if (isUnauthorizedError(err)) {
+        lastUnauthorizedToken = tokenKey;
+        lastUnauthorizedAt = Date.now();
+      } else {
+        console.warn("Failed to fetch mascot stats:", err);
+      }
+      return null;
     }
-    return null;
-  }
+  })();
+
+  inFlightDtoRequest = { tokenKey, promise: requestPromise };
+  const cleanupDto = () => {
+    if (inFlightDtoRequest?.promise === requestPromise) {
+      inFlightDtoRequest = null;
+    }
+  };
+  requestPromise.then(cleanupDto, cleanupDto);
+  return requestPromise;
 }
 
 /**
  * 1. LẤY TRẠNG THÁI LINH VẬT & CHUỖI NGÀY HỌC (FE-56)
  * Endpoint: GET /api/v1/users/me/mascot-stats
  */
-export async function getMascotStats(): Promise<MascotStatsResponse> {
+export async function getMascotStats(options?: {
+  maxAgeMs?: number;
+  forceRefresh?: boolean;
+}): Promise<MascotStatsResponse> {
   const defaultStats: MascotStatsResponse = {
     currentStreak: 1,
     maxStreak: 1,
@@ -123,37 +240,76 @@ export async function getMascotStats(): Promise<MascotStatsResponse> {
     companionMood: "happy",
   };
 
-  // Khách/chưa đăng nhập: không gọi API yêu cầu JWT
-  if (typeof window !== "undefined" && !getAccessToken()) {
+  const tokenKey = getCurrentTokenKey();
+
+  // Khách/chưa đăng nhập hoặc vừa gặp 401 với cùng token: không gọi API yêu cầu JWT
+  if ((typeof window !== "undefined" && !tokenKey) || isTokenInUnauthorizedCooldown(tokenKey)) {
     const cached = getLocalMascotStats();
     if (cached) return cached;
     saveLocalMascotStats(defaultStats);
     return defaultStats;
   }
 
-  try {
-    const res = await api.get<any>("/users/me/mascot-stats");
-    const data: Partial<MascotStatsResponse> =
-      res && typeof res === "object" && "data" in res ? res.data : res;
-
-    if (data && typeof data.companionLevel === "number") {
-      const normalized = normalizeMascotStats(data);
-      saveLocalMascotStats(normalized);
-      broadcastMascotUpdate(normalized);
-      return normalized;
-    }
-  } catch (err: any) {
-    if (err?.status !== 401 && err?.code !== "UNAUTHORIZED") {
-      console.warn("Backend getMascotStats failed, using local/cached stats:", err);
-    }
+  const maxAgeMs = options?.maxAgeMs ?? 0;
+  if (
+    !options?.forceRefresh &&
+    maxAgeMs > 0 &&
+    cachedStatsEntry &&
+    cachedStatsEntry.tokenKey === tokenKey &&
+    Date.now() - cachedStatsEntry.fetchedAt < maxAgeMs
+  ) {
+    return cachedStatsEntry.stats;
   }
 
-  // Fallback lấy dữ liệu cache từ localStorage nếu offline hoặc API lỗi
-  const cached = getLocalMascotStats();
-  if (cached) return cached;
+  if (inFlightStatsRequest && inFlightStatsRequest.tokenKey === tokenKey) {
+    return inFlightStatsRequest.promise;
+  }
 
-  saveLocalMascotStats(defaultStats);
-  return defaultStats;
+  const requestPromise = (async (): Promise<MascotStatsResponse> => {
+    try {
+      const res = await api.get<any>("/users/me/mascot-stats");
+      const data: Partial<MascotStatsResponse> =
+        res && typeof res === "object" && "data" in res ? res.data : res;
+
+      if (lastUnauthorizedToken === tokenKey) {
+        lastUnauthorizedToken = null;
+      }
+
+      if (data && typeof data.companionLevel === "number") {
+        const normalized = normalizeMascotStats(data);
+        saveLocalMascotStats(normalized);
+        cachedStatsEntry = {
+          tokenKey,
+          fetchedAt: Date.now(),
+          stats: normalized,
+        };
+        return normalized;
+      }
+    } catch (err: any) {
+      if (isUnauthorizedError(err)) {
+        lastUnauthorizedToken = tokenKey;
+        lastUnauthorizedAt = Date.now();
+      } else {
+        console.warn("Backend getMascotStats failed, using local/cached stats:", err);
+      }
+    }
+
+    // Fallback lấy dữ liệu cache từ localStorage nếu offline hoặc API lỗi
+    const cached = getLocalMascotStats();
+    if (cached) return cached;
+
+    saveLocalMascotStats(defaultStats);
+    return defaultStats;
+  })();
+
+  inFlightStatsRequest = { tokenKey, promise: requestPromise };
+  const cleanupStats = () => {
+    if (inFlightStatsRequest?.promise === requestPromise) {
+      inFlightStatsRequest = null;
+    }
+  };
+  requestPromise.then(cleanupStats, cleanupStats);
+  return requestPromise;
 }
 
 /**
@@ -200,6 +356,12 @@ export async function addMascotXp(
         companionMood: data.leveledUp ? "excited" : (prev?.companionMood || "happy"),
       };
       saveLocalMascotStats(updated);
+      cachedStatsEntry = {
+        tokenKey: getCurrentTokenKey(),
+        fetchedAt: Date.now(),
+        stats: updated,
+      };
+      cachedDtoEntry = null;
       broadcastMascotUpdate(data);
       if (typeof amountOrPayload === "object" && amountOrPayload !== null) {
         return res;
@@ -258,6 +420,8 @@ export async function addMascotXp(
   };
 
   saveLocalMascotStats(updatedStats);
+  cachedStatsEntry = null;
+  cachedDtoEntry = null;
   broadcastMascotUpdate(result);
   return result;
 }
@@ -286,5 +450,7 @@ export const mascotService = {
   fetchMascotStats,
   addMascotXp,
   normalizeMascotStats,
+  applyMascotUpdateToStats,
   subscribeMascotUpdates,
+  clearMascotStatsMemoryCache,
 };

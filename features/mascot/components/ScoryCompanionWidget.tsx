@@ -17,6 +17,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { hasToken } from "@/lib/auth-tokens";
 import {
   ContactModal,
   ReportModal,
@@ -26,7 +27,11 @@ import {
 } from "./ScoryActionModals";
 import { LevelUpCelebrationModal } from "./LevelUpCelebrationModal";
 import {
+  MASCOT_STATS_DEFAULT_TTL_MS,
+  applyMascotUpdateToStats,
+  getLocalMascotStats,
   getMascotStats,
+  normalizeMascotStats,
   subscribeMascotUpdates,
   MascotStatsResponse,
 } from "@/services/mascot.service";
@@ -62,24 +67,32 @@ export const ScoryCompanionWidget: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const prevLevelRef = useRef<number | null>(null);
 
-  // Nạp trạng thái linh vật & lắng nghe cập nhật thời gian thực
+  const userId = user?.uid || null;
+  const isExcludedRoute =
+    !pathname ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/exam") ||
+    AUTH_ROUTES.some((route) => pathname.startsWith(route));
+
+  // Nạp trạng thái linh vật (có TTL & in-flight dedupe) và lắng nghe cập nhật từ sự kiện XP
   useEffect(() => {
-    if (
-      !pathname ||
-      pathname.startsWith("/admin") ||
-      pathname.startsWith("/exam") ||
-      AUTH_ROUTES.some((route) => pathname.startsWith(route))
-    ) {
+    if (isExcludedRoute) {
       return;
     }
 
     let isMounted = true;
 
-    getMascotStats().then((data) => {
-      if (!isMounted) return;
-      setStats(data);
-      prevLevelRef.current = data.companionLevel;
-    });
+    if (userId && hasToken()) {
+      getMascotStats({ maxAgeMs: MASCOT_STATS_DEFAULT_TTL_MS }).then((data) => {
+        if (!isMounted) return;
+        setStats(data);
+        prevLevelRef.current = data.companionLevel;
+      });
+    } else {
+      const localStats = getLocalMascotStats() || normalizeMascotStats();
+      setStats(localStats);
+      prevLevelRef.current = localStats.companionLevel;
+    }
 
     const unsubscribe = subscribeMascotUpdates((updateData) => {
       if (!isMounted) return;
@@ -93,16 +106,14 @@ export const ScoryCompanionWidget: React.FC = () => {
         setIsLevelUpModalOpen(true);
       }
 
-      getMascotStats().then((fresh) => {
-        if (isMounted) setStats(fresh);
-      });
+      setStats((prev) => applyMascotUpdateToStats(prev, updateData));
     });
 
     return () => {
       isMounted = false;
       unsubscribe();
     };
-  }, [user]);
+  }, [userId, isExcludedRoute]);
 
   // Chỉ hiển thị câu chào ở lần đầu vào trang, nếu người dùng đã tắt thì không hiển thị lại
   useEffect(() => {
