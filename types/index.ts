@@ -123,6 +123,7 @@ export interface ToeicTest {
   lessonType?: string;
   testType?: string;
   difficulty?: string;
+  totalQuestions?: number;
   questions: Question[];
   authorId?: string;
   authorName?: string;

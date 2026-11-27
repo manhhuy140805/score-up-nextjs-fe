@@ -24,7 +24,7 @@ export default function TestCard({
   const isVocab = isVocabularyTest(test);
 
   const displayTitle = cleanExamTitle(test.title);
-  const questionCount = test.questions?.length || 0;
+  const questionCount = test.totalQuestions ?? test.questions?.length ?? 0;
   const subtopic = test.subtopic?.trim() || "";
   const lowerTitle = test.title.toLowerCase();
 
