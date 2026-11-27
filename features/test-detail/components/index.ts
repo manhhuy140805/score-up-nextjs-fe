@@ -1,4 +1,6 @@
 export { default as TestDetailHeader } from "./TestDetailHeader";
+export { default as TestDetailHeroBanner } from "./TestDetailHeroBanner";
+export { default as VocabDetailHeader } from "./VocabDetailHeader";
 export { default as TestDetailInfoBanner } from "./TestDetailInfoBanner";
 export { default as PartStructureMatrix } from "./PartStructureMatrix";
 export { default as TestDetailAdminToolbar } from "./TestDetailAdminToolbar";

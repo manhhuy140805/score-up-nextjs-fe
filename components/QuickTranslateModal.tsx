@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { translateText, MAX_TRANSLATE_LENGTH } from "@/services/translation.service";
+import { playSpeechAudio, stopSpeechAudio } from "@/features/exam/utils/speech";
 
 export interface QuickTranslateModalProps {
   isOpen: boolean;
@@ -36,7 +37,7 @@ export function QuickTranslateModal({
   const [isCopied, setIsCopied] = useState<boolean>(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Sync initial props when opened
+  // Sync initial props when opened and stop active speech when closed/unmounted
   useEffect(() => {
     if (isOpen) {
       if (initialText) {
@@ -45,7 +46,12 @@ export function QuickTranslateModal({
       setFromLang(initialFrom);
       setToLang(initialTo);
       setTimeout(() => textareaRef.current?.focus(), 50);
+    } else {
+      stopSpeechAudio();
     }
+    return () => {
+      stopSpeechAudio();
+    };
   }, [isOpen, initialText, initialFrom, initialTo]);
 
   // Escape key listener to close modal
@@ -128,12 +134,8 @@ export function QuickTranslateModal({
 
   // Text-to-speech handler
   const handleSpeak = (text: string, lang: string) => {
-    if (!text.trim() || typeof window === "undefined" || !window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = lang === "vi" ? "vi-VN" : "en-US";
-    utterance.rate = 0.95;
-    window.speechSynthesis.speak(utterance);
+    if (!text.trim()) return;
+    playSpeechAudio(text, lang === "vi" ? "vi-VN" : "en-US", 0.95);
   };
 
   if (!isOpen) return null;

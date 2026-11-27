@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { ScoryAvatar } from "./ScoryAvatar";
 import { ScoryEmotion, ScorySize } from "../types";
 import { Sparkles, Play, Volume2, VolumeX, Zap, Flame, Trophy } from "lucide-react";
 import {
+  MASCOT_STATS_DEFAULT_TTL_MS,
+  applyMascotUpdateToStats,
   getMascotStats,
   addMascotXp,
   subscribeMascotUpdates,
@@ -188,10 +190,15 @@ export const ScoryShowcase: React.FC = () => {
     xpGained?: number;
   }>({ newLevel: 1, streak: 1 });
 
+  const soundEnabledRef = useRef(soundEnabled);
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+
   useEffect(() => {
     let isMounted = true;
 
-    getMascotStats().then((data) => {
+    getMascotStats({ maxAgeMs: MASCOT_STATS_DEFAULT_TTL_MS }).then((data) => {
       if (!isMounted) return;
       setStats(data);
       if (data.companionMood && data.companionMood !== "idle") {
@@ -209,20 +216,18 @@ export const ScoryShowcase: React.FC = () => {
           xpGained: updateData.addedXp,
         }));
         setIsLevelUpModalOpen(true);
-        if (soundEnabled) playWebAudioChime("excited");
+        if (soundEnabledRef.current) playWebAudioChime("excited");
         setSelectedEmotion("excited");
       }
 
-      getMascotStats().then((fresh) => {
-        if (isMounted) setStats(fresh);
-      });
+      setStats((prev) => applyMascotUpdateToStats(prev, updateData));
     });
 
     return () => {
       isMounted = false;
       unsubscribe();
     };
-  }, [soundEnabled]);
+  }, []);
 
   const handleEarnXp = async (amount: number, action: string) => {
     if (isAddingXp) return;

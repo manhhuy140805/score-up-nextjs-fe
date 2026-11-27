@@ -150,7 +150,14 @@ export function ExamHeader({
   const isTimeRunningLow = isSimulationMode && timeLeft < 180;
 
   // Determine short mode label and icon matching Quizlet header
-  const isVocab = testData?.moduleType === "vocabulary" || testData?.categoryType !== "part5-mc";
+  const isRealExam =
+    testData?.moduleType === "real_exam" ||
+    testData?.categoryType === "part5-mc" ||
+    testData?.categoryType === "full-test" ||
+    activeMode === "standard_mc" ||
+    activeMode === "standard_mc_practice" ||
+    activeMode === "simulation";
+  const isVocab = testData?.moduleType === "vocabulary" || !isRealExam;
 
   const getModeShortLabel = () => {
     if (activeMode === "flashcard") return "Thẻ ghi nhớ";
@@ -160,7 +167,7 @@ export function ExamHeader({
     if (activeMode.startsWith("meaning_essay")) return "Tự luận";
     if (activeMode.startsWith("meaning_mc")) return "Học & Luyện tập";
     if (activeMode === "standard_mc_practice") return "Luyện tập";
-    if (activeMode === "standard_mc" || isSimulationMode) return "Kiểm tra";
+    if (activeMode === "simulation" || activeMode === "standard_mc" || isSimulationMode) return "Thi thử TOEIC";
     return MODE_LABELS[activeMode as StudyMode] || "Kiểm tra";
   };
 
@@ -404,9 +411,9 @@ export function ExamHeader({
 
                     <button
                       type="button"
-                      onClick={() => handleSwitchMode("standard_mc")}
+                      onClick={() => handleSwitchMode("simulation")}
                       className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
-                        activeMode === "standard_mc" || isSimulationMode
+                        activeMode === "simulation" || activeMode === "standard_mc" || isSimulationMode
                           ? "bg-blue-50 text-[var(--color-primary)] font-bold"
                           : "text-slate-700 hover:bg-slate-100"
                       }`}
@@ -415,7 +422,7 @@ export function ExamHeader({
                         <Clock size={14} className="text-amber-600" />
                         <span>Thi thử tính giờ (Real Exam)</span>
                       </div>
-                      {(activeMode === "standard_mc" || isSimulationMode) && (
+                      {(activeMode === "simulation" || activeMode === "standard_mc" || isSimulationMode) && (
                         <Check size={14} className="text-blue-600" />
                       )}
                     </button>

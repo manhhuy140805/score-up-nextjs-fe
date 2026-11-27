@@ -204,19 +204,24 @@ export function transformQuestionsForMode(
     });
   }
 
-  // 9. TRẮC NGHIỆM PART 5 TIÊU CHUẨN (THI THỬ HOẶC LUYỆN TẬP)
-  if (mode === "standard_mc" || mode === "standard_mc_practice") {
-    return rawQuestions.map((q) => ({
-      ...q,
-      displayPrompt: q.question,
-      targetWord: q.word || q.question,
-      partLabel: q.partName || "Part 5",
-      options: q.options || [],
-      answer: q.answer !== undefined ? q.answer : 0,
-      explanation:
-        q.explanation ||
-        `Đáp án đúng là ${["A", "B", "C", "D"][q.answer || 0]}.`,
-    }));
+  // 9. TRẮC NGHIỆM TOEIC TIÊU CHUẨN (THI THỬ / MÔ PHỎNG / LUYỆN TẬP PART 1-7)
+  if (mode === "standard_mc" || mode === "standard_mc_practice" || mode === "simulation") {
+    return rawQuestions.map((q) => {
+      const resolvedPart = typeof q.part === "number" && q.part >= 1 && q.part <= 7 ? q.part : 5;
+      return {
+        ...q,
+        part: resolvedPart,
+        partName: q.partName || `Part ${resolvedPart}`,
+        displayPrompt: q.question,
+        targetWord: q.word || q.question,
+        partLabel: q.partName || `Part ${resolvedPart}`,
+        options: q.options || [],
+        answer: q.answer !== undefined ? q.answer : 0,
+        explanation:
+          q.explanation ||
+          `Đáp án đúng là ${["A", "B", "C", "D"][q.answer || 0]}.`,
+      };
+    });
   }
 
   // 10. NGHE CHÉP CHÍNH TẢ (DICTATION)

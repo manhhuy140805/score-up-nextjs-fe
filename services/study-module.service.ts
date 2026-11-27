@@ -75,6 +75,14 @@ export interface CreateMcQuestionPayload {
   options: string[];
   answer: number;
   explanation?: string;
+  part?: number;
+  partName?: string;
+  groupId?: string;
+  passage?: string;
+  passageTitle?: string;
+  imageUrl?: string;
+  audioUrl?: string;
+  transcript?: string | null;
 }
 
 export interface UpdateMcQuestionPayload {
@@ -82,6 +90,14 @@ export interface UpdateMcQuestionPayload {
   options?: string[];
   answer?: number;
   explanation?: string;
+  part?: number;
+  partName?: string;
+  groupId?: string;
+  passage?: string;
+  passageTitle?: string;
+  imageUrl?: string;
+  audioUrl?: string;
+  transcript?: string | null;
 }
 
 export interface CreateStudyModulePayload {
@@ -180,10 +196,22 @@ export function normalizeStudyModule(raw: any): UserStudyModule {
   }
 
   if (Array.isArray(raw.mcQuestions)) {
-    normalized.mcQuestions = raw.mcQuestions.map((q: any, idx: number) => ({
-      ...q,
-      id: q?.id !== undefined && q?.id !== null ? String(q.id) : `mc_${idx + 1}`,
-    }));
+    normalized.mcQuestions = raw.mcQuestions.map((q: any, idx: number) => {
+      const partNum =
+        typeof q?.part === "number" && q.part >= 1 && q.part <= 7 ? q.part : undefined;
+      return {
+        ...q,
+        id: q?.id !== undefined && q?.id !== null ? String(q.id) : `mc_${idx + 1}`,
+        ...(partNum !== undefined ? { part: partNum } : {}),
+        ...(q?.partName ? { partName: String(q.partName) } : {}),
+        ...(q?.groupId ? { groupId: String(q.groupId) } : {}),
+        ...(q?.passage ? { passage: String(q.passage) } : {}),
+        ...(q?.passageTitle ? { passageTitle: String(q.passageTitle) } : {}),
+        ...(q?.imageUrl ? { imageUrl: String(q.imageUrl) } : {}),
+        ...(q?.audioUrl ? { audioUrl: String(q.audioUrl) } : {}),
+        ...(q?.transcript !== undefined ? { transcript: q.transcript } : {}),
+      };
+    });
   }
 
   const byLevel = extractReadingArticlesMap(raw);
@@ -714,9 +742,18 @@ export async function saveStudyModuleReadingArticleApi(
   };
 
   try {
+    const cleanSummary = articleWithLevel.summary?.trim();
     const payload = {
-      readingArticle: articleWithLevel,
       level,
+      article: {
+        title: (articleWithLevel.title || "").trim(),
+        content: (articleWithLevel.content || "").trim(),
+        targetWords: Array.isArray(articleWithLevel.targetWords)
+          ? articleWithLevel.targetWords
+          : [],
+        ...(cleanSummary ? { summary: cleanSummary } : {}),
+        ...(articleWithLevel.generatedBy ? { generatedBy: articleWithLevel.generatedBy } : {}),
+      },
     };
     await api.put(`/study-modules/${encodeURIComponent(cleanId)}/reading-articles`, payload);
     return true;
@@ -894,6 +931,18 @@ export async function addMcQuestionToModuleApi(
     answer: typeof payload.answer === "number" ? payload.answer : 0,
     explanation: payload.explanation?.trim() || "",
   };
+  if (typeof payload.part === "number" && payload.part >= 1 && payload.part <= 7) {
+    body.part = payload.part;
+    body.partName = payload.partName?.trim() || `Part ${payload.part}`;
+  } else if (payload.partName?.trim()) {
+    body.partName = payload.partName.trim();
+  }
+  if (payload.groupId?.trim()) body.groupId = payload.groupId.trim();
+  if (payload.passage?.trim()) body.passage = payload.passage.trim();
+  if (payload.passageTitle?.trim()) body.passageTitle = payload.passageTitle.trim();
+  if (payload.imageUrl?.trim()) body.imageUrl = payload.imageUrl.trim();
+  if (payload.audioUrl?.trim()) body.audioUrl = payload.audioUrl.trim();
+  if (payload.transcript !== undefined) body.transcript = payload.transcript;
 
   try {
     await api.post(`/study-modules/${encodeURIComponent(cleanId)}/questions`, body);
@@ -922,6 +971,19 @@ export async function updateMcQuestionInModuleApi(
   if (payload.options !== undefined) body.options = payload.options;
   if (payload.answer !== undefined) body.answer = payload.answer;
   if (payload.explanation !== undefined) body.explanation = payload.explanation.trim();
+  if (typeof payload.part === "number" && payload.part >= 1 && payload.part <= 7) {
+    body.part = payload.part;
+    if (payload.partName === undefined) {
+      body.partName = `Part ${payload.part}`;
+    }
+  }
+  if (payload.partName !== undefined) body.partName = payload.partName.trim();
+  if (payload.groupId !== undefined) body.groupId = payload.groupId;
+  if (payload.passage !== undefined) body.passage = payload.passage;
+  if (payload.passageTitle !== undefined) body.passageTitle = payload.passageTitle;
+  if (payload.imageUrl !== undefined) body.imageUrl = payload.imageUrl;
+  if (payload.audioUrl !== undefined) body.audioUrl = payload.audioUrl;
+  if (payload.transcript !== undefined) body.transcript = payload.transcript;
 
   try {
     await api.put(
@@ -980,7 +1042,20 @@ export async function addBatchQuestionsToModuleApi(
           ? q.answer
           : 0;
       const explanation = q.explanation?.trim() || "";
-      return { question, options, answer, explanation };
+      const item: CreateMcQuestionPayload = { question, options, answer, explanation };
+      if (typeof q.part === "number" && q.part >= 1 && q.part <= 7) {
+        item.part = q.part;
+        item.partName = q.partName?.trim() || `Part ${q.part}`;
+      } else if (q.partName?.trim()) {
+        item.partName = q.partName.trim();
+      }
+      if (q.groupId?.trim()) item.groupId = q.groupId.trim();
+      if (q.passage?.trim()) item.passage = q.passage.trim();
+      if (q.passageTitle?.trim()) item.passageTitle = q.passageTitle.trim();
+      if (q.imageUrl?.trim()) item.imageUrl = q.imageUrl.trim();
+      if (q.audioUrl?.trim()) item.audioUrl = q.audioUrl.trim();
+      if (q.transcript !== undefined) item.transcript = q.transcript;
+      return item;
     })
     .filter((q) => q.question.length > 0 && q.options.length >= 2);
 

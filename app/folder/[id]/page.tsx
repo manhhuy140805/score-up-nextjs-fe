@@ -42,12 +42,14 @@ import { CreateModuleModal } from "@/features/my-space/components/CreateModuleMo
 import { CreateFolderModal } from "@/features/my-space/components/CreateFolderModal";
 import { CreateModuleFormData, CreateFolderFormData } from "@/features/my-space/types";
 import { parseRawVocabText, parseRawExamQuestions } from "@/features/my-space/utils/parser";
+import { buildToeicExamUrl } from "@/features/test-detail/utils/toeicExamHelpers";
 import { TestGrid } from "@/features/test-library";
 import {
   UserFolder,
   UserStudyModule,
   ToeicTest,
   StudyMode,
+  ToeicExamConfig,
   ALL_VOCAB_STUDY_MODES,
   ALL_REAL_EXAM_STUDY_MODES
 } from "@/types";
@@ -342,9 +344,25 @@ function FolderDetailContent({ params }: { params: Promise<{ id: string }> }) {
     setIsCountModalOpen(true);
   };
 
-  const handleConfirmStudy = (testId: string, limit: number | null, studyMode: StudyMode) => {
+  const handleConfirmStudy = (
+    testId: string,
+    limit: number | null,
+    studyMode: StudyMode,
+    toeicConfig?: ToeicExamConfig & { allAvailableParts?: number[] }
+  ) => {
     setIsCountModalOpen(false);
     const mId = testId.replace("custom_module_test_", "");
+
+    if (toeicConfig) {
+      router.push(
+        buildToeicExamUrl(testId, toeicConfig, {
+          allAvailableParts: toeicConfig.allAvailableParts,
+          folderId,
+          moduleId: mId,
+        })
+      );
+      return;
+    }
 
     if (studyMode === "meaning_mc_bilingual" || (studyMode as string) === "learn") {
       router.push(`/test/${encodeURIComponent(mId)}/learn`);

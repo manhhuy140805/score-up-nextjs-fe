@@ -8,17 +8,18 @@ import StudyModesSection, {
   StudyModesSectionProps,
 } from "../components/StudyModesSection";
 
-describe("FE-71: Detail — Chuẩn hóa 5 Phương thức Luyện tập (StudyModesSection) & Flow chuyển trang", () => {
+describe("FE-71: Detail — Chuẩn hóa 6 Phương thức Luyện tập (StudyModesSection) & Flow chuyển trang", () => {
   describe("1. STANDARDIZED_STUDY_MODES Configuration & Metadata", () => {
-    test("must contain exactly 5 standardized study modes", () => {
-      assert.strictEqual(STANDARDIZED_STUDY_MODES.length, 5);
+    test("must contain exactly 6 standardized study modes matching reference design", () => {
+      assert.strictEqual(STANDARDIZED_STUDY_MODES.length, 6);
       const modes = STANDARDIZED_STUDY_MODES.map((m) => m.mode);
       assert.deepStrictEqual(modes, [
         "flashcard",
         "learn",
-        "match",
-        "test",
         "reading",
+        "dictation",
+        "meaning_essay_en_vi",
+        "test",
       ]);
     });
 
@@ -32,24 +33,42 @@ describe("FE-71: Detail — Chuẩn hóa 5 Phương thức Luyện tập (StudyM
       assert.ok(mode.description.includes("Lật thẻ 2 chiều"));
     });
 
-    test("Learn mode (Học) configuration meets spec", () => {
+    test("Learn mode (Học & Luyện tập) configuration meets spec", () => {
       const mode = STANDARDIZED_STUDY_MODES.find((m) => m.mode === "learn");
       assert.ok(mode);
-      assert.strictEqual(mode.title, "Học");
+      assert.strictEqual(mode.title, "Học & Luyện tập");
       assert.strictEqual(mode.subtitle, "Ghi nhớ thích ứng");
-      assert.strictEqual(mode.badge, "Thích ứng");
+      assert.strictEqual(mode.badge, "Phổ biến");
       assert.strictEqual(mode.route, "/test/[id]/learn");
       assert.ok(mode.description.includes("Quizlet Learn") || mode.description.includes("thích ứng"));
     });
 
-    test("Match mode (Ghép thẻ) configuration meets spec", () => {
-      const mode = STANDARDIZED_STUDY_MODES.find((m) => m.mode === "match");
+    test("Reading mode (Đọc hiểu ngữ cảnh) configuration meets spec", () => {
+      const mode = STANDARDIZED_STUDY_MODES.find((m) => m.mode === "reading");
       assert.ok(mode);
-      assert.strictEqual(mode.title, "Ghép thẻ");
-      assert.strictEqual(mode.subtitle, "Nối từ với nghĩa");
-      assert.strictEqual(mode.badge, "Phản xạ");
-      assert.strictEqual(mode.route, "/exam/[id]?mode=match");
-      assert.ok(mode.description.includes("Nối từ vựng"));
+      assert.strictEqual(mode.title, "Đọc hiểu ngữ cảnh");
+      assert.strictEqual(mode.subtitle, "Bài đọc tra từ tức thì");
+      assert.strictEqual(mode.badge, "Ngữ cảnh");
+      assert.strictEqual(mode.route, "/test/[id]/reading");
+      assert.ok(mode.description.includes("Đọc bài viết"));
+    });
+
+    test("Dictation mode (Luyện chính tả) configuration meets spec", () => {
+      const mode = STANDARDIZED_STUDY_MODES.find((m) => m.mode === "dictation");
+      assert.ok(mode);
+      assert.strictEqual(mode.title, "Luyện chính tả");
+      assert.strictEqual(mode.subtitle, "Nghe phát âm & gõ");
+      assert.strictEqual(mode.badge, "Luyện nghe");
+      assert.strictEqual(mode.route, "/exam/[id]?mode=dictation");
+    });
+
+    test("Essay mode (Tự luận (Viết)) configuration meets spec", () => {
+      const mode = STANDARDIZED_STUDY_MODES.find((m) => m.mode === "meaning_essay_en_vi");
+      assert.ok(mode);
+      assert.strictEqual(mode.title, "Tự luận (Viết)");
+      assert.strictEqual(mode.subtitle, "Gõ từ nhớ sâu");
+      assert.strictEqual(mode.badge, "Ghi nhớ sâu");
+      assert.strictEqual(mode.route, "/exam/[id]?mode=meaning_essay_en_vi");
     });
 
     test("Test mode (Kiểm tra) configuration meets spec", () => {
@@ -60,16 +79,6 @@ describe("FE-71: Detail — Chuẩn hóa 5 Phương thức Luyện tập (StudyM
       assert.strictEqual(mode.badge, "Đánh giá");
       assert.strictEqual(mode.route, "/exam/[id]?mode=test");
       assert.ok(mode.description.includes("Bài test"));
-    });
-
-    test("Reading mode (Luyện đọc) configuration meets spec", () => {
-      const mode = STANDARDIZED_STUDY_MODES.find((m) => m.mode === "reading");
-      assert.ok(mode);
-      assert.strictEqual(mode.title, "Luyện đọc");
-      assert.strictEqual(mode.subtitle, "Bài đọc tra từ tức thì");
-      assert.strictEqual(mode.badge, "Ngữ cảnh");
-      assert.strictEqual(mode.route, "/test/[id]/reading");
-      assert.ok(mode.description.includes("Đọc bài viết"));
     });
   });
 
@@ -82,6 +91,17 @@ describe("FE-71: Detail — Chuẩn hóa 5 Phương thức Luyện tập (StudyM
     test("routes Learn to /test/[id]/learn", () => {
       const url = getStudyModeRoute("mod-123", "learn");
       assert.strictEqual(url, "/test/mod-123/learn");
+    });
+
+    test("routes Dictation and Meaning Essay to /exam/[id] with mode", () => {
+      assert.strictEqual(
+        getStudyModeRoute("mod-123", "dictation"),
+        "/exam/mod-123?mode=dictation"
+      );
+      assert.strictEqual(
+        getStudyModeRoute("mod-123", "meaning_essay_en_vi"),
+        "/exam/mod-123?mode=meaning_essay_en_vi"
+      );
     });
 
     test("routes Match to /exam/[id]?mode=match", () => {
@@ -151,7 +171,7 @@ describe("FE-71: Detail — Chuẩn hóa 5 Phương thức Luyện tập (StudyM
       assert.strictEqual(result, null);
     });
 
-    test("renders section when totalItems > 0 with default title and 5 mode cards", () => {
+    test("renders section when totalItems > 0 with default title and 6 mode cards", () => {
       const props: StudyModesSectionProps = {
         totalItems: 29,
         onSelectMode: () => {},
@@ -170,10 +190,10 @@ describe("FE-71: Detail — Chuẩn hóa 5 Phương thức Luyện tập (StudyM
       const children = React.Children.toArray(rendered.props.children);
       assert.strictEqual(children.length, 2);
 
-      // Verify grid of 5 cards
+      // Verify grid of 6 cards
       const grid = children[1] as React.ReactElement<{ children: React.ReactNode[] }>;
       const cards = React.Children.toArray(grid.props.children);
-      assert.strictEqual(cards.length, 5);
+      assert.strictEqual(cards.length, 6);
     });
 
     test("clicking mode card invokes onSelectMode with expected mode identifier", () => {
@@ -195,21 +215,20 @@ describe("FE-71: Detail — Chuẩn hóa 5 Phương thức Luyện tập (StudyM
         onClick: () => void;
       }>[];
 
-      // Click card 0 (flashcard)
       cards[0].props.onClick();
       assert.strictEqual(selectedModes[0], "flashcard");
 
-      // Click card 1 (learn)
       cards[1].props.onClick();
       assert.strictEqual(selectedModes[1], "learn");
 
-      // Click card 2 (match)
       cards[2].props.onClick();
-      assert.strictEqual(selectedModes[2], "match");
+      assert.strictEqual(selectedModes[2], "reading");
 
-      // Click card 4 (reading)
+      cards[3].props.onClick();
+      assert.strictEqual(selectedModes[3], "dictation");
+
       cards[4].props.onClick();
-      assert.strictEqual(selectedModes[3], "reading");
+      assert.strictEqual(selectedModes[4], "meaning_essay_en_vi");
     });
 
     test("clicking Test card invokes onOpenTestConfigModal when provided", () => {
@@ -238,8 +257,8 @@ describe("FE-71: Detail — Chuẩn hóa 5 Phương thức Luyện tập (StudyM
         onClick: () => void;
       }>[];
 
-      // Card 3 is Test mode
-      cards[3].props.onClick();
+      // Card 5 is Test mode
+      cards[5].props.onClick();
       assert.strictEqual(isConfigModalOpened, true);
       assert.strictEqual(selectedMode, null, "Should directly open test modal instead of onSelectMode");
     });
@@ -266,8 +285,8 @@ describe("FE-71: Detail — Chuẩn hóa 5 Phương thức Luyện tập (StudyM
         onClick: () => void;
       }>[];
 
-      // Card 3 is Test mode
-      cards[3].props.onClick();
+      // Card 5 is Test mode
+      cards[5].props.onClick();
       assert.strictEqual(selectedMode, "test");
     });
 

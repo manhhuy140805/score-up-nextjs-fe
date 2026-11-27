@@ -4,6 +4,7 @@ import { Plus, Edit, X, Check, Sparkles } from "lucide-react";
 import { McQuestionItem } from "@/types";
 import { McFormData } from "../types";
 import { generateDistractorsViaAi } from "@/services/ai.service";
+import { TOEIC_PART_META } from "@/features/test-detail/utils/toeicExamHelpers";
 
 interface McQuestionModalProps {
   editingMc: McQuestionItem | null;
@@ -23,6 +24,12 @@ export function McQuestionModal({
   const [optC, setOptC] = useState("");
   const [optD, setOptD] = useState("");
   const [answer, setAnswer] = useState<number>(0);
+  const [part, setPart] = useState<number>(5);
+  const [passageTitle, setPassageTitle] = useState("");
+  const [passage, setPassage] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [audioUrl, setAudioUrl] = useState("");
+  const [showAdvancedMedia, setShowAdvancedMedia] = useState(false);
   const [explanation, setExplanation] = useState("");
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
 
@@ -37,6 +44,12 @@ export function McQuestionModal({
       setOptC(editingMc.options[2]?.replace(/^C\.\s*/i, "") || "");
       setOptD(editingMc.options[3]?.replace(/^D\.\s*/i, "") || "");
       setAnswer(editingMc.answer || 0);
+      setPart(typeof editingMc.part === "number" && editingMc.part >= 1 && editingMc.part <= 7 ? editingMc.part : 5);
+      setPassageTitle(editingMc.passageTitle || "");
+      setPassage(editingMc.passage || "");
+      setImageUrl(editingMc.imageUrl || "");
+      setAudioUrl(editingMc.audioUrl || "");
+      setShowAdvancedMedia(Boolean(editingMc.passage || editingMc.imageUrl || editingMc.audioUrl));
       setExplanation(editingMc.explanation || "");
     }
   }
@@ -54,6 +67,12 @@ export function McQuestionModal({
       optC: optC.trim(),
       optD: optD.trim(),
       answer,
+      part,
+      partName: `Part ${part}`,
+      passageTitle: passageTitle.trim() || undefined,
+      passage: passage.trim() || undefined,
+      imageUrl: imageUrl.trim() || undefined,
+      audioUrl: audioUrl.trim() || undefined,
       explanation: explanation.trim()
     });
   };
@@ -168,19 +187,106 @@ export function McQuestionModal({
               <input type="text" value={optD} onChange={(e) => setOptD(e.target.value)} className="positivus-input" style={{ width: "100%", padding: "6px", boxSizing: "border-box" }} />
             </div>
           </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "10px" }}>
+            <div>
+              <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "4px" }}>Phần thi (TOEIC Part):</label>
+              <select
+                value={part}
+                onChange={(e) => setPart(Number(e.target.value))}
+                className="positivus-input"
+                style={{ width: "100%", padding: "6px", boxSizing: "border-box" }}
+              >
+                {TOEIC_PART_META.map((meta) => (
+                  <option key={meta.part} value={meta.part}>
+                    Part {meta.part}: {meta.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "4px" }}>Đáp án đúng:</label>
+              <select
+                value={answer}
+                onChange={(e) => setAnswer(Number(e.target.value))}
+                className="positivus-input"
+                style={{ width: "100%", padding: "6px", boxSizing: "border-box" }}
+              >
+                <option value={0}>Đáp án A</option>
+                <option value={1}>Đáp án B</option>
+                <option value={2}>Đáp án C</option>
+                <option value={3}>Đáp án D</option>
+              </select>
+            </div>
+          </div>
+
           <div style={{ marginBottom: "10px" }}>
-            <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "4px" }}>Đáp án đúng:</label>
-            <select
-              value={answer}
-              onChange={(e) => setAnswer(Number(e.target.value))}
-              className="positivus-input"
-              style={{ width: "100%", padding: "6px", boxSizing: "border-box" }}
+            <button
+              type="button"
+              onClick={() => setShowAdvancedMedia((prev) => !prev)}
+              style={{
+                fontSize: "0.76rem",
+                fontWeight: 700,
+                color: "#0B2F64",
+                background: "transparent",
+                border: "none",
+                padding: 0,
+                cursor: "pointer",
+                textDecoration: "underline",
+              }}
             >
-              <option value={0}>Đáp án A</option>
-              <option value={1}>Đáp án B</option>
-              <option value={2}>Đáp án C</option>
-              <option value={3}>Đáp án D</option>
-            </select>
+              {showAdvancedMedia ? "Ẩn đoạn văn / Audio / Hình ảnh" : "+ Thêm đoạn văn / Audio / Hình ảnh (Part 1-4, 6, 7)"}
+            </button>
+
+            {showAdvancedMedia && (
+              <div style={{ marginTop: "8px", padding: "10px", borderRadius: "8px", backgroundColor: "#F8FAFC", border: "1px solid #E2E8F0", display: "grid", gap: "8px" }}>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: "3px" }}>Tiêu đề đoạn văn (nếu có):</label>
+                  <input
+                    type="text"
+                    value={passageTitle}
+                    onChange={(e) => setPassageTitle(e.target.value)}
+                    placeholder="Ví dụ: Email / Notice / Questions 147-150"
+                    className="positivus-input"
+                    style={{ width: "100%", padding: "6px", boxSizing: "border-box" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: "3px" }}>Đoạn văn đọc hiểu (Part 6, 7):</label>
+                  <textarea
+                    rows={3}
+                    value={passage}
+                    onChange={(e) => setPassage(e.target.value)}
+                    placeholder="Dán nội dung đoạn văn hoặc thư tín..."
+                    className="positivus-input"
+                    style={{ width: "100%", padding: "6px", boxSizing: "border-box" }}
+                  />
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: "3px" }}>URL Hình ảnh:</label>
+                    <input
+                      type="text"
+                      value={imageUrl}
+                      onChange={(e) => setImageUrl(e.target.value)}
+                      placeholder="https://..."
+                      className="positivus-input"
+                      style={{ width: "100%", padding: "6px", boxSizing: "border-box" }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: "3px" }}>URL Audio:</label>
+                    <input
+                      type="text"
+                      value={audioUrl}
+                      onChange={(e) => setAudioUrl(e.target.value)}
+                      placeholder="https://..."
+                      className="positivus-input"
+                      style={{ width: "100%", padding: "6px", boxSizing: "border-box" }}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
           <div style={{ marginBottom: "16px" }}>
             <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "4px" }}>Lời giải thích chi tiết:</label>

@@ -224,8 +224,8 @@ describe("adminCategories - FE-19 Admin Quản lý & Đồng bộ Danh mục Đ�
       const result = await syncDefaultCategories();
 
       assert.equal(capturedUrl, "/categories/sync-defaults");
-      assert.equal(result.success, 6);
-      assert.equal(result.total, 6);
+      assert.equal(result.success, DEFAULT_CATEGORIES.length);
+      assert.equal(result.total, DEFAULT_CATEGORIES.length);
     });
 
     test("should handle envelope response { success: 6, total: 6 } or { count: 6 }", async () => {
@@ -235,17 +235,21 @@ describe("adminCategories - FE-19 Admin Quản lý & Đồng bộ Danh mục Đ�
 
       const result = await syncDefaultCategories();
       assert.equal(result.success, 6);
-      assert.equal(result.total, 6);
+      assert.equal(result.total, DEFAULT_CATEGORIES.length);
     });
 
     test("should handle envelope response with data array { data: CategoryItem[] }", async () => {
+      const sampleCategories = [
+        { id: "c1", name: "Cat 1", icon: "Book", description: "", order: 1 },
+        { id: "c2", name: "Cat 2", icon: "Book", description: "", order: 2 },
+      ];
       api.post = (async () => {
-        return { data: DEFAULT_CATEGORIES.slice(0, 4) };
+        return { data: sampleCategories };
       }) as any;
 
       const result = await syncDefaultCategories();
-      assert.equal(result.success, 4);
-      assert.equal(result.total, 6);
+      assert.equal(result.success, 2);
+      assert.equal(result.total, DEFAULT_CATEGORIES.length);
     });
 
     test("should return success: 0 when syncDefaultCategories API fails", async () => {
@@ -255,7 +259,7 @@ describe("adminCategories - FE-19 Admin Quản lý & Đồng bộ Danh mục Đ�
 
       const result = await syncDefaultCategories();
       assert.equal(result.success, 0);
-      assert.equal(result.total, 6);
+      assert.equal(result.total, DEFAULT_CATEGORIES.length);
     });
   });
 

@@ -2,11 +2,14 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
-import { ReadingArticle, ReadingLevel, VocabularyItem } from "@/types";
+import { ReadingArticle, ReadingLevel, ReadingProvider, VocabularyItem } from "@/types";
 import { buildFallbackPrompt } from "@/lib/prompts";
 import { useAuth } from "@/context/AuthContext";
 import { buildVocabPattern, cleanWord } from "@/features/reading/utils/textTokenizer";
-import { generateReadingArticleApi } from "@/services/ai.service";
+import {
+  generateReadingArticleDetailedApi,
+  formatReadingProviderLabel,
+} from "@/services/ai.service";
 import {
   BookOpen,
   Sparkles,
@@ -59,7 +62,7 @@ export default function ReadingArticleModal({
   const [content, setContent] = useState("");
   const [summary, setSummary] = useState("");
   const [targetWords, setTargetWords] = useState<string[]>([]);
-  const [generatedBy, setGeneratedBy] = useState<"groq" | "manual">("manual");
+  const [generatedBy, setGeneratedBy] = useState<ReadingProvider>("manual");
   const [cefrLevel, setCefrLevel] = useState<ReadingLevel>(initialLevel);
   const [customTopic, setCustomTopic] = useState("");
   const [previousArticle, setPreviousArticle] = useState<{
@@ -202,7 +205,7 @@ export default function ReadingArticleModal({
 
   if (!isOpen) return null;
 
-  // Groq AI reading generator & regenerator
+  // AI reading generator & regenerator
   const handleGenerateAI = async () => {
     if (vocabs.length === 0) {
       setErrorMsg("Học phần chưa có từ vựng nào để tạo bài đọc. Vui lòng thêm từ vựng trước.");
@@ -225,7 +228,7 @@ export default function ReadingArticleModal({
 
     try {
       const activeTopic = customTopic.trim() || topicTitle || title || "English Reading Comprehension";
-      const generated = await generateReadingArticleApi({
+      const result = await generateReadingArticleDetailedApi({
         topic: activeTopic,
         level: cefrLevel,
         userId: user?.uid,
@@ -236,13 +239,21 @@ export default function ReadingArticleModal({
         })),
       });
 
-      if (!generated) {
-        const promptText = buildFallbackPrompt(vocabs, activeTopic, cefrLevel);
+      if (result.rateLimit) {
+        setRateLimitInfo(result.rateLimit);
+      }
+
+      if (!result.article) {
+        const promptText = result.promptFallback || buildFallbackPrompt(vocabs, activeTopic, cefrLevel);
         setFallbackPrompt(promptText);
-        setErrorMsg("Không thể tạo bài đọc bằng AI. Bạn có thể sao chép Prompt mẫu bên dưới để tạo.");
+        setErrorMsg(
+          result.errorMessage ||
+            "Không thể tạo bài đọc bằng AI (có thể model miễn phí đang bận). Bạn có thể thử lại hoặc sao chép Prompt để tạo bên ngoài."
+        );
         return;
       }
 
+      const generated = result.article;
       setTitle(generated.title || title);
       setContent(generated.content || "");
       if (generated.summary) {
@@ -251,7 +262,7 @@ export default function ReadingArticleModal({
       if (Array.isArray(generated.targetWords) && generated.targetWords.length > 0) {
         setTargetWords(generated.targetWords);
       }
-      setGeneratedBy(generated.generatedBy || "groq");
+      setGeneratedBy(generated.generatedBy || "ai");
       setSuccessMsg(
         hasExistingContent
           ? "Đã tạo lại bài đọc thành công!"
@@ -262,7 +273,7 @@ export default function ReadingArticleModal({
       console.warn("AI Generation failed:", err);
       setErrorMsg(
         err?.message ||
-          "Đã có lỗi xảy ra khi tạo bài đọc với Groq AI. Bạn có thể sao chép Prompt để tạo bên ngoài."
+          "Không thể tạo bài đọc bằng AI (có thể model miễn phí đang bận). Bạn có thể thử lại hoặc sao chép Prompt để tạo bên ngoài."
       );
     } finally {
       setIsGenerating(false);
@@ -332,6 +343,7 @@ export default function ReadingArticleModal({
 
       const saveResult = await onSave(articleToSave, cefrLevel);
       if (saveResult === false) {
+        setErrorMsg("Không thể lưu bài đọc vào máy chủ. Vui lòng kiểm tra đăng nhập hoặc thử lại.");
         return;
       }
       onClose();
@@ -631,7 +643,7 @@ export default function ReadingArticleModal({
                     <>
                       <Sparkles size={15} className="text-amber-300" />
                       <span>
-                        {hasExistingContent ? "Tạo lại bài đọc mới bằng AI" : "Tạo bài đọc bằng Groq AI"}
+                        {hasExistingContent ? "Tạo lại bài đọc mới bằng AI" : "Tạo bài đọc bằng AI"}
                       </span>
                       <ArrowRight size={14} />
                     </>
@@ -867,15 +879,15 @@ export default function ReadingArticleModal({
               ) : (
                 <span className="text-slate-400">Chọn cấp độ để tạo bài đọc</span>
               )
-            ) : generatedBy === "groq" ? (
+            ) : generatedBy && generatedBy !== "manual" ? (
               <span className="inline-flex items-center gap-1.5 text-blue-800 font-semibold text-xs">
                 <Sparkles size={13} className="text-amber-500" />
-                <span>Được tạo bởi Groq AI</span>
+                <span>{formatReadingProviderLabel(generatedBy)}</span>
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 text-slate-400 text-xs">
                 <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
-                <span>Biên soạn thủ công</span>
+                <span>{formatReadingProviderLabel("manual")}</span>
               </span>
             )}
           </div>

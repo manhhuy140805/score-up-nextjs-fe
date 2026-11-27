@@ -1,13 +1,20 @@
 import test, { describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { api, AppException } from "../lib/api-client";
 import {
   ipaService,
   getIpaForWord,
   getIpaBatch,
+  enrichVocabulariesWithIpa,
   clearIpaCache,
   getIpaMemoryCacheSize,
 } from "../services/ipa.service";
+import {
+  hasValidFallbackIpa,
+  resolveInitialWordIpa,
+} from "../lib/ipa";
 import { IpaLookupResult, IpaBatchResult } from "../services/ipa.service";
 
 // Mock localStorage for Node.js test environment
@@ -240,6 +247,77 @@ describe("ipaService - FE-22 Single & Batch IPA Phonetics", () => {
       assert.strictEqual(Object.keys(result).length, 150);
       assert.strictEqual(result["word1"], "ipa_word1");
       assert.strictEqual(result["word150"], "ipa_word150");
+    });
+  });
+
+  describe("enrichVocabulariesWithIpa & useWordIPA fallback resolution", () => {
+    test("hasValidFallbackIpa & resolveInitialWordIpa allow auto lookup when fallbackIpa is empty or null", () => {
+      assert.strictEqual(hasValidFallbackIpa(undefined), false);
+      assert.strictEqual(hasValidFallbackIpa(null), false);
+      assert.strictEqual(hasValidFallbackIpa(""), false);
+      assert.strictEqual(hasValidFallbackIpa("   "), false);
+      assert.strictEqual(hasValidFallbackIpa("/ˈkɒn.trækt/"), true);
+
+      // Valid fallback overrides lookup (even when word is cached in memory)
+      assert.strictEqual(resolveInitialWordIpa("variant", "/ˈkɒn.trækt/"), "ˈkɒn.trækt");
+      // Empty / null fallback must NOT block instant cache lookup (e.g. built-in 'variant')
+      assert.strictEqual(resolveInitialWordIpa("variant", ""), "ˈveə.ri.ənt");
+      assert.strictEqual(resolveInitialWordIpa("variant", null), "ˈveə.ri.ənt");
+    });
+
+    test("enrichVocabulariesWithIpa only batch-fetches missing IPA words, skips >3 word phrases, and fails safe", async () => {
+      let requestedBatches: string[][] = [];
+      api.post = (async (_url: string, body: unknown) => {
+        const words = (body as { words: string[] }).words;
+        requestedBatches.push(words);
+        return {
+          deadline: "ˈded.laɪn",
+          budget: "ˈbʌdʒ.ɪt",
+        };
+      }) as typeof api.post;
+
+      const input = [
+        { id: "1", word: "contract", ipa: "ˈkɒn.trækt" }, // already has IPA -> skip
+        { id: "2", word: "deadline", ipa: "" }, // empty IPA -> fetch
+        { id: "3", word: "budget", ipa: null }, // null IPA -> fetch
+        { id: "4", word: "a very long sample sentence with more words", ipa: "" }, // > 3 words -> skip
+      ];
+
+      const enriched = await enrichVocabulariesWithIpa(input);
+      assert.strictEqual(requestedBatches.length, 1);
+      assert.deepStrictEqual(requestedBatches[0], ["deadline", "budget"]);
+      assert.strictEqual(enriched[0].ipa, "ˈkɒn.trækt");
+      assert.strictEqual(enriched[1].ipa, "ˈded.laɪn");
+      assert.strictEqual(enriched[2].ipa, "ˈbʌdʒ.ɪt");
+      assert.strictEqual(enriched[3].ipa, "");
+
+      // Subsequent call when all valid words have IPA makes 0 API calls
+      requestedBatches = [];
+      const secondPass = await enrichVocabulariesWithIpa(enriched);
+      assert.strictEqual(requestedBatches.length, 0);
+      assert.strictEqual(secondPass, enriched);
+
+      // Fail-safe when backend errors
+      clearIpaCache();
+      api.post = (async () => {
+        throw new Error("Network failure");
+      }) as typeof api.post;
+      const failSafe = await enrichVocabulariesWithIpa([{ id: "9", word: "invoice", ipa: "" }]);
+      assert.strictEqual(failSafe[0].ipa, "");
+    });
+
+    test("useWordIPA, VocabModal and Vocab/Exam/Learn/Reading hooks implement complete auto-IPA pipeline", () => {
+      const ipaHookSrc = fs.readFileSync(path.resolve(process.cwd(), "lib/ipa.ts"), "utf8");
+      const modalSrc = fs.readFileSync(
+        path.resolve(process.cwd(), "features/module-detail/components/VocabModal.tsx"),
+        "utf8"
+      );
+
+      assert.match(ipaHookSrc, /hasValidFallbackIpa\(fallbackIpa\)/);
+      assert.match(modalSrc, /onBlur=\{\(\)\s*=>/);
+      assert.match(modalSrc, /runAutoLookupIpa/);
+      assert.match(modalSrc, /hasUserEditedIpaRef/);
+      assert.match(modalSrc, /450/);
     });
   });
 });

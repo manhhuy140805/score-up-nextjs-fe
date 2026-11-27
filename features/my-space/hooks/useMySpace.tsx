@@ -28,8 +28,10 @@ import {
   StudyMode,
   UserBookmarks,
   ALL_VOCAB_STUDY_MODES,
-  ALL_REAL_EXAM_STUDY_MODES
+  ALL_REAL_EXAM_STUDY_MODES,
+  ToeicExamConfig
 } from "@/types";
+import { buildToeicExamUrl } from "@/features/test-detail/utils/toeicExamHelpers";
 import { ConfirmModalProps } from "@/components/ConfirmModal";
 import { Trash2 } from "lucide-react";
 import { parseRawVocabText, parseRawExamQuestions } from "../utils/parser";
@@ -382,28 +384,44 @@ export function useMySpace() {
       (m.mcQuestions && m.mcQuestions.length > 0 && (!m.vocabularies || m.vocabularies.length === 0));
     const totalCount = (m.vocabularies?.length || 0) + (m.mcQuestions?.length || 0);
 
-    const mockTest: ToeicTest = {
-      id: `custom_module_test_${m.id}`,
-      title: m.title,
-      description: m.description,
-      questions: new Array(totalCount).fill({} as Question),
-      categoryType: isRealExam ? "part5-mc" : "vocabulary",
-      moduleType: isRealExam ? "real_exam" : "vocabulary",
-      allowedModes:
-        m.allowedModes && m.allowedModes.length > 0
-          ? m.allowedModes
-          : isRealExam
-            ? ALL_REAL_EXAM_STUDY_MODES
-            : ALL_VOCAB_STUDY_MODES
-    };
+    const mockTest: ToeicTest = isRealExam
+      ? moduleToToeicTest(m)
+      : {
+          id: `custom_module_test_${m.id}`,
+          title: m.title,
+          description: m.description,
+          questions: new Array(totalCount).fill({} as Question),
+          categoryType: "vocabulary",
+          moduleType: "vocabulary",
+          allowedModes:
+            m.allowedModes && m.allowedModes.length > 0
+              ? m.allowedModes
+              : ALL_VOCAB_STUDY_MODES,
+        };
 
     setSelectedModalTest(mockTest);
     setIsCountModalOpen(true);
   };
 
-  const handleConfirmStudy = (testId: string, limit: number | null, studyMode: StudyMode) => {
+  const handleConfirmStudy = (
+    testId: string,
+    limit: number | null,
+    studyMode: StudyMode,
+    toeicConfig?: ToeicExamConfig & { allAvailableParts?: number[] }
+  ) => {
     setIsCountModalOpen(false);
     const mId = testId.replace("custom_module_test_", "");
+
+    if (toeicConfig) {
+      router.push(
+        buildToeicExamUrl(testId, toeicConfig, {
+          allAvailableParts: toeicConfig.allAvailableParts,
+          folderId: selectedFolder?.id,
+          moduleId: mId,
+        })
+      );
+      return;
+    }
 
     if (studyMode === "meaning_mc_bilingual" || (studyMode as string) === "learn") {
       router.push(`/test/${encodeURIComponent(mId)}/learn`);

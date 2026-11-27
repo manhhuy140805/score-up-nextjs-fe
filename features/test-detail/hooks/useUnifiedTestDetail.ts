@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { CheckCircle2 } from "lucide-react";
@@ -17,6 +17,7 @@ import {
   ALL_VOCAB_STUDY_MODES,
   ALL_REAL_EXAM_STUDY_MODES,
   TestConfig,
+  ToeicExamConfig,
 } from "@/types";
 import {
   fetchStudyModuleById,
@@ -51,11 +52,12 @@ import {
 import { fetchAllCategoriesFromFirestore } from "@/services/category.service";
 import { isVocabularyTest } from "@/features/test-library";
 import { fetchWordIPA } from "@/lib/ipa";
-import { getIpaBatch, cleanWordForLookup } from "@/services/ipa.service";
+import { enrichVocabulariesWithIpa } from "@/services/ipa.service";
 import { translateText } from "@/services/translation.service";
 import { ConfirmModalProps } from "@/components/ConfirmModal";
 import { AI_SMART_EXAM_PROMPT, AI_BATCH_VOCAB_PROMPT } from "@/lib/prompts";
 import { extractReadingArticlesMap } from "@/features/reading/types";
+import { buildToeicExamUrl } from "../utils/toeicExamHelpers";
 
 export interface UnifiedStudyData {
   id: string;
@@ -115,6 +117,7 @@ export function useUnifiedTestDetail(rawParamId: string) {
   const [parserError, setParserError] = useState("");
   const [isSmartParsing, setIsSmartParsing] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [parserDefaultPart, setParserDefaultPart] = useState<number>(5);
   const [isUpdatingPublic, setIsUpdatingPublic] = useState(false);
 
   // Normalize ID
@@ -124,8 +127,17 @@ export function useUnifiedTestDetail(rawParamId: string) {
       : rawParamId;
   }, [rawParamId]);
 
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      loadSeqRef.current += 1;
+    };
+  }, []);
+
   // Load Data
   const loadData = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     try {
       // 1. Thử tải từ collection user_modules trước
@@ -167,6 +179,17 @@ export function useUnifiedTestDetail(rawParamId: string) {
             rawTestData: null,
           });
         setLoading(false);
+
+        if (!isReal && vocabs.length > 0) {
+          void enrichVocabulariesWithIpa(vocabs).then((enrichedVocabs) => {
+            if (loadSeqRef.current !== seq || enrichedVocabs === vocabs) return;
+            setData((prev) =>
+              prev && prev.rawId === moduleDoc.id
+                ? { ...prev, vocabs: enrichedVocabs }
+                : prev
+            );
+          });
+        }
         return;
       }
 
@@ -225,14 +248,26 @@ export function useUnifiedTestDetail(rawParamId: string) {
         const mcQuestions: McQuestionItem[] = (isReal || isVocab)
           ? rawQs
               .filter((q) => q.options && q.options.length > 0)
-              .map((q, idx) => ({
-                id: String(q.id || idx + 1),
-                question: q.question,
-                options: q.options || [],
-                answer: q.answer,
-                explanation: q.explanation || "",
-                createdAt: new Date().toISOString(),
-              }))
+              .map((q, idx) => {
+                const resolvedPart =
+                  typeof q.part === "number" && q.part >= 1 && q.part <= 7 ? q.part : 5;
+                return {
+                  id: String(q.id || idx + 1),
+                  question: q.question,
+                  options: q.options || [],
+                  answer: q.answer,
+                  explanation: q.explanation || "",
+                  part: resolvedPart,
+                  partName: q.partName || `Part ${resolvedPart}`,
+                  groupId: q.groupId,
+                  passage: q.passage,
+                  passageTitle: q.passageTitle,
+                  imageUrl: q.imageUrl,
+                  audioUrl: q.audioUrl,
+                  transcript: q.transcript ?? null,
+                  createdAt: new Date().toISOString(),
+                };
+              })
           : [];
 
         const isUserTest =
@@ -275,6 +310,32 @@ export function useUnifiedTestDetail(rawParamId: string) {
             rawModuleData: null,
           });
         setLoading(false);
+
+        if (isVocab && vocabs.length > 0) {
+          void enrichVocabulariesWithIpa(vocabs).then((enrichedVocabs) => {
+            if (loadSeqRef.current !== seq || enrichedVocabs === vocabs) return;
+            const ipaById = new Map<string, string>();
+            enrichedVocabs.forEach((v) => {
+              if (v.ipa && v.ipa.trim()) ipaById.set(v.id, v.ipa);
+            });
+            setData((prev) => {
+              if (!prev || prev.rawId !== testDoc.id) return prev;
+              return {
+                ...prev,
+                vocabs: enrichedVocabs,
+                rawTestData: prev.rawTestData
+                  ? {
+                      ...prev.rawTestData,
+                      questions: prev.rawTestData.questions.map((q) => {
+                        const match = ipaById.get(String(q.id));
+                        return match && !q.ipa?.trim() ? { ...q, ipa: match } : q;
+                      }),
+                    }
+                  : prev.rawTestData,
+              };
+            });
+          });
+        }
         return;
       }
 
@@ -306,10 +367,26 @@ export function useUnifiedTestDetail(rawParamId: string) {
   const handleConfirmStudy = (
     _testId: string,
     limit: number | null,
-    studyMode: StudyMode
+    studyMode: StudyMode,
+    toeicConfig?: ToeicExamConfig & { allAvailableParts?: number[] }
   ) => {
     if (!data) return;
     setIsCountModalOpen(false);
+
+    if (toeicConfig) {
+      const examTargetId =
+        data.source === "module"
+          ? `custom_module_test_${data.id}`
+          : data.id;
+      router.push(
+        buildToeicExamUrl(examTargetId, toeicConfig, {
+          allAvailableParts: toeicConfig.allAvailableParts,
+          folderId: data.folderId,
+          moduleId: data.id,
+        })
+      );
+      return;
+    }
 
     if (studyMode === "meaning_mc_bilingual" || (studyMode as string) === "learn") {
       router.push(`/test/${encodeURIComponent(data.id)}/learn`);
@@ -393,6 +470,25 @@ export function useUnifiedTestDetail(rawParamId: string) {
 
     setIsTestConfigModalOpen(false);
     router.push(`/exam/${encodeURIComponent(examTargetId)}?${queryParts.join("&")}`);
+  };
+
+  const handleStartToeicConfig = (
+    config: ToeicExamConfig,
+    allAvailableParts: number[] = []
+  ) => {
+    if (!data) return;
+    const examTargetId =
+      data.source === "module"
+        ? `custom_module_test_${data.id}`
+        : data.id;
+
+    setIsTestConfigModalOpen(false);
+    const url = buildToeicExamUrl(examTargetId, config, {
+      allAvailableParts,
+      folderId: data.folderId,
+      moduleId: data.id,
+    });
+    router.push(url);
   };
 
   // BOOKMARK & PUBLIC ACTIONS
@@ -701,14 +797,34 @@ export function useUnifiedTestDetail(rawParamId: string) {
     options: string[];
     answer: number;
     explanation?: string;
+    part?: number;
+    partName?: string;
+    passageTitle?: string;
+    passage?: string;
+    imageUrl?: string;
+    audioUrl?: string;
   }) => {
     if (!data || !data.canManage || !formData.question.trim()) return;
 
+    const resolvedPart =
+      typeof formData.part === "number" && formData.part >= 1 && formData.part <= 7
+        ? formData.part
+        : editingMc?.part || 5;
+    const resolvedPartName = formData.partName?.trim() || `Part ${resolvedPart}`;
+
     if (data.source === "module") {
       if (editingMc) {
-        await updateMcQuestionInModule(data.id, editingMc.id, formData);
+        await updateMcQuestionInModule(data.id, editingMc.id, {
+          ...formData,
+          part: resolvedPart,
+          partName: resolvedPartName,
+        });
       } else {
-        await addMcQuestionToModule(data.id, formData);
+        await addMcQuestionToModule(data.id, {
+          ...formData,
+          part: resolvedPart,
+          partName: resolvedPartName,
+        });
       }
     } else if (data.source === "test" && data.rawTestData) {
       const currentQs = [...(data.rawTestData.questions || [])];
@@ -717,10 +833,16 @@ export function useUnifiedTestDetail(rawParamId: string) {
           String(q.id) === editingMc.id
             ? {
                 ...q,
+                part: resolvedPart,
+                partName: resolvedPartName,
                 question: formData.question,
                 options: formData.options,
                 answer: formData.answer,
                 explanation: formData.explanation || "",
+                passageTitle: formData.passageTitle ?? q.passageTitle,
+                passage: formData.passage ?? q.passage,
+                imageUrl: formData.imageUrl ?? q.imageUrl,
+                audioUrl: formData.audioUrl ?? q.audioUrl,
               }
             : q
         );
@@ -729,12 +851,16 @@ export function useUnifiedTestDetail(rawParamId: string) {
         const nextId = currentQs.length > 0 ? Math.max(...currentQs.map((q) => q.id || 0)) + 1 : 1;
         currentQs.push({
           id: nextId,
-          part: 5,
-          partName: "Part 5 / Incomplete Sentences",
+          part: resolvedPart,
+          partName: resolvedPartName,
           question: formData.question,
           options: formData.options,
           answer: formData.answer,
           explanation: formData.explanation || "",
+          passageTitle: formData.passageTitle,
+          passage: formData.passage,
+          imageUrl: formData.imageUrl,
+          audioUrl: formData.audioUrl,
         });
         await updateToeicTestQuestionsInFirestore(data.id, currentQs);
       }
@@ -835,31 +961,13 @@ export function useUnifiedTestDetail(rawParamId: string) {
     setIsSmartParsing(true);
     try {
       if (data.isVocab) {
-        const { items, error } = parseBatchVocabText(rawParserText);
-        if (error || items.length === 0) {
+        const { items: parsedItems, error } = parseBatchVocabText(rawParserText);
+        if (error || parsedItems.length === 0) {
           setParserError(error || "Không nhận diện được từ vựng từ văn bản dán.");
           return;
         }
 
-        const missingIpaWords = items
-          .filter((it) => !it.ipa || !it.ipa.trim())
-          .map((it) => it.word);
-
-        if (missingIpaWords.length > 0) {
-          try {
-            const ipaMap = await getIpaBatch(missingIpaWords);
-            items.forEach((it) => {
-              if (!it.ipa || !it.ipa.trim()) {
-                const clean = cleanWordForLookup(it.word);
-                if (ipaMap[clean]) {
-                  it.ipa = ipaMap[clean]!;
-                }
-              }
-            });
-          } catch (ipaErr) {
-            console.warn("Auto-fetching batch IPA failed:", ipaErr);
-          }
-        }
+        const items = await enrichVocabulariesWithIpa(parsedItems);
 
         if (data.source === "module") {
           await addMultipleVocabulariesToModule(data.id, items);
@@ -902,7 +1010,7 @@ export function useUnifiedTestDetail(rawParamId: string) {
           await updateToeicTestQuestionsInFirestore(data.id, [...currentQs, ...newQuestions]);
         }
       } else {
-        const { items, error } = parseRawExamText(rawParserText);
+        const { items, error } = parseRawExamText(rawParserText, parserDefaultPart);
         if (error || items.length === 0) {
           setParserError(error || "Không nhận diện được câu hỏi trắc nghiệm từ văn bản dán.");
           return;
@@ -914,15 +1022,18 @@ export function useUnifiedTestDetail(rawParamId: string) {
           const currentQs = [...(data.rawTestData.questions || [])];
           const currentMaxId = currentQs.reduce((max, q) => Math.max(max, q.id), 0);
 
-          const newQuestions: Question[] = items.map((item, idx) => ({
-            id: currentMaxId + idx + 1,
-            part: 5,
-            partName: "Part 5",
-            question: item.question,
-            options: item.options,
-            answer: item.answer,
-            explanation: item.explanation || "",
-          }));
+          const newQuestions: Question[] = items.map((item, idx) => {
+            const p = item.part && item.part >= 1 && item.part <= 7 ? item.part : parserDefaultPart;
+            return {
+              id: currentMaxId + idx + 1,
+              part: p,
+              partName: item.partName || `Part ${p}`,
+              question: item.question,
+              options: item.options,
+              answer: item.answer,
+              explanation: item.explanation || "",
+            };
+          });
           await updateToeicTestQuestionsInFirestore(data.id, [...currentQs, ...newQuestions]);
         }
       }
@@ -978,6 +1089,8 @@ export function useUnifiedTestDetail(rawParamId: string) {
     setParserError,
     isSmartParsing,
     copiedPrompt,
+    parserDefaultPart,
+    setParserDefaultPart,
     isUpdatingPublic,
     isCloning,
     handleCloneModule,
@@ -987,6 +1100,7 @@ export function useUnifiedTestDetail(rawParamId: string) {
     handleConfirmStudy,
     handleStartStudyMode,
     handleStartTestMode,
+    handleStartToeicConfig,
     handleToggleBookmark,
     handleTogglePublicStatus,
     handleSaveSettings,

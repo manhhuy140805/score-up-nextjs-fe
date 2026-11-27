@@ -375,17 +375,24 @@ async function syncModuleToToeicTest(
 
   const questions: Question[] = [];
 
-  // 1. Chuyển đổi MC Questions (Trắc nghiệm Part 5 tiêu chuẩn)
+  // 1. Chuyển đổi MC Questions (Bảo toàn metadata Part 1-7 & Media/Passage)
   mcList.forEach((item, idx) => {
+    const resolvedPart =
+      typeof item.part === "number" && item.part >= 1 && item.part <= 7 ? item.part : 5;
     questions.push({
       id: idx + 1,
-      part: 5,
-      partName: `Part 5 / ${studyModule.title}`,
+      part: resolvedPart,
+      partName: item.partName || (item.part ? `Part ${resolvedPart}` : `Part 5 / ${studyModule.title}`),
+      groupId: item.groupId,
+      passage: item.passage,
+      passageTitle: item.passageTitle,
+      imageUrl: item.imageUrl,
+      audioUrl: item.audioUrl,
       question: item.question,
       options: item.options,
       answer: item.answer,
       explanation: item.explanation || `Đáp án đúng là ${["A", "B", "C", "D"][item.answer]}.`,
-      transcript: null
+      transcript: item.transcript ?? null,
     });
   });
 
@@ -674,15 +681,23 @@ export function moduleToToeicTest(m: UserStudyModule): ToeicTest {
   }
 
   if (m.mcQuestions && m.mcQuestions.length > 0) {
-    m.mcQuestions.forEach((q, idx) => {
+    m.mcQuestions.forEach((q) => {
+      const resolvedPart =
+        typeof q.part === "number" && q.part >= 1 && q.part <= 7 ? q.part : 5;
       questions.push({
-        id: questions.length + idx + 1,
-        part: 5,
-        partName: "Incomplete Sentences",
+        id: questions.length + 1,
+        part: resolvedPart,
+        partName: q.partName || `Part ${resolvedPart}`,
+        groupId: q.groupId,
+        passage: q.passage,
+        passageTitle: q.passageTitle,
+        imageUrl: q.imageUrl,
+        audioUrl: q.audioUrl,
         question: q.question,
         options: q.options,
         answer: q.answer,
         explanation: q.explanation || "",
+        transcript: q.transcript ?? null,
       });
     });
   }
@@ -694,6 +709,12 @@ export function moduleToToeicTest(m: UserStudyModule): ToeicTest {
   }
 
   const byLevel = extractReadingArticlesMap(m);
+  const resolvedTimeLimit =
+    typeof m.timeLimit === "number" && m.timeLimit > 0
+      ? m.timeLimit
+      : isRealExam && totalCount >= 180
+        ? 120
+        : Math.max(10, Math.ceil((totalCount || 10) * 0.8));
 
   return {
     id: `custom_module_test_${m.id}`,
@@ -712,7 +733,7 @@ export function moduleToToeicTest(m: UserStudyModule): ToeicTest {
     moduleType: isRealExam ? "real_exam" : "vocabulary",
     difficulty: "Cá nhân",
     questions,
-    timeLimit: Math.max(10, Math.ceil((totalCount || 10) * 0.8)),
+    timeLimit: resolvedTimeLimit,
     allowedModes:
       m.allowedModes && m.allowedModes.length > 0
         ? m.allowedModes

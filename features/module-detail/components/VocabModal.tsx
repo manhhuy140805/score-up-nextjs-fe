@@ -1,11 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { Edit, Sparkles, X, Check, Wand2, Search } from "lucide-react";
 import { VocabularyItem } from "@/types";
 import { VocabFormData } from "../types";
 import { generateEnglishDistractors } from "@/features/exam/utils/distractorGenerator";
 import { generateDistractorsViaAi } from "@/services/ai.service";
-import { fetchWordIPA } from "@/lib/ipa";
+import { fetchWordIPA, cleanWordForLookup } from "@/lib/ipa";
 
 interface VocabModalProps {
   isOpen: boolean;
@@ -37,6 +37,24 @@ export function VocabModal({
   const [prevVocab, setPrevVocab] = useState<VocabularyItem | null>(editingVocab);
   const [prevIsOpen, setPrevIsOpen] = useState<boolean>(isOpen);
 
+  const hasUserEditedIpaRef = useRef(false);
+  const lookupSeqRef = useRef(0);
+  const isOpenRef = useRef(isOpen);
+  const ipaRef = useRef(ipa);
+
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  useEffect(() => {
+    ipaRef.current = ipa;
+  }, [ipa]);
+
+  useEffect(() => {
+    hasUserEditedIpaRef.current = false;
+    lookupSeqRef.current += 1;
+  }, [editingVocab, isOpen]);
+
   if (editingVocab !== prevVocab || isOpen !== prevIsOpen) {
     setPrevVocab(editingVocab);
     setPrevIsOpen(isOpen);
@@ -60,6 +78,61 @@ export function VocabModal({
       setDistractor3("");
     }
   }
+
+  const runAutoLookupIpa = useCallback(async (rawWord: string) => {
+    const trimmed = rawWord.trim();
+    const clean = cleanWordForLookup(trimmed);
+    if (!trimmed || !clean || clean.split(/\s+/).length > 3) return;
+    if (hasUserEditedIpaRef.current || ipaRef.current.trim().length > 0) return;
+
+    const seq = ++lookupSeqRef.current;
+    setIsLoadingIpa(true);
+    try {
+      const foundIpa = await fetchWordIPA(trimmed);
+      if (
+        !isOpenRef.current ||
+        lookupSeqRef.current !== seq ||
+        hasUserEditedIpaRef.current ||
+        ipaRef.current.trim().length > 0
+      ) {
+        return;
+      }
+      if (foundIpa) {
+        setIpa(foundIpa);
+      }
+    } catch (err) {
+      console.warn("Lỗi tự động tra cứu IPA:", err);
+    } finally {
+      if (lookupSeqRef.current === seq) {
+        setIsLoadingIpa(false);
+      }
+    }
+  }, []);
+
+  // Tự động tra IPA sau 450ms nếu người dùng gõ từ mới và ô IPA đang trống
+  useEffect(() => {
+    if (!isOpen) return;
+    const trimmed = word.trim();
+    if (!trimmed || ipa.trim() || hasUserEditedIpaRef.current) return;
+
+    const timer = setTimeout(() => {
+      void runAutoLookupIpa(trimmed);
+    }, 450);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isOpen, word, ipa, runAutoLookupIpa]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      lookupSeqRef.current += 1;
+      setIsLoadingIpa(false);
+    }
+    return () => {
+      lookupSeqRef.current += 1;
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -96,16 +169,20 @@ export function VocabModal({
 
   const handleLookupIpa = async () => {
     if (!word.trim() || isLoadingIpa) return;
+    const seq = ++lookupSeqRef.current;
     setIsLoadingIpa(true);
     try {
       const foundIpa = await fetchWordIPA(word.trim());
-      if (foundIpa) {
+      if (isOpenRef.current && lookupSeqRef.current === seq && foundIpa) {
+        hasUserEditedIpaRef.current = false;
         setIpa(foundIpa);
       }
     } catch (err) {
       console.warn("Lỗi tra cứu IPA:", err);
     } finally {
-      setIsLoadingIpa(false);
+      if (lookupSeqRef.current === seq) {
+        setIsLoadingIpa(false);
+      }
     }
   };
 
@@ -184,6 +261,9 @@ export function VocabModal({
               required
               value={word}
               onChange={(e) => setWord(e.target.value)}
+              onBlur={() => {
+                void runAutoLookupIpa(word);
+              }}
               placeholder="Ví dụ: collaborate"
               className="positivus-input"
               style={{ width: "100%", padding: "8px 12px", boxSizing: "border-box" }}
@@ -220,7 +300,11 @@ export function VocabModal({
             <input
               type="text"
               value={ipa}
-              onChange={(e) => setIpa(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                hasUserEditedIpaRef.current = next.trim().length > 0;
+                setIpa(next);
+              }}
               placeholder="VD: /kəˈlæb.ə.reɪt/ hoặc kəˈlæb.ə.reɪt"
               className="positivus-input"
               style={{ width: "100%", padding: "8px 12px", boxSizing: "border-box" }}

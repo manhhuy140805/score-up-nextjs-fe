@@ -28,6 +28,7 @@ import {
 import ConfirmModal, { ConfirmModalProps } from "@/components/ConfirmModal";
 import { AI_SMART_EXAM_PROMPT, AI_BATCH_VOCAB_PROMPT } from "@/lib/prompts";
 import { ALL_VOCAB_STUDY_MODES, ALL_REAL_EXAM_STUDY_MODES } from "@/types";
+import { TOEIC_PART_META } from "@/features/test-detail/utils/toeicExamHelpers";
 import { ModuleType, CreateModuleFormData, ParsedVocabItem, ParsedExamQuestion } from "../types";
 import { parseRawVocabText, parseRawExamQuestions } from "../utils/parser";
 import {
@@ -64,6 +65,7 @@ interface EditableExamItem {
   options: [string, string, string, string];
   answer: number; // 0 (A), 1 (B), 2 (C), 3 (D)
   explanation?: string;
+  part: number;
 }
 
 export function CreateModuleModal({
@@ -95,8 +97,9 @@ export function CreateModuleModal({
   const [manualSearchQuery, setManualSearchQuery] = useState("");
 
   // Mode 1 (Exam): Manual rows state (Soạn câu hỏi trắc nghiệm trực tiếp)
+  const [defaultExamPart, setDefaultExamPart] = useState<number>(5);
   const [manualExamRows, setManualExamRows] = useState<EditableExamItem[]>([
-    { id: "exam_row_1", question: "", options: ["", "", "", ""], answer: 0, explanation: "" }
+    { id: "exam_row_1", question: "", options: ["", "", "", ""], answer: 0, explanation: "", part: 5 }
   ]);
   const [selectedManualExamIds, setSelectedManualExamIds] = useState<Set<string>>(new Set());
   const [manualExamSearchQuery, setManualExamSearchQuery] = useState("");
@@ -155,8 +158,9 @@ export function CreateModuleModal({
       { id: "row_2", word: "", pos: "n", meaning: "", example: "" }
     ]);
     setManualExamRows([
-      { id: "exam_row_1", question: "", options: ["", "", "", ""], answer: 0, explanation: "" }
+      { id: "exam_row_1", question: "", options: ["", "", "", ""], answer: 0, explanation: "", part: 5 }
     ]);
+    setDefaultExamPart(5);
     setSelectedManualIds(new Set());
     setSelectedManualExamIds(new Set());
     setManualSearchQuery("");
@@ -255,9 +259,9 @@ export function CreateModuleModal({
     if (moduleType === "vocabulary") {
       return parseRawVocabText(moduleRawText).length;
     } else {
-      return parseRawExamQuestions(moduleRawText).length;
+      return parseRawExamQuestions(moduleRawText, defaultExamPart).length;
     }
-  }, [moduleType, moduleRawText]);
+  }, [moduleType, moduleRawText, defaultExamPart]);
 
   // Đếm số lượng nhận diện được từ file Excel
   const excelDetectedCount = useMemo(() => {
@@ -343,7 +347,7 @@ export function CreateModuleModal({
             { id: "row_2", word: "", pos: "n", meaning: "", example: "" }
           ]);
           setManualExamRows([
-            { id: "exam_row_1", question: "", options: ["", "", "", ""], answer: 0, explanation: "" }
+            { id: "exam_row_1", question: "", options: ["", "", "", ""], answer: 0, explanation: "", part: 5 }
           ]);
           setSelectedManualIds(new Set());
           setSelectedManualExamIds(new Set());
@@ -401,7 +405,7 @@ export function CreateModuleModal({
       setModuleRawText("");
       setContentMethod("manual");
     } else {
-      const parsed = parseRawExamQuestions(moduleRawText);
+      const parsed = parseRawExamQuestions(moduleRawText, defaultExamPart);
       if (parsed.length === 0) {
         onShowAlert("Không nhận diện được câu hỏi", "Vui lòng kiểm tra lại định dạng trước khi nạp vào danh sách câu hỏi!");
         return;
@@ -414,7 +418,8 @@ export function CreateModuleModal({
           question: item.question,
           options: [rawOptions[0], rawOptions[1], rawOptions[2], rawOptions[3]],
           answer: item.answer >= 0 && item.answer < 4 ? item.answer : 0,
-          explanation: item.explanation || ""
+          explanation: item.explanation || "",
+          part: item.part && item.part >= 1 && item.part <= 7 ? item.part : defaultExamPart,
         };
       });
 
@@ -515,9 +520,16 @@ export function CreateModuleModal({
       question: "",
       options: ["", "", "", ""],
       answer: 0,
-      explanation: ""
+      explanation: "",
+      part: defaultExamPart,
     }));
     setManualExamRows((prev) => [...prev, ...additions]);
+  };
+
+  const handleUpdateManualExamPart = (id: string, part: number) => {
+    setManualExamRows((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, part } : item))
+    );
   };
 
   const handleUpdateManualExamQuestion = (id: string, question: string) => {
@@ -580,7 +592,7 @@ export function CreateModuleModal({
       const remaining = prev.filter((row) => !selectedManualExamIds.has(row.id));
       return remaining.length > 0
         ? remaining
-        : [{ id: `exam_row_${Date.now()}`, question: "", options: ["", "", "", ""], answer: 0, explanation: "" }];
+        : [{ id: `exam_row_${Date.now()}`, question: "", options: ["", "", "", ""], answer: 0, explanation: "", part: defaultExamPart }];
     });
     setSelectedManualExamIds(new Set());
   };
@@ -593,7 +605,7 @@ export function CreateModuleModal({
       return next;
     });
     if (manualExamRows.length <= 1) {
-      setManualExamRows([{ id: `exam_row_${Date.now()}`, question: "", options: ["", "", "", ""], answer: 0, explanation: "" }]);
+      setManualExamRows([{ id: `exam_row_${Date.now()}`, question: "", options: ["", "", "", ""], answer: 0, explanation: "", part: defaultExamPart }]);
       return;
     }
     setManualExamRows((prev) => prev.filter((row) => row.id !== id));
@@ -733,7 +745,8 @@ export function CreateModuleModal({
         question: item.question,
         options: [...item.options] as [string, string, string, string],
         answer: item.answer >= 0 && item.answer < 4 ? item.answer : 0,
-        explanation: item.explanation || ""
+        explanation: item.explanation || "",
+        part: item.part && item.part >= 1 && item.part <= 7 ? item.part : defaultExamPart,
       }));
 
       if (mode === "append") {
@@ -800,22 +813,27 @@ export function CreateModuleModal({
 
       // Fallback: nếu danh sách chính trống nhưng có văn bản câu hỏi chưa nạp ở tab AI
       if (validRows.length === 0 && moduleRawText.trim()) {
-        const parsed = parseRawExamQuestions(moduleRawText.trim());
+        const parsed = parseRawExamQuestions(moduleRawText.trim(), defaultExamPart);
         if (parsed.length > 0) {
           parsedQuestionList = parsed;
           rawText = moduleRawText.trim();
         }
       } else if (validRows.length > 0) {
         const letters = ["A", "B", "C", "D"];
-        parsedQuestionList = validRows.map((q) => ({
-          question: q.question.trim(),
-          options: q.options.map((opt, i) => {
-            const cleanOpt = opt.trim().replace(/^[a-dA-D][\.\:\-\)]\s*/, "");
-            return `${letters[i]}. ${cleanOpt}`;
-          }),
-          answer: q.answer >= 0 && q.answer < 4 ? q.answer : 0,
-          explanation: q.explanation?.trim() || undefined
-        }));
+        parsedQuestionList = validRows.map((q) => {
+          const resolvedPart = q.part >= 1 && q.part <= 7 ? q.part : 5;
+          return {
+            question: q.question.trim(),
+            options: q.options.map((opt, i) => {
+              const cleanOpt = opt.trim().replace(/^[a-dA-D][\.\:\-\)]\s*/, "");
+              return `${letters[i]}. ${cleanOpt}`;
+            }),
+            answer: q.answer >= 0 && q.answer < 4 ? q.answer : 0,
+            explanation: q.explanation?.trim() || undefined,
+            part: resolvedPart,
+            partName: `Part ${resolvedPart}`,
+          };
+        });
         rawText = validRows
           .map((q, idx) => {
             const optLines = q.options
@@ -1170,6 +1188,18 @@ export function CreateModuleModal({
 
           {contentMethod === "manual" && moduleType === "real_exam" && (
             <div className="flex items-center gap-2 flex-wrap">
+              <select
+                value={defaultExamPart}
+                onChange={(e) => setDefaultExamPart(Number(e.target.value))}
+                className="px-2 py-1 text-xs font-semibold rounded-md border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                title="Part mặc định khi thêm câu hỏi"
+              >
+                {TOEIC_PART_META.map((meta) => (
+                  <option key={meta.part} value={meta.part}>
+                    Mặc định: Part {meta.part}
+                  </option>
+                ))}
+              </select>
               {manualExamRows.length > 4 && (
                 <div className="relative w-36 sm:w-40">
                   <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -1232,7 +1262,21 @@ export function CreateModuleModal({
           )}
 
           {contentMethod === "smart_ai" && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              {moduleType === "real_exam" && (
+                <select
+                  value={defaultExamPart}
+                  onChange={(e) => setDefaultExamPart(Number(e.target.value))}
+                  className="px-2 py-1 text-xs font-semibold rounded-md border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                  title="Part mặc định cho câu hỏi dán vào"
+                >
+                  {TOEIC_PART_META.map((meta) => (
+                    <option key={meta.part} value={meta.part}>
+                      Mặc định: Part {meta.part}
+                    </option>
+                  ))}
+                </select>
+              )}
               <button
                 type="button"
                 onClick={handleCopyPrompt}
@@ -1484,6 +1528,19 @@ export function CreateModuleModal({
                         </label>
 
                         <div className="flex items-center gap-2">
+                          <select
+                            value={item.part || 5}
+                            onChange={(e) => handleUpdateManualExamPart(item.id, Number(e.target.value))}
+                            className="px-2 py-0.5 text-[11px] font-bold rounded-md border border-slate-200 bg-slate-50 text-slate-700 focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                            title="Chọn Part TOEIC cho câu hỏi này"
+                          >
+                            {TOEIC_PART_META.map((meta) => (
+                              <option key={meta.part} value={meta.part}>
+                                Part {meta.part}: {meta.name}
+                              </option>
+                            ))}
+                          </select>
+
                           <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
                             Đáp án đúng: <span className="font-bold">{currentAnsLetter}</span>
                           </span>

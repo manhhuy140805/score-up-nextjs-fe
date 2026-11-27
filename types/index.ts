@@ -8,6 +8,7 @@ export interface Question {
   id: number;
   part: number;
   partName: string;
+  groupId?: string;
   question: string;
   options: string[];
   answer: number; // 0=A, 1=B, 2=C, 3=D
@@ -42,6 +43,7 @@ export type StudyMode =
   | 'meaning_essay_bilingual'
   | 'standard_mc'
   | 'standard_mc_practice'
+  | 'simulation'
   | 'test'
   | 'quiz'
   | 'match'
@@ -51,6 +53,14 @@ export interface TestConfig {
   mcCount: number;
   essayCount: number;
   ansLang: 'en' | 'vi' | 'both';
+  shuffle: boolean;
+}
+
+export interface ToeicExamConfig {
+  mode: 'simulation' | 'standard_mc_practice';
+  selectedParts: number[];
+  timeLimitMinutes: number | null;
+  questionLimit: number | null;
   shuffle: boolean;
 }
 
@@ -87,6 +97,8 @@ export interface CategoryItem {
 
 export type ReadingLevel = "A1-A2" | "A1-B2" | "B2-C1";
 
+export type ReadingProvider = "openrouter" | "groq" | "gemini" | "ai" | "manual";
+
 export interface ReadingArticle {
   id?: string;
   title: string;
@@ -94,7 +106,7 @@ export interface ReadingArticle {
   targetWords: string[];
   summary?: string;
   level?: ReadingLevel;
-  generatedBy?: "groq" | "manual";
+  generatedBy?: ReadingProvider;
   createdAt: string;
   updatedAt: string;
 }
@@ -236,6 +248,14 @@ export interface McQuestionItem {
   options: string[];
   answer: number;
   explanation?: string;
+  part?: number;
+  partName?: string;
+  groupId?: string;
+  passage?: string;
+  passageTitle?: string;
+  imageUrl?: string;
+  audioUrl?: string;
+  transcript?: string | null;
   createdAt: string;
 }
 
@@ -246,6 +266,7 @@ export interface UserStudyModule {
   title: string;
   description?: string;
   moduleType?: "vocabulary" | "real_exam";
+  timeLimit?: number;
   allowedModes: StudyMode[];
   vocabularies: VocabularyItem[];
   mcQuestions?: McQuestionItem[];

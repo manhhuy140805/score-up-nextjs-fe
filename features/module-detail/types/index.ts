@@ -11,6 +11,8 @@ export interface ParsedExamItem {
   options: string[];
   answer: number;
   explanation?: string;
+  part?: number;
+  partName?: string;
 }
 
 export interface ParsedVocabItem {
@@ -41,6 +43,12 @@ export interface McFormData {
   optD: string;
   answer: number;
   explanation?: string;
+  part?: number;
+  partName?: string;
+  passage?: string;
+  passageTitle?: string;
+  imageUrl?: string;
+  audioUrl?: string;
 }
 
 export type VocabViewMode = "cards" | "table" | "compact";

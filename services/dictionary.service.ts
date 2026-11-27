@@ -1,4 +1,5 @@
 import { api } from "@/lib/api-client";
+import { speakWithWebSpeech } from "@/lib/tts-player";
 import {
   BackendDictionaryEntry,
   DictionaryEntry,
@@ -262,16 +263,11 @@ export async function playDictionaryAudio(
     }
   }
 
-  // 2. Graceful Fallback: Web SpeechSynthesis
-  if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(textToSpeak);
-      utterance.lang = "en-US";
-      utterance.rate = 0.9;
-      window.speechSynthesis.speak(utterance);
-    } catch {}
-  }
+  // 2. Graceful Fallback: Web SpeechSynthesis with preferred natural voice
+  speakWithWebSpeech(textToSpeak, {
+    lang: "en-US",
+    rate: 0.9,
+  });
 }
 
 export const dictionaryService = {

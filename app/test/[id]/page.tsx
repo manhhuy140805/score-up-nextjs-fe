@@ -9,20 +9,15 @@ import ConfirmModal from "@/components/ConfirmModal";
 import AuthModal from "@/components/AuthModal";
 import StudyModesSection from "@/components/StudyModesSection";
 import FlashcardPreview from "@/components/FlashcardPreview";
-import { ExamTestConfigModal } from "@/features/exam/components";
+import { ExamTestConfigModal, ToeicExamConfigModal } from "@/features/exam/components";
 import {
   Loader2,
   ArrowLeft,
   BookOpen,
   Sparkles,
-  Bookmark,
   Rocket,
-  Globe,
-  Lock,
-  GitFork,
   Plus,
   Trash2,
-  User,
   Search,
   X,
   Settings,
@@ -35,12 +30,10 @@ import {
   Layers,
   ChevronDown,
   ChevronUp,
-  FolderPlus,
   Headphones,
   AlertCircle,
   CheckCircle2,
   Award,
-  Share2,
 } from "lucide-react";
 import { useUnifiedTestDetail } from "@/features/test-detail/hooks/useUnifiedTestDetail";
 import {
@@ -52,6 +45,8 @@ import {
   McQuestionModal,
 } from "@/features/module-detail/components";
 import {
+  TestDetailHeroBanner,
+  VocabDetailHeader,
   PartStructureMatrix,
   TestDetailQuestionList,
   SaveModuleModal,
@@ -66,6 +61,11 @@ import {
   saveVocabViewMode,
   filterVocabularies,
 } from "@/features/module-detail/utils";
+import {
+  buildToeicQuestionsFromUnifiedItem,
+  getDefaultActivePart,
+  getPartQuestionCounts,
+} from "@/features/test-detail/utils/toeicExamHelpers";
 import { ToeicTest } from "@/types";
 
 function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> }) {
@@ -74,9 +74,11 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
 
   const detail = useUnifiedTestDetail(detailId);
   const [searchTerm, setSearchTerm] = useState("");
-  const [activePart, setActivePart] = useState<number | null>(1);
+  const [userSelectedPart, setUserSelectedPart] = useState<number | null>(null);
   const [isAccordionOpen, setIsAccordionOpen] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<"structure" | "simulation" | "guide">("structure");
+  const [toeicModalInitialMode, setToeicModalInitialMode] = useState<"simulation" | "standard_mc_practice">("simulation");
+  const [toeicModalInitialParts, setToeicModalInitialParts] = useState<number[] | undefined>(undefined);
 
   const [viewMode, setViewMode] = useState<VocabViewMode>(() => getSavedVocabViewMode());
 
@@ -142,21 +144,27 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
     }
   };
 
-  const toeicQuestions = useMemo(() => {
-    if (!item?.rawTestData?.questions) return [];
-    return item.rawTestData.questions;
-  }, [item]);
+  const toeicQuestions = useMemo(() => buildToeicQuestionsFromUnifiedItem(item), [item]);
+
+  const partCounts = useMemo(() => getPartQuestionCounts(toeicQuestions), [toeicQuestions]);
+  const listeningCount = partCounts[1] + partCounts[2] + partCounts[3] + partCounts[4];
+  const readingCount = partCounts[5] + partCounts[6] + partCounts[7];
+
+  const activePart = useMemo(() => {
+    if (userSelectedPart !== null) return userSelectedPart;
+    return getDefaultActivePart(toeicQuestions);
+  }, [userSelectedPart, toeicQuestions]);
 
   const partQuestions = useMemo(() => {
     if (!activePart) return [];
-    return toeicQuestions.filter((q) => q.part === activePart);
+    return toeicQuestions.filter((q) => (q.part || 5) === activePart);
   }, [toeicQuestions, activePart]);
 
   const handleSelectPart = (partNum: number) => {
     if (activePart === partNum && isAccordionOpen) {
       setIsAccordionOpen(false);
     } else {
-      setActivePart(partNum);
+      setUserSelectedPart(partNum);
       setIsAccordionOpen(true);
     }
   };
@@ -179,7 +187,7 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
     );
   }, [item, searchTerm]);
 
-  // Modal Mock Test for QuestionCountModal / ExamTestConfigModal / SaveModuleModal
+  // Modal Mock Test for QuestionCountModal / ToeicExamConfigModal / ExamTestConfigModal / SaveModuleModal
   const mockTestForModal: ToeicTest = useMemo(() => {
     if (!item) {
       return {
@@ -192,23 +200,22 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
     if (item.rawTestData) {
       return item.rawTestData;
     }
+    const resolvedTimeLimit =
+      item.rawModuleData?.timeLimit ||
+      (toeicQuestions.length >= 180
+        ? 120
+        : Math.max(10, Math.ceil((toeicQuestions.length || item.totalItems || 10) * 0.8)));
+
     return {
       id: item.source === "module" ? `custom_module_test_${item.id}` : item.id,
       title: item.title,
       description: item.description,
+      timeLimit: resolvedTimeLimit,
       categoryType: item.isRealExam ? "part5-mc" : "vocabulary",
       moduleType: item.isRealExam ? "real_exam" : "vocabulary",
       allowedModes: item.allowedModes,
       questions: item.isRealExam
-        ? item.mcQuestions.map((q, idx) => ({
-            id: idx + 1,
-            part: 5,
-            partName: "Part 5",
-            question: q.question,
-            options: q.options,
-            answer: q.answer,
-            explanation: q.explanation || "",
-          }))
+        ? toeicQuestions
         : item.vocabs.map((v, idx) => ({
             id: idx + 1,
             part: 5,
@@ -226,7 +233,16 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
             explanation: v.meaning || "",
           })),
     };
-  }, [item, detailId]);
+  }, [item, detailId, toeicQuestions]);
+
+  const openToeicConfigModal = (
+    mode: "simulation" | "standard_mc_practice",
+    parts?: number[]
+  ) => {
+    setToeicModalInitialMode(mode);
+    setToeicModalInitialParts(parts);
+    detail.setIsTestConfigModalOpen(true);
+  };
 
   if (detail.loading) {
     return (
@@ -276,7 +292,7 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F6F8]">
+    <div className={`min-h-screen flex flex-col ${isVocab ? "bg-white" : "bg-[#F4F6F8]"}`}>
       <Navbar />
 
       <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -311,286 +327,43 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
           </span>
         </div>
 
-        {/* HERO BANNER SECTION */}
-        <section className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-8 shadow-xs relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-80 h-80 bg-red-500/5 rounded-full blur-3xl -z-10 pointer-events-none" />
-
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="space-y-3 max-w-2xl">
-              <div className="flex items-center gap-2 flex-wrap">
-                {isExamLayout ? (
-                  <>
-                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-[var(--color-primary)]">
-                      {item.rawTestData?.category || "TOEIC Full Test"}
-                    </span>
-                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
-                      {item.rawTestData?.difficulty || "Tiêu chuẩn"}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200/60">
-                      <Sparkles size={12} className="text-amber-500" />
-                      Chuẩn TOEIC format
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
-                      {isVocab ? "Học phần Từ vựng" : "Bộ đề trắc nghiệm"}
-                    </span>
-                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
-                      {item.isPublic ? "Cộng đồng" : "Cá nhân"}
-                    </span>
-                  </>
-                )}
-              </div>
-
-              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 leading-tight m-0 tracking-tight">
-                {displayTitle}
-              </h1>
-
-              {item.description && (
-                <p className="text-xs sm:text-sm text-slate-600 m-0 leading-relaxed">
-                  {item.description}
-                </p>
-              )}
-
-              <div className="flex items-center gap-4 sm:gap-6 flex-wrap text-xs sm:text-sm text-slate-600 font-medium pt-1">
-                {item.authorName && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <User size={14} className="text-slate-400" />
-                    <span>
-                      Tác giả: <strong className="text-slate-900 font-bold">{item.authorName}</strong>
-                    </span>
-                  </span>
-                )}
-                {isExamLayout ? (
-                  <>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock size={14} className="text-slate-400" />
-                      <span>
-                        Thời lượng: <strong className="text-slate-900 font-bold">{item.rawTestData?.timeLimit || 120}</strong> phút
-                      </span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <HelpCircle size={14} className="text-slate-400" />
-                      <span>
-                        Tổng số: <strong className="text-[var(--color-primary)] font-bold">{toeicQuestions.length || item.totalItems}</strong> câu
-                      </span>
-                    </span>
-                  </>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5">
-                    <HelpCircle size={14} className="text-slate-400" />
-                    <span>
-                      Số lượng mục: <strong className="text-[var(--color-primary)] font-bold">{item.totalItems}</strong> {isVocab ? "thuật ngữ" : "câu hỏi"}
-                    </span>
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* ACTION BUTTONS */}
-            <div className="shrink-0 flex flex-wrap sm:flex-nowrap lg:flex-col gap-2.5 items-stretch">
-              {isExamLayout ? (
-                <>
-                  <Link
-                    href={`/exam/${encodeURIComponent(item.id)}`}
-                    className="px-6 py-3 rounded-xl bg-[var(--color-primary)] hover:opacity-95 text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-all shadow-md active:scale-98"
-                  >
-                    <Play size={16} className="fill-white" />
-                    <span>Luyện tập ngay</span>
-                  </Link>
-
-                  <Link
-                    href={`/exam/${encodeURIComponent(item.id)}?mode=simulation`}
-                    className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-all shadow-xs active:scale-98"
-                  >
-                    <Rocket size={15} />
-                    <span>Làm bài thi thử</span>
-                  </Link>
-
-                  <button
-                    type="button"
-                    onClick={() => detail.setIsSaveModalOpen(true)}
-                    className="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-all border border-slate-200/90 shadow-2xs active:scale-98 cursor-pointer"
-                  >
-                    <FolderPlus size={16} className="text-amber-500" />
-                    <span>Lưu thành học phần</span>
-                  </button>
-
-                  <div className="flex items-center gap-2">
-                    {/* Công khai / Riêng tư (Owner) */}
-                    {item.isOwner && item.source === "module" && (
-                      <button
-                        type="button"
-                        onClick={detail.handleTogglePublicStatus}
-                        disabled={detail.isUpdatingPublic}
-                        className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                          item.isPublic
-                            ? "bg-white border-emerald-300 text-emerald-800 hover:bg-emerald-50/50"
-                            : "bg-white border-slate-300 text-slate-600 hover:bg-slate-50"
-                        }`}
-                      >
-                        {item.isPublic ? (
-                          <Globe size={13} className="text-emerald-600" />
-                        ) : (
-                          <Lock size={13} className="text-slate-500" />
-                        )}
-                        <span>{item.isPublic ? "Công Khai" : "Riêng Tư"}</span>
-                      </button>
-                    )}
-
-                    {/* Sao chép về học phần của tôi (FE-60 Fork/Clone - Non-owner) */}
-                    {!item.isOwner && (
-                      <button
-                        type="button"
-                        onClick={() => detail.handleCloneModule()}
-                        disabled={detail.isCloning}
-                        className="flex-1 py-2 px-3.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 font-bold text-xs transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                        title="Sao chép học phần này về không gian cá nhân của bạn để chỉnh sửa và học riêng"
-                      >
-                        {detail.isCloning ? (
-                          <Loader2 size={14} className="animate-spin text-blue-600" />
-                        ) : (
-                          <GitFork size={14} className="text-blue-600" />
-                        )}
-                        <span>{detail.isCloning ? "Đang sao chép..." : "Sao chép về của tôi"}</span>
-                      </button>
-                    )}
-
-                    {/* Bookmark Button */}
-                    <button
-                      type="button"
-                      onClick={detail.handleToggleBookmark}
-                      className={`flex-1 py-2 px-3.5 rounded-xl border text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer ${
-                        detail.isSaved
-                          ? "bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100"
-                          : "bg-white hover:bg-slate-50 border-slate-200 text-slate-700 hover:text-[var(--color-primary)]"
-                      }`}
-                    >
-                      <Bookmark
-                        size={14}
-                        className={detail.isSaved ? "text-amber-600 fill-amber-500" : "text-slate-400"}
-                      />
-                      <span>{detail.isSaved ? "Đã lưu" : "Lưu học phần"}</span>
-                    </button>
-
-                    {/* Settings Button */}
-                    {item.canManage && (
-                      <button
-                        type="button"
-                        onClick={() => detail.setIsSettingsOpen(true)}
-                        className="inline-flex items-center justify-center p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-[var(--color-primary)] text-xs font-semibold transition-all shadow-xs cursor-pointer"
-                        title="Thiết lập học phần"
-                      >
-                        <Settings size={15} className="text-slate-500" />
-                      </button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                /* VOCABULARY STUDY MODULE ACTION BUTTONS */
-                <>
-                  <button
-                    type="button"
-                    onClick={() => detail.handleOpenStudyModal()}
-                    className="px-6 py-3 rounded-xl bg-[var(--color-primary)] hover:opacity-95 text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-all shadow-md active:scale-98 cursor-pointer"
-                  >
-                    <Rocket size={16} />
-                    <span>Bắt đầu làm bài</span>
-                  </button>
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {/* Lưu học phần */}
-                    <button
-                      type="button"
-                      onClick={detail.handleToggleBookmark}
-                      className={`flex-1 min-w-[120px] py-2 px-3.5 rounded-xl border text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer ${
-                        detail.isSaved
-                          ? "bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100"
-                          : "bg-white hover:bg-slate-50 border-slate-200 text-slate-700 hover:text-[var(--color-primary)]"
-                      }`}
-                    >
-                      <Bookmark
-                        size={14}
-                        className={detail.isSaved ? "text-amber-600 fill-amber-500" : "text-slate-400"}
-                      />
-                      <span>{detail.isSaved ? "Đã lưu" : "Lưu học phần"}</span>
-                    </button>
-
-                    {/* Chia sẻ */}
-                    <button
-                      type="button"
-                      onClick={handleShare}
-                      className="flex-1 min-w-[100px] py-2 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-[var(--color-primary)] text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer"
-                      title="Chia sẻ học phần"
-                    >
-                      {isCopiedShare ? (
-                        <>
-                          <CheckCircle2 size={14} className="text-emerald-600" />
-                          <span className="text-emerald-700">Đã chép link</span>
-                        </>
-                      ) : (
-                        <>
-                          <Share2 size={14} className="text-slate-400" />
-                          <span>Chia sẻ</span>
-                        </>
-                      )}
-                    </button>
-
-                    {/* Sao chép học phần */}
-                    <button
-                      type="button"
-                      onClick={() => detail.handleCloneModule()}
-                      disabled={detail.isCloning}
-                      className="flex-1 min-w-[130px] py-2 px-3.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 font-bold text-xs transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                      title="Sao chép học phần này về không gian cá nhân của bạn"
-                    >
-                      {detail.isCloning ? (
-                        <Loader2 size={14} className="animate-spin text-blue-600" />
-                      ) : (
-                        <GitFork size={14} className="text-blue-600" />
-                      )}
-                      <span>{detail.isCloning ? "Đang sao chép..." : "Sao chép học phần"}</span>
-                    </button>
-
-                    {/* Công khai / Riêng tư (Owner) */}
-                    {item.isOwner && item.source === "module" && (
-                      <button
-                        type="button"
-                        onClick={detail.handleTogglePublicStatus}
-                        disabled={detail.isUpdatingPublic}
-                        className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                          item.isPublic
-                            ? "bg-white border-emerald-300 text-emerald-800 hover:bg-emerald-50/50"
-                            : "bg-white border-slate-300 text-slate-600 hover:bg-slate-50"
-                        }`}
-                      >
-                        {item.isPublic ? (
-                          <Globe size={13} className="text-emerald-600" />
-                        ) : (
-                          <Lock size={13} className="text-slate-500" />
-                        )}
-                        <span>{item.isPublic ? "Công Khai" : "Riêng Tư"}</span>
-                      </button>
-                    )}
-
-                    {/* Settings Button (if canManage) */}
-                    {item.canManage && (
-                      <button
-                        type="button"
-                        onClick={() => detail.setIsSettingsOpen(true)}
-                        className="inline-flex items-center justify-center p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-[var(--color-primary)] text-xs font-semibold transition-all shadow-xs cursor-pointer"
-                        title="Thiết lập học phần"
-                      >
-                        <Settings size={15} className="text-slate-500" />
-                      </button>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </section>
+        {/* HEADER / HERO BANNER SECTION */}
+        {isVocab ? (
+          <VocabDetailHeader
+            item={item}
+            displayTitle={displayTitle}
+            isSaved={detail.isSaved}
+            isCloning={detail.isCloning}
+            isUpdatingPublic={detail.isUpdatingPublic}
+            isCopiedShare={isCopiedShare}
+            onToggleBookmark={detail.handleToggleBookmark}
+            onCloneModule={() => detail.handleCloneModule()}
+            onShare={handleShare}
+            onTogglePublicStatus={detail.handleTogglePublicStatus}
+            onOpenSettings={() => detail.setIsSettingsOpen(true)}
+          />
+        ) : (
+          <TestDetailHeroBanner
+            item={item}
+            displayTitle={displayTitle}
+            isVocab={isVocab}
+            isExamLayout={isExamLayout}
+            totalQuestions={toeicQuestions.length || item.totalItems}
+            partCounts={partCounts}
+            isSaved={detail.isSaved}
+            isCloning={detail.isCloning}
+            isUpdatingPublic={detail.isUpdatingPublic}
+            isCopiedShare={isCopiedShare}
+            onOpenStudyModal={() => detail.handleOpenStudyModal()}
+            onOpenToeicConfig={(mode) => openToeicConfigModal(mode)}
+            onToggleBookmark={detail.handleToggleBookmark}
+            onOpenSaveModal={() => detail.setIsSaveModalOpen(true)}
+            onCloneModule={() => detail.handleCloneModule()}
+            onShare={handleShare}
+            onTogglePublicStatus={detail.handleTogglePublicStatus}
+            onOpenSettings={() => detail.setIsSettingsOpen(true)}
+          />
+        )}
 
         {/* CONDITIONAL LAYOUT: TOEIC REAL EXAM vs STUDY MODULE */}
         {isExamLayout ? (
@@ -643,6 +416,35 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
             {/* TAB 1: CẤU TRÚC ĐỀ & PART 1–7 */}
             {activeTab === "structure" && (
               <div className="space-y-6">
+                {/* OWNER / ADMIN TOOLBAR FOR REAL EXAM */}
+                {item.canManage && item.source === "module" && (
+                  <div className="flex items-center justify-between gap-3 p-3.5 bg-white rounded-2xl border border-slate-200 shadow-2xs flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => detail.setIsAddMcOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--color-primary)] hover:opacity-95 text-white text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-95"
+                      >
+                        <Plus size={14} />
+                        <span>Thêm câu hỏi</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          detail.setRawParserText("");
+                          detail.setParserError("");
+                          detail.setParserDefaultPart(activePart || 5);
+                          detail.setIsSmartParserOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
+                      >
+                        <Sparkles size={14} className="text-blue-600" />
+                        <span>Dán đề AI (Smart Parser)</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* 7-Part Structure Matrix */}
                 <section>
                   <PartStructureMatrix
@@ -670,19 +472,46 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                         <p className="text-xs text-slate-500 m-0 mt-0.5">
                           {partQuestions.length > 0
                             ? `Hiển thị ${partQuestions.length} câu hỏi thuộc Part ${activePart}`
-                            : "Chọn một Part ở bảng trên để khảo sát câu hỏi"}
+                            : "Chọn một Part có câu hỏi ở bảng trên để khảo sát"}
                         </p>
                       </div>
                     </button>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Link
-                        href={`/exam/${encodeURIComponent(item.id)}?part=${activePart || 1}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-[var(--color-primary)] text-xs font-bold transition"
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openToeicConfigModal(
+                            "standard_mc_practice",
+                            partQuestions.length > 0 && activePart ? [activePart] : undefined
+                          )
+                        }
+                        disabled={toeicQuestions.length === 0}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-45 text-slate-700 text-xs font-bold transition cursor-pointer"
                       >
-                        <Play size={13} className="fill-[var(--color-primary)]" />
-                        <span>Luyện riêng Part {activePart || 1}</span>
-                      </Link>
+                        <Settings size={13} />
+                        <span>Tùy chỉnh theo Part</span>
+                      </button>
+
+                      {partQuestions.length > 0 ? (
+                        <Link
+                          href={`/exam/${encodeURIComponent(item.id)}?mode=standard_mc_practice&part=${activePart || 1}&shuffle=false`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-[var(--color-primary)] text-xs font-bold transition"
+                        >
+                          <Play size={13} className="fill-[var(--color-primary)]" />
+                          <span>Luyện riêng Part {activePart || 1}</span>
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          title={`Part ${activePart || 1} chưa có câu hỏi nào`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-400 text-xs font-bold cursor-not-allowed opacity-70"
+                        >
+                          <Play size={13} />
+                          <span>Luyện riêng Part {activePart || 1} (0 câu)</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -705,11 +534,21 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                         <TestDetailQuestionList
                           questions={partQuestions}
                           testData={item.rawTestData || mockTestForModal}
-                          canManage={false}
+                          canManage={Boolean(item.canManage && item.source === "module")}
                           selectedQIds={new Set()}
                           toggleSelectQ={() => {}}
-                          openEditQ={() => {}}
-                          handleDeleteQuestion={() => {}}
+                          openEditQ={(q) => {
+                            if (item.source === "module") {
+                              const mc = item.mcQuestions[q.id - 1];
+                              if (mc) detail.setEditingMc(mc);
+                            }
+                          }}
+                          handleDeleteQuestion={(id) => {
+                            if (item.source === "module" && typeof id === "number") {
+                              const mc = item.mcQuestions[id - 1];
+                              if (mc) detail.handleDeleteMc(mc.id);
+                            }
+                          }}
                         />
                       )}
                     </div>
@@ -724,51 +563,73 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                 <div className="max-w-xl space-y-3">
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200/80 text-amber-800 text-xs font-bold">
                     <Clock size={13} className="text-amber-600" />
-                    <span>Mô phỏng 100% thời gian thực</span>
+                    <span>Mô phỏng thời gian thực ({mockTestForModal.timeLimit || 120} phút)</span>
                   </div>
                   <h3 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
-                    Thi thử TOEIC Full Test (120 Phút)
+                    Thi thử TOEIC {toeicQuestions.length >= 180 ? "Full Test" : "Thực chiến"} ({mockTestForModal.timeLimit || 120} Phút)
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    Trải nghiệm điều kiện thi thực tế với 200 câu hỏi (Listening 45 phút, Reading 75 phút). Đồng hồ bấm giờ tự động thu bài khi hết giờ và hệ thống sẽ xuất thang điểm TOEIC quy đổi kèm phân tích chi tiết từng Part.
+                    Trải nghiệm điều kiện thi thực tế với {toeicQuestions.length} câu hỏi theo đúng thứ tự Part 1 → Part 7. Đồng hồ bấm giờ tự động thu bài khi hết giờ và hệ thống sẽ xuất thang điểm TOEIC quy đổi kèm phân tích chi tiết từng Part.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
-                    <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                      <Headphones size={15} className="text-blue-600" />
-                      <span>Listening Section (Part 1–4)</span>
+                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
+                      <span className="inline-flex items-center gap-2">
+                        <Headphones size={15} className="text-blue-600" />
+                        <span>Listening Section (Part 1–4)</span>
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-numeric">
+                        {listeningCount} câu
+                      </span>
                     </div>
                     <p className="text-xs text-slate-500 leading-relaxed">
-                      100 câu hỏi nghe phát qua audio tự động, không tua ngược, mô phỏng đúng áp lực phòng thi.
+                      Các câu hỏi nghe hiểu Part 1–4 phát audio trực tiếp, mô phỏng đúng áp lực phòng thi.
                     </p>
                   </div>
 
                   <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
-                    <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                      <BookOpen size={15} className="text-emerald-600" />
-                      <span>Reading Section (Part 5–7)</span>
+                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
+                      <span className="inline-flex items-center gap-2">
+                        <BookOpen size={15} className="text-emerald-600" />
+                        <span>Reading Section (Part 5–7)</span>
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-numeric">
+                        {readingCount} câu
+                      </span>
                     </div>
                     <p className="text-xs text-slate-500 leading-relaxed">
-                      100 câu hỏi đọc hiểu văn bản, chủ động phân bổ 75 phút cho từng Part 5, 6 và 7.
+                      Các câu hỏi đọc hiểu Part 5, 6 và 7 kèm bố cục đoạn văn rõ ràng, dễ theo dõi.
                     </p>
                   </div>
                 </div>
 
-                <div className="pt-2 flex items-center gap-3">
-                  <Link
-                    href={`/exam/${encodeURIComponent(item.id)}?mode=simulation`}
-                    className="px-6 py-3 rounded-xl bg-[var(--color-primary)] hover:opacity-95 text-white font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 transition shadow-md active:scale-98"
-                  >
-                    <Rocket size={16} />
-                    <span>Bắt đầu thi thử ngay</span>
-                  </Link>
+                <div className="pt-2 flex items-center gap-3 flex-wrap">
+                  {toeicQuestions.length > 0 ? (
+                    <Link
+                      href={`/exam/${encodeURIComponent(item.id)}?mode=simulation&shuffle=false`}
+                      className="px-6 py-3 rounded-xl bg-[var(--color-primary)] hover:opacity-95 text-white font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 transition shadow-md active:scale-98"
+                    >
+                      <Rocket size={16} />
+                      <span>Bắt đầu thi thử ngay</span>
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="px-6 py-3 rounded-xl bg-slate-200 text-slate-500 font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 cursor-not-allowed"
+                    >
+                      <Rocket size={16} />
+                      <span>Chưa có câu hỏi để thi</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
-                    onClick={() => detail.setIsTestConfigModalOpen(true)}
-                    className="px-5 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition cursor-pointer"
+                    disabled={toeicQuestions.length === 0}
+                    onClick={() => openToeicConfigModal("simulation")}
+                    className="px-5 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-700 font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition cursor-pointer"
                   >
                     <Settings size={15} />
                     <span>Tùy chỉnh thời gian & số câu</span>
@@ -827,15 +688,7 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
              STUDY MODULE / VOCABULARY VIEW
              ======================================================= */
           <div className="space-y-6">
-            {/* 1. FLASHCARD PREVIEW 3D (ĐẶT NGAY DƯỚI HEADER HỌC PHẦN) */}
-            {item.isVocab && item.vocabs.length > 0 && (
-              <FlashcardPreview
-                cards={item.vocabs}
-                onOpenFullFlashcard={() => detail.handleStartStudyMode("flashcard")}
-              />
-            )}
-
-            {/* 2. STUDY MODES SECTION */}
+            {/* 1. PHƯƠNG THỨC LUYỆN TẬP (NẰM NGAY DƯỚI HEADER HỌC PHẦN) */}
             {item.isVocab && item.totalItems > 0 && (
               <StudyModesSection
                 totalItems={item.totalItems}
@@ -888,6 +741,14 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
                 }}
                 onOpenTestConfigModal={() => detail.setIsTestConfigModalOpen(true)}
                 onOpenCustomModal={(initialMode) => detail.handleOpenStudyModalWithMode(initialMode)}
+              />
+            )}
+
+            {/* 2. THẺ GHI NHỚ TƯƠNG TÁC 3D (NẰM DƯỚI PHƯƠNG THỨC LUYỆN TẬP) */}
+            {item.isVocab && item.vocabs.length > 0 && (
+              <FlashcardPreview
+                cards={item.vocabs}
+                onOpenFullFlashcard={() => detail.handleStartStudyMode("flashcard")}
               />
             )}
 
@@ -1137,12 +998,23 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
         onConfirm={detail.handleConfirmStudy}
       />
 
-      <ExamTestConfigModal
-        test={mockTestForModal}
-        isOpen={detail.isTestConfigModalOpen}
-        onClose={() => detail.setIsTestConfigModalOpen(false)}
-        onStartTest={detail.handleStartTestMode}
-      />
+      {isExamLayout ? (
+        <ToeicExamConfigModal
+          test={mockTestForModal}
+          isOpen={detail.isTestConfigModalOpen}
+          initialMode={toeicModalInitialMode}
+          initialSelectedParts={toeicModalInitialParts}
+          onClose={() => detail.setIsTestConfigModalOpen(false)}
+          onStart={detail.handleStartToeicConfig}
+        />
+      ) : (
+        <ExamTestConfigModal
+          test={mockTestForModal}
+          isOpen={detail.isTestConfigModalOpen}
+          onClose={() => detail.setIsTestConfigModalOpen(false)}
+          onStartTest={detail.handleStartTestMode}
+        />
+      )}
 
       <VocabModal
         isOpen={detail.isAddWordOpen || Boolean(detail.editingVocab)}
@@ -1177,6 +1049,12 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
               options: [data.optA, data.optB, data.optC, data.optD],
               answer: data.answer,
               explanation: data.explanation,
+              part: data.part,
+              partName: data.partName,
+              passageTitle: data.passageTitle,
+              passage: data.passage,
+              imageUrl: data.imageUrl,
+              audioUrl: data.audioUrl,
             });
             detail.setIsAddMcOpen(false);
             detail.setEditingMc(null);
@@ -1198,6 +1076,8 @@ function UnifiedTestDetailContent({ params }: { params: Promise<{ id: string }> 
         rawParserText={detail.rawParserText}
         setRawParserText={detail.setRawParserText}
         clearError={() => detail.setParserError("")}
+        defaultPart={detail.parserDefaultPart}
+        onChangeDefaultPart={detail.setParserDefaultPart}
       />
 
       <AuthModal

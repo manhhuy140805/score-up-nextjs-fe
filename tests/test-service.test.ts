@@ -128,8 +128,7 @@ describe("testService - FE-25 Tests Library Pagination & Search", () => {
       assert.ok(foundCustom, "Custom backend test should be present in results");
       assert.equal(foundCustom?.title, "TOEIC Full Simulation Test 2026");
 
-      const foundDefault = tests.find((t) => t.id === DEFAULT_TOEIC_TESTS[0].id);
-      assert.ok(foundDefault, "Default TOEIC test should be retained in results");
+      assert.equal(tests.length, 1 + DEFAULT_TOEIC_TESTS.length);
     });
 
     test("should return from in-memory cache when forceRefresh is false", async () => {
@@ -162,8 +161,7 @@ describe("testService - FE-25 Tests Library Pagination & Search", () => {
       const tests = await fetchAllTestsMetadata(true);
 
       assert.ok(Array.isArray(tests));
-      assert.ok(tests.length >= DEFAULT_TOEIC_TESTS.length);
-      assert.equal(tests[0].id, DEFAULT_TOEIC_TESTS[0].id);
+      assert.equal(tests.length, DEFAULT_TOEIC_TESTS.length);
     });
   });
 
@@ -233,16 +231,13 @@ describe("testService - FE-25 Tests Library Pagination & Search", () => {
       assert.equal(result?.title, "In-Memory Cached Test");
     });
 
-    test("should fallback to DEFAULT_TOEIC_TESTS when backend API fails", async () => {
+    test("should return null gracefully when backend API fails and DEFAULT_TOEIC_TESTS is empty", async () => {
       api.get = (async () => {
         throw new AppException("Test not found or Server 500", { status: 500 });
       }) as any;
 
-      const defaultId = DEFAULT_TOEIC_TESTS[0].id;
-      const result = await fetchTestById(defaultId);
-
-      assert.ok(result, "Should fallback to default test");
-      assert.equal(result?.id, defaultId);
+      const result = await fetchTestById("non-existent-test");
+      assert.equal(result, null);
     });
 
     test("should return null when id is empty or invalid", async () => {

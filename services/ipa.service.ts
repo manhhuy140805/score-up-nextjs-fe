@@ -302,12 +302,75 @@ export async function getIpaBatch(rawWords: string[]): Promise<Record<string, st
 
 export const fetchWordIPA = getIpaForWord;
 
+export interface IpaEnrichableItem {
+  word?: string;
+  targetWord?: string;
+  ipa?: string | null;
+}
+
+/**
+ * Bổ sung phiên âm IPA hàng loạt cho danh sách từ vựng/câu hỏi còn thiếu IPA (skip câu > 3 từ, fail-safe).
+ */
+export async function enrichVocabulariesWithIpa<T extends IpaEnrichableItem>(
+  items: T[]
+): Promise<T[]> {
+  if (!Array.isArray(items) || items.length === 0) return items;
+
+  const missingWords: string[] = [];
+  const seenClean = new Set<string>();
+
+  for (const item of items) {
+    if (typeof item?.ipa === "string" && item.ipa.trim().length > 0) continue;
+    const rawWord = (item?.word || item?.targetWord || "").trim();
+    if (!rawWord) continue;
+
+    const clean = cleanWordForLookup(rawWord);
+    if (!clean) continue;
+    if (clean.split(/\s+/).length > 3) continue;
+
+    if (!seenClean.has(clean)) {
+      seenClean.add(clean);
+      missingWords.push(clean);
+    }
+  }
+
+  if (missingWords.length === 0) {
+    return items;
+  }
+
+  try {
+    const ipaMap = await getIpaBatch(missingWords);
+    let hasChanges = false;
+
+    const enriched = items.map((item) => {
+      if (typeof item?.ipa === "string" && item.ipa.trim().length > 0) return item;
+      const rawWord = (item?.word || item?.targetWord || "").trim();
+      const clean = cleanWordForLookup(rawWord);
+      const foundIpa = clean ? ipaMap[clean] : null;
+      if (foundIpa && foundIpa.trim()) {
+        hasChanges = true;
+        return {
+          ...item,
+          ipa: foundIpa,
+        };
+      }
+      return item;
+    });
+
+    return hasChanges ? enriched : items;
+  } catch (err) {
+    console.warn("enrichVocabulariesWithIpa failed safely:", err);
+    return items;
+  }
+}
+
 export const ipaService = {
   cleanWordForLookup,
   normalizeIpaSymbols,
   getIpaForWord,
   fetchWordIPA,
   getIpaBatch,
+  enrichVocabulariesWithIpa,
   clearIpaCache,
   getIpaMemoryCacheSize,
   _clearMemoryCacheOnly: () => inMemoryIpaCache.clear(),

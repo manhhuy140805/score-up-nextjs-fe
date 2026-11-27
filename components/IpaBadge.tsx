@@ -7,7 +7,7 @@ import { Volume2 } from "lucide-react";
 interface IpaBadgeProps {
   word?: string;
   pos?: string;
-  fallbackIpa?: string;
+  fallbackIpa?: string | null;
   size?: "sm" | "md" | "lg";
   showAudio?: boolean;
   style?: React.CSSProperties;

@@ -76,7 +76,7 @@ describe("FE-40: Reading Comprehension Mode - Unit Tests", () => {
       updatedAt: new Date().toISOString(),
     };
 
-    test("should send PUT request to /study-modules/:id/reading-articles with payload", async () => {
+    test("should send PUT request to /study-modules/:id/reading-articles with { level, article } payload matching Backend DTO", async () => {
       let capturedPath = "";
       let capturedBody: any = null;
 
@@ -86,14 +86,23 @@ describe("FE-40: Reading Comprehension Mode - Unit Tests", () => {
         return { success: true, data: body };
       }) as any;
 
-      const result = await saveStudyModuleReadingArticleApi("module-123", sampleArticle, "B2-C1");
+      const result = await saveStudyModuleReadingArticleApi("module-123", {
+        ...sampleArticle,
+        generatedBy: "openrouter",
+      }, "B2-C1");
 
       assert.strictEqual(result, true);
       assert.strictEqual(capturedPath, "/study-modules/module-123/reading-articles");
       assert.strictEqual(capturedBody.level, "B2-C1");
-      assert.strictEqual(capturedBody.readingArticle.title, "Quarterly Financial Overview");
-      assert.strictEqual(capturedBody.readingArticle.level, "B2-C1");
-      assert.ok(capturedBody.readingArticle.updatedAt);
+      assert.strictEqual(capturedBody.readingArticle, undefined);
+      assert.ok(capturedBody.article);
+      assert.strictEqual(capturedBody.article.title, "Quarterly Financial Overview");
+      assert.strictEqual(capturedBody.article.content, sampleArticle.content);
+      assert.deepStrictEqual(capturedBody.article.targetWords, ["revenue", "quarterly"]);
+      assert.strictEqual(capturedBody.article.summary, sampleArticle.summary);
+      assert.strictEqual(capturedBody.article.generatedBy, "openrouter");
+      assert.strictEqual(capturedBody.article.level, undefined);
+      assert.strictEqual(capturedBody.article.updatedAt, undefined);
     });
 
     test("should use default level A1-B2 if level is omitted", async () => {
@@ -108,7 +117,8 @@ describe("FE-40: Reading Comprehension Mode - Unit Tests", () => {
 
       assert.strictEqual(result, true);
       assert.strictEqual(capturedBody.level, "A1-B2");
-      assert.strictEqual(capturedBody.readingArticle.level, "A1-B2");
+      assert.strictEqual(capturedBody.readingArticle, undefined);
+      assert.strictEqual(capturedBody.article.title, "Quarterly Financial Overview");
     });
 
     test("should return false immediately when moduleId is blank", async () => {

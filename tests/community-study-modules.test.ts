@@ -143,17 +143,13 @@ describe("FE-37: Community Study Modules - REST API, Caching & Fallback", () => 
     assert.equal(result[0].title, "Cached Community Vocab");
   });
 
-  test("4. should fallback to default seed modules when API fails and cache is empty", async () => {
+  test("4. should fallback to empty array when API fails, cache is empty, and seed modules are cleared", async () => {
     api.get = async () => {
       throw new AppException("Network Error", { status: 500 });
     };
 
     const result = await fetchCommunityModules();
-    assert.ok(result.length > 0);
-    // Seed modules contain ScoreUp Teacher or Alex Nguyễn
-    const authors = result.map((m) => m.authorName);
-    assert.ok(authors.includes("ScoreUp Teacher") || authors.includes("Alex Nguyễn"));
-    assert.ok(result.every((m) => m.isPublic === true));
+    assert.deepEqual(result, []);
   });
 
   test("5. module.service.ts should delegate fetchCommunityModules seamlessly", async () => {

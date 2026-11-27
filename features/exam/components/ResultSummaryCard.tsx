@@ -11,7 +11,8 @@ import {
   Headphones,
   Award,
 } from "lucide-react";
-import { StudyMode, ExamResultResponse } from "@/types";
+import { StudyMode, ExamResultResponse, Question } from "@/types";
+import { estimateToeicSectionScores } from "../utils/toeicExamSessionHelpers";
 
 interface ResultSummaryCardProps {
   accuracyPct: number;
@@ -27,6 +28,8 @@ interface ResultSummaryCardProps {
   totalNeedingPractice?: number;
   activeMode?: StudyMode;
   submittedResult?: ExamResultResponse | null;
+  questions?: Question[];
+  solvedQuestionIds?: Set<number>;
   onRetakeWrongOnly?: () => void;
   onRetake?: () => void;
   onViewQuestionsTab?: () => void;
@@ -42,6 +45,8 @@ export function ResultSummaryCard({
   totalNeedingPractice = 0,
   activeMode,
   submittedResult,
+  questions,
+  solvedQuestionIds,
   onRetakeWrongOnly,
   onRetake,
   onViewQuestionsTab,
@@ -50,6 +55,7 @@ export function ResultSummaryCard({
   const isFlashcard = activeMode === "flashcard";
   const isToeicExam =
     activeMode === "standard_mc" ||
+    activeMode === "simulation" ||
     activeMode === "standard_mc_practice" ||
     activeMode === "test" ||
     Boolean(submittedResult?.totalScore);
@@ -80,11 +86,18 @@ export function ResultSummaryCard({
       : `${seconds}s`;
 
   if (isToeicExam) {
+    const sectionEstimate =
+      questions && questions.length > 0 && solvedQuestionIds
+        ? estimateToeicSectionScores(questions, solvedQuestionIds)
+        : null;
+
     const listeningScore =
       submittedResult?.listeningScore ??
+      sectionEstimate?.listeningScore ??
       Math.min(495, Math.max(5, Math.round(5 + (accuracyPct / 100) * 490)));
     const readingScore =
       submittedResult?.readingScore ??
+      sectionEstimate?.readingScore ??
       Math.min(495, Math.max(5, Math.round(5 + (accuracyPct / 100) * 490)));
     const totalScore =
       submittedResult?.totalScore ??

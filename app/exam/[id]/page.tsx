@@ -1,8 +1,9 @@
 "use client";
 
 import React, { use, Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, BookOpen, ArrowLeft, AlertCircle } from "lucide-react";
 import ConfirmModal from "@/components/ConfirmModal";
 import { useExamSession } from "@/features/exam/hooks/useExamSession";
 import {
@@ -60,6 +61,7 @@ function ExamContent({ params }: { params: Promise<{ id: string }> }) {
     solvedQuestionIds,
     isExamActive,
     isFinished,
+    submittedResult,
     filterType,
     confirmModalConfig,
     essayInputRef,
@@ -96,6 +98,7 @@ function ExamContent({ params }: { params: Promise<{ id: string }> }) {
     handleRetake,
     handleRetakeWrongOnly,
     isRetakeSession,
+    selectedPartsFilter,
     playbackRate,
     setPlaybackRate,
   } = useExamSession(testId);
@@ -200,13 +203,44 @@ function ExamContent({ params }: { params: Promise<{ id: string }> }) {
   }
 
   // Return directly to the module/test detail page when exiting test sheet
+  const targetDetailId =
+    testData?.moduleSetId ||
+    testData?.id?.replace(/^custom_module_test_/, "") ||
+    testData?.id;
+
   const handleExitTestSheet = () => {
-    const targetDetailId =
-      testData?.moduleSetId ||
-      testData?.id?.replace(/^custom_module_test_/, "") ||
-      testData?.id;
     router.push(`/test/${encodeURIComponent(targetDetailId)}`);
   };
+
+  // Empty filtered pool state (e.g. selected Part has 0 questions)
+  if (!isTestSheetMode && !isFinished && originalTotalQuestions === 0) {
+    return (
+      <div className="min-h-screen bg-[#F4F6F8] flex flex-col items-center justify-center p-6 text-center">
+        <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-xs space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+            <AlertCircle size={24} />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 m-0">
+              Không có câu hỏi nào phù hợp
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 m-0 leading-relaxed">
+              {selectedPartsFilter.length > 0
+                ? `Đề "${testData.title}" chưa có câu hỏi nào thuộc Part ${selectedPartsFilter.join(", ")}.`
+                : `Đề "${testData.title}" hiện chưa có câu hỏi nào.`}
+            </p>
+          </div>
+          <Link
+            href={`/test/${encodeURIComponent(targetDetailId)}`}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B2F64] hover:bg-[#071F43] text-white text-xs sm:text-sm font-bold transition shadow-xs"
+          >
+            <ArrowLeft size={15} />
+            <span>Quay lại trang chi tiết</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   // Chế độ Trò chơi Ghép thẻ (Match Game Mode)
   if (activeMode === "match") {
@@ -261,6 +295,8 @@ function ExamContent({ params }: { params: Promise<{ id: string }> }) {
     masteredCount > 0 ||
     (currentQuestionIndex !== undefined && currentQuestionIndex > 0);
 
+  const hasPassagePane = Boolean(!isFlashcardMode && !isVocabExercise && currentQ?.passage);
+
   return (
     <div
       className={`min-h-screen bg-[#F4F6F8] flex flex-col ${
@@ -303,10 +339,10 @@ function ExamContent({ params }: { params: Promise<{ id: string }> }) {
             }
           />
 
-          {/* MAIN BODY CONTAINER - FRAMELESS CLEAN LAYOUT */}
+          {/* MAIN BODY CONTAINER - ADAPTIVE 2-COLUMN FOR PART 6/7 PASSAGES */}
           <main
-            className={`flex-1 flex flex-col max-w-5xl w-full mx-auto px-3 sm:px-6 min-h-0 ${
-              isFlashcardMode ? "py-2 sm:py-3" : "py-3 sm:py-5"
+            className={`flex-1 flex flex-col w-full mx-auto px-3 sm:px-6 min-h-0 ${
+              hasPassagePane ? "max-w-7xl py-3 sm:py-5" : isFlashcardMode ? "max-w-5xl py-2 sm:py-3" : "max-w-5xl py-3 sm:py-5"
             }`}
           >
             {isFlashcardMode ? (
@@ -339,77 +375,129 @@ function ExamContent({ params }: { params: Promise<{ id: string }> }) {
                 />
               </div>
             ) : (
-              /* 2. GIAO DIỆN THI THỬ & LUYỆN TẬP (FRAMELESS CLEAN CONTENT) */
-              <div className="flex-1 flex flex-col w-full">
-                <ExamQuestionCard
-                  currentQ={currentQ}
-                  currentQuestionIndex={currentQuestionIndex}
-                  originalTotalQuestions={originalTotalQuestions}
-                  isVocabExercise={isVocabExercise}
-                  englishWord={englishWord}
-                  promptText={promptText}
-                  activeMode={activeMode}
-                  isAnswerConfirmed={isAnswerConfirmed}
-                  isFlagged={!!flaggedQuestions[currentQ.id]}
-                  fontSize={fontSize}
-                  questionTimeLeft={questionTimeLeft}
-                  quizDuration={quizQuestionDuration}
-                  onToggleFlag={() => toggleFlag(currentQ.id)}
-                  onPlayAudio={() => playAudio(englishWord)}
-                />
+              /* 2. GIAO DIỆN THI THỬ & LUYỆN TẬP (2 CỘT KHI CÓ PASSAGE PART 6/7) */
+              <div
+                className={
+                  hasPassagePane
+                    ? "flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start w-full"
+                    : "flex-1 flex flex-col w-full"
+                }
+              >
+                {hasPassagePane && currentQ.passage && (
+                  <aside className="lg:col-span-6 lg:sticky lg:top-18 bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5 space-y-3 max-h-[55vh] lg:max-h-[calc(100vh-9.5rem)] overflow-y-auto">
+                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                          <BookOpen size={15} />
+                        </div>
+                        <span className="text-xs sm:text-sm font-extrabold text-[#0B2F64] truncate">
+                          {currentQ.passageTitle || "Đoạn văn đọc hiểu"}
+                        </span>
+                      </div>
+                      {currentQ.part && (
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[10px] font-extrabold uppercase shrink-0">
+                          Part {currentQ.part}
+                        </span>
+                      )}
+                    </div>
 
-                {/* CÁC PHƯƠNG ÁN TRẮC NGHIỆM */}
-                {!activeMode.startsWith("meaning_essay") && activeMode !== "dictation" && (
-                  <ExamChoices
-                    options={currentQ.options || []}
-                    selectedChoice={selectedChoice}
-                    isAnswerConfirmed={isAnswerConfirmed}
-                    isCurrentCorrect={isCurrentCorrect}
-                    correctAnswerIndex={currentQ.answer}
-                    activeMode={activeMode}
-                    isSimulationMode={isSimulationMode}
-                    fontSize={fontSize}
-                    onSelectChoice={handleSelectChoice}
-                  />
+                    {currentQ.imageUrl && (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 flex justify-center">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={currentQ.imageUrl}
+                          alt={currentQ.passageTitle || "Hình ảnh đoạn văn"}
+                          className="max-h-64 w-auto rounded-lg object-contain"
+                        />
+                      </div>
+                    )}
+
+                    <div
+                      className={`${
+                        fontSize === "sm"
+                          ? "text-xs sm:text-sm"
+                          : fontSize === "lg"
+                            ? "text-base sm:text-lg"
+                            : "text-sm sm:text-[15px]"
+                      } text-slate-800 leading-relaxed whitespace-pre-line font-normal`}
+                    >
+                      {currentQ.passage}
+                    </div>
+                  </aside>
                 )}
 
-                {/* Ô GÕ TỰ LUẬN (CHO ESSAY) */}
-                <ExamEssayInput
-                  typedAnswer={typedAnswer}
-                  isAnswerConfirmed={isAnswerConfirmed}
-                  isCurrentCorrect={isCurrentCorrect}
-                  activeMode={activeMode}
-                  essayInputRef={essayInputRef}
-                  fontSize={fontSize}
-                  onChange={setTypedAnswer}
-                />
+                <div className={hasPassagePane ? "lg:col-span-6 flex flex-col w-full" : "flex-1 flex flex-col w-full"}>
+                  <ExamQuestionCard
+                    currentQ={currentQ}
+                    currentQuestionIndex={currentQuestionIndex}
+                    originalTotalQuestions={originalTotalQuestions}
+                    isVocabExercise={isVocabExercise}
+                    englishWord={englishWord}
+                    promptText={promptText}
+                    activeMode={activeMode}
+                    isAnswerConfirmed={isAnswerConfirmed}
+                    isFlagged={!!flaggedQuestions[currentQ.id]}
+                    fontSize={fontSize}
+                    questionTimeLeft={questionTimeLeft}
+                    quizDuration={quizQuestionDuration}
+                    hidePassageInCard={hasPassagePane}
+                    onToggleFlag={() => toggleFlag(currentQ.id)}
+                    onPlayAudio={() => playAudio(englishWord)}
+                  />
 
-                {/* Ô GÕ NGHE CHÉP CHÍNH TẢ (CHO DICTATION) */}
-                {activeMode === "dictation" && (
-                  <ExamDictationInput
+                  {/* CÁC PHƯƠNG ÁN TRẮC NGHIỆM */}
+                  {!activeMode.startsWith("meaning_essay") && activeMode !== "dictation" && (
+                    <ExamChoices
+                      options={currentQ.options || []}
+                      selectedChoice={selectedChoice}
+                      isAnswerConfirmed={isAnswerConfirmed}
+                      isCurrentCorrect={isCurrentCorrect}
+                      correctAnswerIndex={currentQ.answer}
+                      activeMode={activeMode}
+                      isSimulationMode={isSimulationMode}
+                      fontSize={fontSize}
+                      onSelectChoice={handleSelectChoice}
+                    />
+                  )}
+
+                  {/* Ô GÕ TỰ LUẬN (CHO ESSAY) */}
+                  <ExamEssayInput
                     typedAnswer={typedAnswer}
-                    expectedAnswer={currentQ.expectedAnswer || currentQ.targetWord || currentQ.word || currentQ.question}
-                    audioText={currentQ.audioText || currentQ.targetWord || currentQ.word || currentQ.question}
                     isAnswerConfirmed={isAnswerConfirmed}
                     isCurrentCorrect={isCurrentCorrect}
+                    activeMode={activeMode}
                     essayInputRef={essayInputRef}
                     fontSize={fontSize}
                     onChange={setTypedAnswer}
-                    onPlayAudio={(rate) => playAudio(currentQ.audioText || currentQ.targetWord || currentQ.word || currentQ.question, rate)}
-                    onConfirmAnswer={handleConfirmAnswer}
                   />
-                )}
 
-                {/* FEEDBACK GIẢI THÍCH (CHO PRACTICE MODE) - FILL VÀO PHẦN KHUNG CÓ SẴN */}
-                {isAnswerConfirmed && !isSimulationMode && (
-                  <ExamFeedback
-                    currentQ={currentQ}
-                    activeMode={activeMode}
-                    isCurrentCorrect={isCurrentCorrect}
-                    autoTranslations={autoTranslations}
-                    translatingQuestionIds={translatingQuestionIds}
-                  />
-                )}
+                  {/* Ô GÕ NGHE CHÉP CHÍNH TẢ (CHO DICTATION) */}
+                  {activeMode === "dictation" && (
+                    <ExamDictationInput
+                      typedAnswer={typedAnswer}
+                      expectedAnswer={currentQ.expectedAnswer || currentQ.targetWord || currentQ.word || currentQ.question}
+                      audioText={currentQ.audioText || currentQ.targetWord || currentQ.word || currentQ.question}
+                      isAnswerConfirmed={isAnswerConfirmed}
+                      isCurrentCorrect={isCurrentCorrect}
+                      essayInputRef={essayInputRef}
+                      fontSize={fontSize}
+                      onChange={setTypedAnswer}
+                      onPlayAudio={(rate) => playAudio(currentQ.audioText || currentQ.targetWord || currentQ.word || currentQ.question, rate)}
+                      onConfirmAnswer={handleConfirmAnswer}
+                    />
+                  )}
+
+                  {/* FEEDBACK GIẢI THÍCH (CHO PRACTICE MODE) - FILL VÀO PHẦN KHUNG CÓ SẴN */}
+                  {isAnswerConfirmed && !isSimulationMode && (
+                    <ExamFeedback
+                      currentQ={currentQ}
+                      activeMode={activeMode}
+                      isCurrentCorrect={isCurrentCorrect}
+                      autoTranslations={autoTranslations}
+                      translatingQuestionIds={translatingQuestionIds}
+                    />
+                  )}
+                </div>
               </div>
             )}
           </main>
@@ -450,6 +538,7 @@ function ExamContent({ params }: { params: Promise<{ id: string }> }) {
                   flaggedQuestions={flaggedQuestions}
                   isSimulationMode={isSimulationMode}
                   questionIds={questionIds}
+                  questions={originalQuestionsList}
                   solvedQuestionIds={solvedQuestionIds}
                   wrongQuestionIds={wrongQuestionIds}
                   onJumpToQuestion={(idx) => {
@@ -482,6 +571,7 @@ function ExamContent({ params }: { params: Promise<{ id: string }> }) {
           filterType={filterType}
           activeMode={activeMode}
           timeSpentSeconds={timeSpentSeconds}
+          submittedResult={submittedResult}
           isRetakeSession={isRetakeSession}
           onFilterChange={setFilterType}
           onRetake={handleRetake}

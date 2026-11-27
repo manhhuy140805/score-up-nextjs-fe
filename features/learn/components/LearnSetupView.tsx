@@ -18,6 +18,7 @@ import {
 import { LearnConfig, LearnQuestionFormat, DEFAULT_LEARN_CONFIG } from "../types";
 import { ScoryAvatar } from "@/features/mascot";
 import {
+  MASCOT_STATS_DEFAULT_TTL_MS,
   fetchMascotStats,
   getLocalMascotStats,
   normalizeMascotStats,
@@ -46,10 +47,10 @@ export function LearnSetupView({
     return getLocalMascotStats() || normalizeMascotStats();
   });
 
-  // Load latest mascot stats on mount
+  // Load latest mascot stats on mount (with shared TTL cache & dedupe)
   useEffect(() => {
     let isMounted = true;
-    fetchMascotStats()
+    fetchMascotStats({ maxAgeMs: MASCOT_STATS_DEFAULT_TTL_MS })
       .then((res) => {
         if (isMounted && res?.data) {
           const raw = res.data;

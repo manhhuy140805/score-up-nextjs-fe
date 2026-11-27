@@ -22,6 +22,7 @@ import { ResultSummaryCard } from "./ResultSummaryCard";
 import { ResultQuestionItem } from "./ResultQuestionItem";
 import { cleanExamTitle, isVocabularyTest } from "@/features/test-library";
 import { ScoryAvatar } from "@/features/mascot";
+import { computeToeicPartResultBreakdown } from "../utils/toeicExamSessionHelpers";
 
 interface ExamResultViewProps {
   testData: ToeicTest;
@@ -185,7 +186,19 @@ export function ExamResultView({
   const isFlashcardMode = activeMode === "flashcard";
 
   // Check if this is a vocabulary module or exam test
-  const isVocab = isVocabularyTest(testData);
+  const isVocab = isVocabularyTest(testData) && activeMode !== "simulation" && activeMode !== "standard_mc" && activeMode !== "standard_mc_practice";
+
+  const partBreakdown = React.useMemo(
+    () =>
+      !isVocab && !isFlashcardMode
+        ? computeToeicPartResultBreakdown(
+            originalQuestionsList,
+            solvedQuestionIds,
+            firstAttemptAnswers
+          )
+        : [],
+    [isVocab, isFlashcardMode, originalQuestionsList, solvedQuestionIds, firstAttemptAnswers]
+  );
 
   interface OtherModeItem {
     mode: StudyMode | "reading";
@@ -235,27 +248,31 @@ export function ExamResultView({
 
   const testModes: OtherModeItem[] = [
     {
-      mode: "standard_mc",
-      title: "Thi thử Part 5",
-      subtitle: "Tính giờ toàn bài",
+      mode: "simulation",
+      title: "Thi thử TOEIC chuẩn",
+      subtitle: "Tính giờ toàn bài theo Part 1–7",
       icon: <Clock size={17} className="text-blue-600" />,
       bgClass: "bg-blue-50",
     },
     {
       mode: "standard_mc_practice",
-      title: "Luyện đề Part 5",
-      subtitle: "Giải thích từng câu",
+      title: "Luyện tập từng câu",
+      subtitle: "Giải thích chi tiết từng câu",
       icon: <FileText size={17} className="text-emerald-600" />,
       bgClass: "bg-emerald-50",
     },
   ];
 
   const availableModes = isVocab ? vocabModes : testModes;
-  const otherModes = availableModes.filter((m) => m.mode !== activeMode);
+  const otherModes = availableModes.filter(
+    (m) =>
+      m.mode !== activeMode &&
+      !(activeMode === "standard_mc" && m.mode === "simulation")
+  );
 
   const getModeShortLabel = () => {
     if (activeMode === "flashcard") return "Thẻ ghi nhớ";
-    if (activeMode === "standard_mc") return "Kiểm tra";
+    if (activeMode === "simulation" || activeMode === "standard_mc") return "Thi thử TOEIC";
     if (activeMode === "standard_mc_practice") return "Luyện tập";
     if (activeMode === "meaning_essay" || activeMode === "meaning_essay_bilingual") return "Tự luận";
     if (activeMode === "meaning_mc" || activeMode === "meaning_mc_bilingual") return "Trắc nghiệm";
@@ -280,7 +297,7 @@ export function ExamResultView({
     if (activeMode === "meaning_mc" || activeMode === "meaning_mc_bilingual") {
       return <Sparkles size={13} strokeWidth={2.5} />;
     }
-    if (activeMode === "standard_mc") {
+    if (activeMode === "standard_mc" || activeMode === "simulation") {
       return <Clock size={13} strokeWidth={2.5} />;
     }
     return <FileText size={13} strokeWidth={2.5} />;
@@ -446,12 +463,113 @@ export function ExamResultView({
             totalNeedingPractice={totalNeedingPractice}
             activeMode={activeMode}
             submittedResult={submittedResult}
+            questions={originalQuestionsList}
+            solvedQuestionIds={solvedQuestionIds}
             onRetakeWrongOnly={onRetakeWrongOnly}
             onRetake={onRetake}
             onBackToDetail={handleBackToDetail}
             onViewQuestionsTab={!isFlashcardMode ? handleScrollToQuestions : undefined}
           />
         </section>
+
+        {/* PART 1-7 BREAKDOWN TABLE FOR REAL EXAM */}
+        {partBreakdown.length > 0 && (
+          <section
+            data-testid="toeic-part-breakdown"
+            className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#0B2F64] flex items-center justify-center shrink-0">
+                  <Layers size={17} />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 m-0">
+                    Phân tích kết quả theo từng Part (Part 1 – 7)
+                  </h3>
+                  <p className="text-xs text-slate-500 m-0">
+                    Theo dõi độ chính xác theo từng kỹ năng để luyện lại đúng Part còn yếu
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-semibold text-slate-500 font-numeric">
+                {partBreakdown.length} Part đã làm
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th className="py-2.5 px-3">Phần thi</th>
+                    <th className="py-2.5 px-3">Kỹ năng</th>
+                    <th className="py-2.5 px-3 text-center">Đúng / Tổng</th>
+                    <th className="py-2.5 px-3 w-44">Tỷ lệ %</th>
+                    <th className="py-2.5 px-3 text-right">Hành động</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {partBreakdown.map((item) => (
+                    <tr key={item.part} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-slate-900">{item.partName}</div>
+                        <div className="text-[11px] text-slate-400">{item.enName}</div>
+                      </td>
+                      <td className="py-3 px-3">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                            item.section === "listening"
+                              ? "bg-sky-100 text-sky-800"
+                              : "bg-emerald-100 text-emerald-900"
+                          }`}
+                        >
+                          {item.section === "listening" ? "Listening" : "Reading"}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-center font-numeric font-bold text-slate-800">
+                        <span className="text-emerald-700">{item.correct}</span>
+                        <span className="text-slate-400 font-normal"> / {item.total}</span>
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                item.accuracyPct >= 75
+                                  ? "bg-emerald-500"
+                                  : item.accuracyPct >= 50
+                                    ? "bg-amber-500"
+                                    : "bg-rose-500"
+                              }`}
+                              style={{ width: `${item.accuracyPct}%` }}
+                            />
+                          </div>
+                          <span className="w-10 text-right font-bold font-numeric text-slate-700 text-xs">
+                            {item.accuracyPct}%
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            router.push(
+                              `/exam/${encodeURIComponent(testData.id)}?mode=standard_mc_practice&part=${item.part}&shuffle=false`
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#0B2F64] text-xs font-bold transition cursor-pointer"
+                        >
+                          <span>Luyện Part {item.part}</span>
+                          <ArrowRight size={12} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
 
         {/* OTHER STUDY MODES SECTION */}
         {otherModes.length > 0 && (

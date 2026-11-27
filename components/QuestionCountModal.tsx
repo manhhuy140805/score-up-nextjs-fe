@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
-import { ToeicTest, StudyMode } from "@/types";
+import { ToeicTest, StudyMode, ToeicExamConfig } from "@/types";
+import { ToeicExamConfigModal } from "@/features/exam/components/ToeicExamConfigModal";
 import {
   Target,
   X,
@@ -21,6 +22,10 @@ import {
   Headphones,
 } from "lucide-react";
 
+export interface ToeicExamConfirmExtra extends ToeicExamConfig {
+  allAvailableParts?: number[];
+}
+
 interface QuestionCountModalProps {
   test: ToeicTest | null;
   isOpen: boolean;
@@ -29,6 +34,7 @@ interface QuestionCountModalProps {
     testId: string,
     limit: number | null,
     studyMode: StudyMode,
+    toeicConfig?: ToeicExamConfirmExtra,
   ) => void;
 }
 
@@ -561,15 +567,60 @@ function QuestionCountModalContent({
   );
 }
 
+function isRealExamTest(test: ToeicTest): boolean {
+  const isExplicitVocab = test.moduleType === "vocabulary";
+  return (
+    !isExplicitVocab &&
+    (test.moduleType === "real_exam" ||
+      test.categoryType === "part5-mc" ||
+      test.categoryType === "full-test" ||
+      test.testType === "multiple_choice" ||
+      Boolean(
+        test.allowedModes &&
+          (test.allowedModes.includes("standard_mc") ||
+            test.allowedModes.includes("standard_mc_practice"))
+      ) ||
+      Boolean(
+        test.questions &&
+          test.questions.length > 0 &&
+          test.questions.some(
+            (q) => q.options && q.options.length > 0 && !q.word
+          )
+      ))
+  );
+}
+
 export default function QuestionCountModal({
   test,
   isOpen,
   onClose,
   onConfirm,
 }: QuestionCountModalProps) {
-  useBodyScrollLock(isOpen && Boolean(test));
+  const isReal = Boolean(isOpen && test && isRealExamTest(test));
+  useBodyScrollLock(isOpen && Boolean(test) && !isReal);
 
   if (!isOpen || !test) return null;
+
+  if (isReal) {
+    return (
+      <ToeicExamConfigModal
+        test={test}
+        isOpen={isOpen}
+        initialMode={
+          test.allowedModes?.includes("standard_mc") === false
+            ? "standard_mc_practice"
+            : "simulation"
+        }
+        onClose={onClose}
+        onStart={(config, allAvailableParts) =>
+          onConfirm(test.id, config.questionLimit, config.mode, {
+            ...config,
+            allAvailableParts,
+          })
+        }
+      />
+    );
+  }
 
   return (
     <QuestionCountModalContent

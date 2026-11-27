@@ -63,6 +63,7 @@ export function ExamChoices({
         const isEnglishChoice =
           (activeMode.includes("vi_en") ||
             activeMode === "standard_mc" ||
+            activeMode === "simulation" ||
             activeMode === "standard_mc_practice" ||
             activeMode === "meaning_mc") &&
           !rawOptionWord.includes("Danh từ") &&

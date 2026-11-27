@@ -1,5 +1,7 @@
 import test, { describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import {
   VOCAB_VIEW_MODE_KEY,
   getSavedVocabViewMode,
@@ -302,31 +304,24 @@ describe("FE-70: 3D FlashcardPreview Widget & 3 Vocabulary View Modes (Cards, Ta
     });
   });
 
-  describe("4. Layout & 3 View Modes Specification for FE-70", () => {
-    test("Vocabulary study module positions FlashcardPreview directly below Header (Hero Banner)", () => {
-      // Replicate layout section sequence in app/test/[id]/page.tsx
-      const sectionsOrder = [
-        "HEADER_HERO_BANNER",
-        "FLASHCARD_PREVIEW_3D",
-        "STUDY_MODES_SECTION",
-        "ADMIN_TOOLBAR",
-        "VOCAB_LIST_TOOLBAR_AND_ITEMS",
-      ];
-
-      const headerIndex = sectionsOrder.indexOf("HEADER_HERO_BANNER");
-      const flashcardIndex = sectionsOrder.indexOf("FLASHCARD_PREVIEW_3D");
-      const studyModesIndex = sectionsOrder.indexOf("STUDY_MODES_SECTION");
-
-      assert.strictEqual(
-        flashcardIndex,
-        headerIndex + 1,
-        "FlashcardPreview must be positioned immediately beneath Header Hero Banner"
+  describe("4. Layout & 3 View Modes Specification for Vocabulary Detail", () => {
+    test("Vocabulary detail renders VocabDetailHeader -> StudyModesSection -> FlashcardPreview -> Danh Sách Thuật Ngữ", () => {
+      const pageSource = fs.readFileSync(
+        path.resolve(process.cwd(), "app/test/[id]/page.tsx"),
+        "utf8"
       );
-      assert.strictEqual(
-        studyModesIndex,
-        flashcardIndex + 1,
-        "StudyModesSection follows FlashcardPreview"
-      );
+
+      const headerIdx = pageSource.indexOf("<VocabDetailHeader");
+      const heroBannerIdx = pageSource.indexOf("<TestDetailHeroBanner");
+      const studyModesIdx = pageSource.indexOf("<StudyModesSection");
+      const flashcardIdx = pageSource.indexOf("<FlashcardPreview");
+      const listIdx = pageSource.indexOf("Danh Sách Thuật Ngữ");
+
+      assert.ok(headerIdx > 0, "Expected VocabDetailHeader for isVocab branch");
+      assert.ok(heroBannerIdx > 0, "Expected TestDetailHeroBanner preserved for isExamLayout branch");
+      assert.ok(studyModesIdx > headerIdx, "StudyModesSection must appear below VocabDetailHeader");
+      assert.ok(flashcardIdx > studyModesIdx, "FlashcardPreview must appear below StudyModesSection");
+      assert.ok(listIdx > flashcardIdx, "Vocabulary list must appear below FlashcardPreview");
     });
 
     test("Toolbar provides 3 view modes: 'cards', 'table', 'compact'", () => {
