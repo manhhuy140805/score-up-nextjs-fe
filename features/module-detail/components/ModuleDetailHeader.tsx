@@ -73,7 +73,7 @@ export function ModuleDetailHeader({
       </div>
 
       {/* UNIFIED HERO CARD */}
-      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs">
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-t-0 border-slate-200/90 shadow-2xs">
         {/* Phần trên: Tiêu đề, Mô tả & Thông số */}
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug m-0">
