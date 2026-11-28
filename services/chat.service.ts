@@ -41,30 +41,123 @@ export function normalizeChatMessage(raw: Partial<ChatMessage> & Record<string, 
  */
 export function normalizeConversation(raw: Partial<Conversation> & Record<string, unknown>): Conversation {
   const id = String(raw.id || raw._id || "");
-  const participants = Array.isArray(raw.participants)
+  let participants = Array.isArray(raw.participants)
     ? raw.participants.map(String)
     : [];
 
-  const profiles: Record<string, { displayName: string; username: string }> = {};
+  const profiles: Record<
+    string,
+    {
+      displayName: string;
+      username: string;
+      photoURL?: string | null;
+      avatarUrl?: string | null;
+    }
+  > = {};
+
   if (raw.participantProfiles && typeof raw.participantProfiles === "object") {
     for (const [key, val] of Object.entries(raw.participantProfiles)) {
       if (val && typeof val === "object") {
+        const v = val as {
+          displayName?: string;
+          username?: string;
+          photoURL?: string;
+          avatarUrl?: string;
+        };
         profiles[key] = {
-          displayName: String((val as { displayName?: string }).displayName || "Người dùng"),
-          username: String((val as { username?: string }).username || "user"),
+          displayName: String(v.displayName || "Người dùng"),
+          username: String(v.username || "user"),
+          photoURL: v.photoURL || v.avatarUrl || null,
+          avatarUrl: v.avatarUrl || v.photoURL || null,
         };
       }
     }
+  }
+
+  // Handle BE recipient object
+  const recipientObj = (raw.recipient || raw.partner) as
+    | {
+        id?: string;
+        uid?: string;
+        displayName?: string;
+        username?: string;
+        photoURL?: string;
+        avatarUrl?: string;
+        avatarBg?: string;
+        friendSince?: string;
+      }
+    | undefined;
+
+  let recipient: Conversation["recipient"] = undefined;
+  if (recipientObj && typeof recipientObj === "object") {
+    const recId = String(recipientObj.id || recipientObj.uid || "");
+    const recName = String(recipientObj.displayName || "Bạn học");
+    const recUser = String(
+      recipientObj.username || (recId ? `user_${recId.slice(-4)}` : "user")
+    );
+    const recPhoto = recipientObj.photoURL || recipientObj.avatarUrl || null;
+
+    recipient = {
+      id: recId,
+      uid: recId,
+      displayName: recName,
+      username: recUser,
+      photoURL: recPhoto,
+      avatarUrl: recPhoto,
+      avatarBg: recipientObj.avatarBg || null,
+      friendSince: recipientObj.friendSince || null,
+    };
+
+    if (recId) {
+      if (!participants.includes(recId)) {
+        participants.push(recId);
+      }
+      profiles[recId] = {
+        displayName: recName,
+        username: recUser,
+        photoURL: recPhoto,
+        avatarUrl: recPhoto,
+      };
+    }
+  }
+
+  // Handle lastMessage (which may be a string or MessageResponseDto object)
+  let resolvedLastMessage: string | undefined = undefined;
+  let resolvedLastSenderId: string | undefined = undefined;
+  let resolvedLastTime: string | undefined = undefined;
+
+  if (raw.lastMessage) {
+    if (typeof raw.lastMessage === "string") {
+      resolvedLastMessage = raw.lastMessage;
+    } else if (typeof raw.lastMessage === "object") {
+      const msgObj = raw.lastMessage as Record<string, unknown>;
+      resolvedLastMessage = String(
+        msgObj.text || msgObj.content || msgObj.message || ""
+      );
+      resolvedLastSenderId = String(
+        msgObj.senderId || (msgObj.sender as any)?.id || ""
+      );
+      resolvedLastTime = String(msgObj.createdAt || "");
+    }
+  }
+
+  if (!resolvedLastTime && (raw.lastMessageTime || raw.lastMessageAt)) {
+    resolvedLastTime = String(raw.lastMessageTime || raw.lastMessageAt);
   }
 
   return {
     id,
     participants,
     participantProfiles: profiles,
-    lastMessage: raw.lastMessage ? String(raw.lastMessage) : undefined,
-    lastMessageTime: raw.lastMessageTime ? String(raw.lastMessageTime) : undefined,
-    lastSenderId: raw.lastSenderId ? String(raw.lastSenderId) : undefined,
-    updatedAt: String(raw.updatedAt || new Date().toISOString()),
+    recipient,
+    lastMessage: resolvedLastMessage,
+    lastMessageTime: resolvedLastTime,
+    lastSenderId:
+      resolvedLastSenderId ||
+      (raw.lastSenderId ? String(raw.lastSenderId) : undefined),
+    updatedAt: String(
+      raw.updatedAt || raw.lastMessageAt || new Date().toISOString()
+    ),
   };
 }
 
@@ -160,7 +253,11 @@ export async function fetchMessages(
     }
   }
 
-  return items.map(normalizeChatMessage);
+  const mapped = items.map(normalizeChatMessage);
+  // Sắp xếp tăng dần theo thời gian: tin nhắn cũ ở trên, tin nhắn mới nhất hiển thị ở dưới cùng
+  return mapped.sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+  );
 }
 
 /**

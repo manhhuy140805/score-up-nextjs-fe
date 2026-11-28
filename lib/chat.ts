@@ -140,11 +140,16 @@ export function subscribeMessages(
   let isMounted = true;
   let currentMessages: ChatMessage[] = [];
 
+  const sortAscending = (list: ChatMessage[]) =>
+    [...list].sort(
+      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    );
+
   const loadInitialMessages = async () => {
     try {
       const msgs = await chatService.getMessages(conversationId, { limit: messageLimit });
       if (!isMounted) return;
-      currentMessages = msgs;
+      currentMessages = sortAscending(msgs);
       callback([...currentMessages]);
     } catch {
       // Graceful ignore
@@ -156,6 +161,11 @@ export function subscribeMessages(
   const socket = connectSocket();
   joinConversation(conversationId);
 
+  const onConnect = () => {
+    joinConversation(conversationId);
+  };
+  socket.on("connect", onConnect);
+
   const onNewMessage = (raw: unknown) => {
     if (!raw || typeof raw !== "object") return;
     const data = raw as Record<string, unknown>;
@@ -165,7 +175,7 @@ export function subscribeMessages(
     const normalized = chatService.normalizeChatMessage(data);
 
     if (!currentMessages.some((m) => m.id === normalized.id)) {
-      currentMessages = [...currentMessages, normalized];
+      currentMessages = sortAscending([...currentMessages, normalized]);
       if (isMounted) callback([...currentMessages]);
     }
   };
@@ -175,6 +185,7 @@ export function subscribeMessages(
 
   return () => {
     isMounted = false;
+    socket.off("connect", onConnect);
     socket.off("new_message", onNewMessage);
     socket.off("new-message", onNewMessage);
   };
