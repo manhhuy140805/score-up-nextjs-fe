@@ -67,7 +67,12 @@ export function useChatSocket({
 
     const socket = connectSocket();
 
-    const onConnect = () => setIsConnected(true);
+    const onConnect = () => {
+      setIsConnected(true);
+      if (conversationId) {
+        joinConversation(conversationId);
+      }
+    };
     const onDisconnect = () => setIsConnected(false);
 
     if (socket.connected) {
@@ -82,7 +87,9 @@ export function useChatSocket({
       if (!raw || typeof raw !== "object") return;
       const data = raw as Record<string, unknown>;
 
-      const rawConvId = String(data.conversationId || data.convId || "");
+      const rawConvId = String(
+        data.conversationId || data.conversation || data.convId || ""
+      );
       if (conversationId && rawConvId && rawConvId !== conversationId) {
         return;
       }

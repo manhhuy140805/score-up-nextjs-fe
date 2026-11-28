@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import test, { describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -446,6 +448,32 @@ describe("adminService & Admin Dashboard (FE-16)", () => {
 
       // 5. Authorized: authenticated admin
       assert.equal(checkAdminAccess({ uid: "a1", role: "admin" }, true, false), "authorized");
+    });
+  });
+
+  describe("Admin Data Hydration & Navbar Community Shortcuts", () => {
+    test("useAdminDashboard hydrates tests, modules, results and exposes refreshTests", () => {
+      const hookSrc = fs.readFileSync(
+        path.resolve(process.cwd(), "features/admin/hooks/useAdminDashboard.tsx"),
+        "utf8"
+      );
+
+      assert.match(hookSrc, /testService\.fetchAllTestsMetadata\(true\)/);
+      assert.match(hookSrc, /adminService\.getStudyModules\(\{\s*limit:\s*100\s*\}\)/);
+      assert.match(hookSrc, /adminService\.getExamResults\(100\)/);
+      assert.match(hookSrc, /const refreshTests = useCallback/);
+      assert.match(hookSrc, /loadAdminData,\s*refreshTests,\s*refreshExamResults,/);
+      assert.match(hookSrc, /await refreshTests\(\);/);
+    });
+
+    test("Navbar provides /community MessageSquare shortcut on desktop header and avatar dropdown", () => {
+      const navbarSrc = fs.readFileSync(
+        path.resolve(process.cwd(), "components/Navbar.tsx"),
+        "utf8"
+      );
+
+      assert.match(navbarSrc, /href="\/community"[\s\S]*title="Tin nhắn & Trò chuyện"[\s\S]*<MessageSquare size=\{18\}/);
+      assert.match(navbarSrc, /href="\/community"[\s\S]*setIsUserMenuOpen\(false\)[\s\S]*<MessageSquare size=\{16\}[\s\S]*Tin nhắn & Bạn bè/);
     });
   });
 });
