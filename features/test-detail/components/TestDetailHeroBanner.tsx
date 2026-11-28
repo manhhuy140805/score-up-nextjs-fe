@@ -105,9 +105,6 @@ export default function TestDetailHeroBanner({
       aria-label="Thông tin chi tiết đề thi và hành động"
       className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs"
     >
-      {/* Top ScoreUp Navy -> Amber accent hairline */}
-      <div className="h-1.5 w-full bg-gradient-to-r from-[#0B2F64] via-[#17468A] to-[#FFB800]" />
-
       {/* Subtle decorative radial glow */}
       <div
         aria-hidden="true"

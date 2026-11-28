@@ -21,7 +21,7 @@ export default function TestDetailInfoBanner({
   const subtopicName = testData.subtopic || "Trọng tâm bài học";
 
   return (
-    <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 mb-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="bg-white border border-t-0 border-slate-200/90 rounded-2xl p-5 sm:p-6 mb-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
       {/* Thông tin chủ đề & số lượng câu */}
       <div className="space-y-2">
         <p className="text-sm font-semibold text-slate-600 m-0">
