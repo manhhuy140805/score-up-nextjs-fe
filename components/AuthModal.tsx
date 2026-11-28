@@ -704,8 +704,8 @@ export default function AuthModal({
         <div
           className={
             variant === "page"
-              ? "lg:w-1/2 bg-gradient-to-br from-[#07244C] via-[#0B3570] to-[#124285] p-6 sm:p-8 lg:p-10 xl:p-12 text-white flex flex-col justify-between relative overflow-hidden shrink-0 min-h-[420px] lg:h-full select-none"
-              : "md:w-1/2 bg-gradient-to-br from-[#07244C] via-[#0B3570] to-[#124285] p-6 sm:p-7 text-white flex flex-col justify-between relative overflow-hidden shrink-0 h-full select-none"
+              ? "hidden lg:flex lg:w-1/2 bg-gradient-to-br from-[#07244C] via-[#0B3570] to-[#124285] p-6 sm:p-8 lg:p-10 xl:p-12 text-white flex-col justify-between relative overflow-hidden shrink-0 min-h-[420px] lg:h-full select-none"
+              : "hidden md:flex md:w-1/2 bg-gradient-to-br from-[#07244C] via-[#0B3570] to-[#124285] p-6 sm:p-7 text-white flex-col justify-between relative overflow-hidden shrink-0 h-full select-none"
           }
         >
           {/* ========================================================= */}
@@ -917,9 +917,9 @@ export default function AuthModal({
           </div>
 
           {/* Vùng nội dung chữ ở giữa theo bố cục mẫu */}
-          <div className="relative z-10 my-auto py-8 px-2 sm:px-4 max-w-[460px] text-left">
+          <div className="relative z-10 my-auto py-8 px-2 sm:px-4 max-w-[540px] w-full text-left">
             <div key={`banner-text-${mode}`} className={slideAnimClass}>
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight mb-4 drop-shadow-md">
+              <h2 className="text-2xl sm:text-3xl lg:text-[1.85rem] xl:text-[2.25rem] 2xl:text-5xl font-extrabold text-white tracking-tight mb-4 drop-shadow-md whitespace-nowrap">
                 {mode === "login"
                   ? "Chào mừng trở lại! 👋"
                   : mode === "register"
@@ -1017,8 +1017,8 @@ export default function AuthModal({
         <div
           className={
             variant === "page"
-              ? "lg:w-1/2 bg-white p-6 sm:p-10 lg:p-12 xl:p-16 flex flex-col justify-between overflow-y-auto overflow-x-hidden h-full [scrollbar-gutter:stable]"
-              : "md:w-1/2 p-6 sm:p-7 flex flex-col justify-between overflow-y-auto overflow-x-hidden h-full [scrollbar-gutter:stable]"
+              ? "w-full lg:w-1/2 bg-white p-6 sm:p-10 lg:p-12 xl:p-16 flex flex-col justify-between overflow-y-auto overflow-x-hidden min-h-screen lg:min-h-0 lg:h-full [scrollbar-gutter:stable]"
+              : "w-full md:w-1/2 p-6 sm:p-7 flex flex-col justify-between overflow-y-auto overflow-x-hidden h-full [scrollbar-gutter:stable]"
           }
         >
           {mode === "setup-profile" ? (
@@ -1052,9 +1052,19 @@ export default function AuthModal({
                 </div>
 
                 <div>
-                  <h3 className="text-xl font-bold text-[var(--color-primary)] tracking-tight">
-                    Tạo hồ sơ học viên
-                  </h3>
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-xl font-bold text-[var(--color-primary)] tracking-tight">
+                      Tạo hồ sơ học viên
+                    </h3>
+                    <Image
+                      src="/logo.png"
+                      alt="ScoreUp Logo"
+                      width={24}
+                      height={24}
+                      priority
+                      className={`${variant === "page" ? "lg:hidden" : "md:hidden"} w-6 h-6 object-contain shrink-0`}
+                    />
+                  </div>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Chọn ảnh đại diện, màu nền và đặt tên hiển thị trước khi bắt đầu học.
                   </p>
@@ -1256,19 +1266,9 @@ export default function AuthModal({
           ) : mode === "forgot" ? (
             /* --- KHÔI PHỤC MẬT KHẨU --- */
             <div key={`auth-forgot-${forgotStep}`} className={variant === "page" ? `max-w-[440px] w-full mx-auto my-auto py-4 flex flex-col ${slideAnimClass}` : `flex flex-col h-full ${slideAnimClass}`}>
-              {/* Top Bar: Nút Trang chủ trên Mobile (page) hoặc nút Đóng (modal) */}
-              {variant === "page" ? (
-                <div className="lg:hidden mb-4 shrink-0">
-                  <Link
-                    href="/"
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[var(--color-primary)] transition-colors"
-                  >
-                    <ArrowLeft size={15} />
-                    <span>Trang chủ</span>
-                  </Link>
-                </div>
-              ) : (
-                <div className="flex justify-end mb-4 shrink-0">
+              {/* Nút Đóng góc trên cho Modal */}
+              {variant !== "page" && (
+                <div className="flex justify-end mb-2 shrink-0">
                   <button
                     type="button"
                     onClick={onClose}
@@ -1281,15 +1281,44 @@ export default function AuthModal({
               )}
 
               <div className={variant === "page" ? "w-full" : "flex-1 flex flex-col justify-start pt-1 sm:pt-2"}>
-                {/* Form Title (Fixed height & top anchored to prevent layout shift) */}
+                {/* Form Title & Top Bar (Chia 2 phần Trái và Phải) */}
                 <div className="mb-3.5 shrink-0">
-                  <h3 className="text-2xl font-extrabold text-[var(--color-primary)] tracking-tight">
-                    {forgotStep === "request"
-                      ? "Quên Mật Khẩu"
-                      : forgotStep === "verify"
-                      ? "Xác Thực Mã OTP"
-                      : "Đặt Lại Mật Khẩu Mới"}
-                  </h3>
+                  <div className="flex items-start justify-between gap-4">
+                    {/* Div Trái: Trang chủ & Tiêu đề */}
+                    <div className="flex-1 min-w-0">
+                      {variant === "page" && (
+                        <div className="lg:hidden mb-2 shrink-0">
+                          <Link
+                            href="/"
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[var(--color-primary)] transition-colors"
+                          >
+                            <ArrowLeft size={15} />
+                            <span>Trang chủ</span>
+                          </Link>
+                        </div>
+                      )}
+
+                      <h3 className="text-2xl font-extrabold text-[var(--color-primary)] tracking-tight">
+                        {forgotStep === "request"
+                          ? "Quên Mật Khẩu"
+                          : forgotStep === "verify"
+                          ? "Xác Thực Mã OTP"
+                          : "Đặt Lại Mật Khẩu Mới"}
+                      </h3>
+                    </div>
+
+                    {/* Div Phải: Logo to hơn căn bằng line Trang chủ */}
+                    <div className={`${variant === "page" ? "lg:hidden" : "md:hidden"} shrink-0`}>
+                      <Image
+                        src="/logo.png"
+                        alt="ScoreUp Logo"
+                        width={60}
+                        height={60}
+                        priority
+                        className="w-14 h-14 sm:w-16 sm:h-16 object-contain"
+                      />
+                    </div>
+                  </div>
                   <p className="text-xs text-slate-500 mt-1 min-h-[34px] leading-relaxed">
                     {forgotStep === "request"
                       ? "Nhập Email hoặc Tên đăng nhập để nhận mã OTP khôi phục mật khẩu."
@@ -1566,19 +1595,9 @@ export default function AuthModal({
           ) : (
             /* --- BƯỚC 1: FORM ĐĂNG NHẬP / ĐĂNG KÝ BAN ĐẦU --- */
             <div key={`auth-form-${mode}`} className={variant === "page" ? `max-w-[440px] w-full mx-auto my-auto py-4 flex flex-col ${slideAnimClass}` : `flex flex-col h-full ${slideAnimClass}`}>
-              {/* Top Bar: Nút Trang chủ trên Mobile (page) hoặc nút Đóng (modal) */}
-              {variant === "page" ? (
-                <div className="lg:hidden mb-4 shrink-0">
-                  <Link
-                    href="/"
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[var(--color-primary)] transition-colors"
-                  >
-                    <ArrowLeft size={15} />
-                    <span>Trang chủ</span>
-                  </Link>
-                </div>
-              ) : (
-                <div className="flex justify-end mb-4 shrink-0">
+              {/* Nút Đóng góc trên cho Modal */}
+              {variant !== "page" && (
+                <div className="flex justify-end mb-2 shrink-0">
                   <button
                     type="button"
                     onClick={onClose}
@@ -1592,15 +1611,44 @@ export default function AuthModal({
 
               {/* Form Body Container: Top-anchored to prevent layout shift across modes */}
               <div className={variant === "page" ? "w-full" : "flex-1 flex flex-col justify-start pt-1 sm:pt-2"}>
-                {/* Form Title */}
+                {/* Form Title & Top Bar: Chia 2 phần Trái (Trang chủ & Tiêu đề) và Phải (Logo) */}
                 <div className="mb-6 shrink-0">
-                  <h3 className={`${variant === "page" ? "text-2xl sm:text-3xl" : "text-2xl"} font-bold text-[var(--color-primary)] tracking-tight`}>
-                    {mode === "login"
-                      ? "Đăng nhập"
-                      : registerStep === "otp"
-                      ? "Xác thực Email"
-                      : "Tạo tài khoản"}
-                  </h3>
+                  <div className="flex items-start justify-between gap-4">
+                    {/* Div Trái: Trang chủ & Đăng nhập */}
+                    <div className="flex-1 min-w-0">
+                      {variant === "page" && (
+                        <div className="lg:hidden mb-2 shrink-0">
+                          <Link
+                            href="/"
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[var(--color-primary)] transition-colors"
+                          >
+                            <ArrowLeft size={15} />
+                            <span>Trang chủ</span>
+                          </Link>
+                        </div>
+                      )}
+
+                      <h3 className={`${variant === "page" ? "text-2xl sm:text-3xl" : "text-2xl"} font-bold text-[var(--color-primary)] tracking-tight`}>
+                        {mode === "login"
+                          ? "Đăng nhập"
+                          : registerStep === "otp"
+                          ? "Xác thực Email"
+                          : "Tạo tài khoản"}
+                      </h3>
+                    </div>
+
+                    {/* Div Phải: Logo to hơn căn bằng line Trang chủ */}
+                    <div className={`${variant === "page" ? "lg:hidden" : "md:hidden"} shrink-0`}>
+                      <Image
+                        src="/logo.png"
+                        alt="ScoreUp Logo"
+                        width={60}
+                        height={60}
+                        priority
+                        className="w-14 h-14 sm:w-16 sm:h-16 object-contain"
+                      />
+                    </div>
+                  </div>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed">
                     {mode === "login"
                       ? "Nhập thông tin tài khoản của bạn để tiếp tục."
