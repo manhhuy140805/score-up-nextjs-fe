@@ -48,7 +48,13 @@ export function isSystemVocabularyTest(test: ToeicTest): boolean {
     return false;
   }
 
-  return isVocabularyTest(test) && isAdminTest(test);
+  // Học phần custom load từ BE (id custom_module_test_*) do admin tạo cũng là
+  // học phần hệ thống — isAdminTest không nhận diện được vì id là custom.
+  const testRecord = test as unknown as Record<string, unknown>;
+  const isAdminCustomModule =
+    id.startsWith("custom_module_test_") && testRecord.authorRole === "admin";
+
+  return isVocabularyTest(test) && (isAdminTest(test) || isAdminCustomModule);
 }
 
 /**

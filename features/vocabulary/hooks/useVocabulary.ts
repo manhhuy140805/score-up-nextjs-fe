@@ -8,6 +8,10 @@ import {
   getLocalCachedTests,
   DEFAULT_CATEGORIES,
 } from "@/services";
+import {
+  fetchCommunityModules,
+  moduleToToeicTest,
+} from "@/services/module.service";
 import { DEFAULT_TOEIC_TESTS, DEFAULT_VOCABULARY_TESTS } from "@/data";
 import { ToeicTest, CategoryItem, StudyMode } from "@/types";
 import { VocabularyCategoryTab, UseVocabularyReturn } from "../types";
@@ -67,17 +71,30 @@ export function useVocabulary(): UseVocabularyReturn {
         setTests(hasVocab ? cached : [...cached, ...DEFAULT_VOCABULARY_TESTS]);
       }
 
-      // 2. Fetch dữ liệu mới nhất từ Firebase trong background
+      // 2. Fetch dữ liệu mới nhất từ Backend trong background
       try {
-        const [testsData, catsData] = await Promise.all([
+        const [testsData, catsData, communityModules] = await Promise.all([
           fetchAllTestsMetadata(true),
           fetchCategories(),
+          fetchCommunityModules(),
         ]);
 
         if (!isMounted) return;
         if (testsData) {
-          const hasVocab = testsData.some(isSystemVocabularyTest);
-          setTests(hasVocab ? testsData : [...testsData, ...DEFAULT_VOCABULARY_TESTS]);
+          // Gộp học phần từ vựng từ BE (study_modules) vào danh sách đề thi,
+          // để các học phần hệ thống của admin hiển thị trên trang Từ vựng.
+          // fetchAllTestsMetadata đã tự gộp community modules — dedupe theo id.
+          const mergedMap = new Map<string, ToeicTest>();
+          testsData.forEach((t) => mergedMap.set(t.id, t));
+          (communityModules || [])
+            .filter((m) => m.isPublic !== false)
+            .map((m) => moduleToToeicTest(m))
+            .forEach((t) => {
+              if (!mergedMap.has(t.id)) mergedMap.set(t.id, t);
+            });
+          const merged = Array.from(mergedMap.values());
+          const hasVocab = merged.some(isSystemVocabularyTest);
+          setTests(hasVocab ? merged : [...merged, ...DEFAULT_VOCABULARY_TESTS]);
         }
         if (catsData && catsData.length > 0) setCategories(catsData);
       } catch (err) {

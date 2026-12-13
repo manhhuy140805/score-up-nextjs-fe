@@ -127,6 +127,7 @@ export interface ToeicTest {
   questions: Question[];
   authorId?: string;
   authorName?: string;
+  authorRole?: string;
   folderId?: string;
   moduleSetId?: string;
   moduleType?: "vocabulary" | "real_exam";

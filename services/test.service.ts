@@ -2,6 +2,10 @@ import { api, AppException } from "@/lib/api-client";
 import { ToeicTest, Question, ReadingArticle, ReadingLevel } from "@/types";
 import { DEFAULT_TOEIC_TESTS } from "@/data";
 import {
+  fetchCommunityModules,
+  moduleToToeicTest,
+} from "@/services/module.service";
+import {
   getFromMemoryCache,
   setToMemoryCache,
   invalidateMemoryCache,
@@ -104,6 +108,20 @@ export async function fetchAllTestsMetadata(
           testMap.set(t.id, t);
         }
       });
+
+      // Gộp học phần công khai (study_modules) vào danh sách đề thi để mọi
+      // trang dùng fetchAllTestsMetadata đều hiển thị học phần từ BE.
+      try {
+        const modules = await fetchCommunityModules();
+        (modules || [])
+          .filter((m) => m.isPublic !== false)
+          .map((m) => moduleToToeicTest(m))
+          .forEach((t) => {
+            if (!testMap.has(t.id)) testMap.set(t.id, t);
+          });
+      } catch {
+        // Không chặn danh sách đề thi nếu học phần lỗi
+      }
 
       const mergedTests = Array.from(testMap.values());
       saveLocalCachedTests(mergedTests);
