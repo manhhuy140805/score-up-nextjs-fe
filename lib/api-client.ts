@@ -23,6 +23,12 @@ export interface ApiResponseEnvelope<T = unknown> {
   code?: string;
   statusCode?: number;
   errors?: unknown;
+  /** Envelope lỗi của BE (AllExceptionsFilter): { success, error: { code, message, details } } */
+  error?: {
+    code?: string;
+    message?: string;
+    details?: unknown;
+  };
 }
 
 /**
@@ -219,8 +225,9 @@ apiClient.interceptors.response.use(
         });
       }
 
-      // Unwrap and return the payload data (fall back to envelope if data property is absent)
-      return (envelope.data !== undefined ? envelope.data : envelope) as unknown as AxiosResponse;
+      // Unwrap and return the payload data. Khi BE trả { data: null, message }
+      // (VD: send-register-otp), giữ nguyên envelope để FE đọc được message.
+      return (envelope.data ?? envelope) as unknown as AxiosResponse;
     }
 
     return body;
@@ -298,12 +305,18 @@ apiClient.interceptors.response.use(
       const responseData = error.response?.data as ApiResponseEnvelope | undefined;
 
       if (responseData && typeof responseData === "object") {
-        const message = responseData.message || error.message || "An unexpected error occurred";
+        // BE bọc lỗi trong envelope { success:false, error:{ code, message, details } }
+        const nestedError = responseData.error;
+        const message =
+          nestedError?.message ||
+          responseData.message ||
+          error.message ||
+          "An unexpected error occurred";
         throw new AppException(message, {
-          code: responseData.code || error.code,
+          code: nestedError?.code || responseData.code || error.code,
           status: responseData.statusCode || status,
           data: responseData.data,
-          errors: responseData.errors,
+          errors: nestedError?.details ?? responseData.errors,
         });
       }
 

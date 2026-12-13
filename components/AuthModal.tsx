@@ -565,7 +565,7 @@ export default function AuthModal({
         fullName: fullName.trim(),
       });
       setRegisterSuccessMsg(
-        res.message ||
+        res?.message ||
         `Mã xác thực OTP đã được gửi đến ${cleanEmail}. Vui lòng kiểm tra hộp thư.`
       );
       setRegisterCooldown(60);
@@ -1714,7 +1714,7 @@ export default function AuthModal({
                           </>
                         ) : (
                           <>
-                            <span>Xác nhận & Hoàn tất</span>
+                            <span>Xác thực tài khoản</span>
                             <ArrowRight size={16} />
                           </>
                         )}
@@ -1913,7 +1913,7 @@ export default function AuthModal({
                           </>
                         ) : (
                           <>
-                            <span>Tiếp Tục Chọn Avatar & Nickname</span>
+                            <span>Đăng ký</span>
                             <ArrowRight size={16} />
                           </>
                         )}
