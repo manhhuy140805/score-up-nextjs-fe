@@ -12,11 +12,22 @@ export interface VerifyRegisterOtpPayload {
   otp: string;
 }
 
+/** Kết quả verify OTP: BE trả về registrationToken dùng cho bước /auth/register */
+export interface VerifyRegisterOtpResponse {
+  success?: boolean;
+  message?: string;
+  registrationToken?: string;
+}
+
 export interface RegisterPayload {
+  /** Token nhận từ /auth/verify-register-otp sau khi OTP hợp lệ */
+  registrationToken: string;
+  /** Tên đăng nhập: ^[a-zA-Z0-9_]{3,30}$ sau khi lowercase, phải chưa tồn tại */
+  username: string;
   email: string;
   password: string;
   fullName?: string;
-  otp?: string;
+  nickname?: string;
 }
 
 export interface LoginPayload {
@@ -129,8 +140,8 @@ export const authService = {
    */
   verifyRegisterOtp: async (
     payload: VerifyRegisterOtpPayload
-  ): Promise<{ success: boolean; message: string }> => {
-    return api.post<{ success: boolean; message: string }>(
+  ): Promise<VerifyRegisterOtpResponse> => {
+    return api.post<VerifyRegisterOtpResponse>(
       "/auth/verify-register-otp",
       payload
     );
@@ -142,9 +153,12 @@ export const authService = {
    */
   register: async (payload: RegisterPayload): Promise<AuthResponseData> => {
     const data = await api.post<AuthResponseData>("/auth/register", payload);
-    if (data?.token) {
+    // BE trả { data: { accessToken, refreshToken, user } }, interceptor đã unwrap
+    const accessToken =
+      data?.token || (data as unknown as { accessToken?: string })?.accessToken;
+    if (accessToken) {
       setTokens({
-        accessToken: data.token,
+        accessToken,
         refreshToken: data.refreshToken,
       });
     }

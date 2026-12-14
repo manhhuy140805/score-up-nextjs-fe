@@ -37,8 +37,8 @@ interface AuthContextType {
     emailOrIdentifier: string,
     pass: string,
     photoURL?: string,
-    explicitUsername?: string,
-    otp?: string
+    username?: string,
+    registrationToken?: string
   ) => Promise<void>;
   updateUserProfile: (
     displayName: string,
@@ -225,15 +225,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     emailOrIdentifier: string,
     pass: string,
     photoURL?: string,
-    _explicitUsername?: string,
-    otp?: string
+    username?: string,
+    registrationToken?: string
   ) => {
     const cleanEmail = emailOrIdentifier.trim().toLowerCase();
     const res = await authService.register({
       email: cleanEmail,
       password: pass,
       fullName: name.trim(),
-      otp,
+      username: username?.toLowerCase().trim() || "",
+      registrationToken: registrationToken || "",
     });
 
     const userProfile = res.user;

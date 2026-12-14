@@ -117,6 +117,15 @@ export function mapAuthErrorMessage(err: unknown): string {
     return "Email này đã được sử dụng. Vui lòng đăng nhập hoặc dùng email khác.";
   }
 
+  // 4b. Username đã tồn tại khi đăng ký (USERNAME_ALREADY_EXISTS / 409)
+  if (
+    code === "USERNAME_ALREADY_EXISTS" ||
+    rawMsg.toLowerCase().includes("username already") ||
+    (status === 409 && rawMsg.toLowerCase().includes("username"))
+  ) {
+    return "Tên đăng nhập này đã được sử dụng. Vui lòng chọn tên đăng nhập khác.";
+  }
+
   // 5. Mã OTP không chính xác hoặc đã hết hạn (INVALID_OTP)
   if (code === "INVALID_OTP") {
     const details =
