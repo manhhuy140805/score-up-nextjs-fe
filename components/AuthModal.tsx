@@ -1842,17 +1842,9 @@ export default function AuthModal({
                           <input
                             type="text"
                             required
-                            minLength={3}
-                            maxLength={30}
-                            pattern="[a-zA-Z0-9_]{3,30}"
-                            title="Chỉ gồm chữ cái, chữ số và dấu gạch dưới (_), từ 3 đến 30 ký tự"
                             placeholder="Ví dụ: nguyenvana (3–30 ký tự, chỉ chữ, số, _)"
                             value={registerUsername}
-                            onChange={(e) =>
-                              setRegisterUsername(
-                                e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "")
-                              )
-                            }
+                            onChange={(e) => setRegisterUsername(e.target.value)}
                             className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white"
                           />
                         </div>
