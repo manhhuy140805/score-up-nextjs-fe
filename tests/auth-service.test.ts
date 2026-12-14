@@ -91,7 +91,8 @@ describe("authService - Register via Email OTP", () => {
       email: "test@scoreup.local",
       password: "password123",
       fullName: "Nguyễn Văn A",
-      otp: "123456",
+      username: "nguyenvana",
+      registrationToken: "reg_token_xyz",
     });
 
     assert.strictEqual(calledUrl, "/auth/register");
@@ -99,7 +100,8 @@ describe("authService - Register via Email OTP", () => {
       email: "test@scoreup.local",
       password: "password123",
       fullName: "Nguyễn Văn A",
-      otp: "123456",
+      username: "nguyenvana",
+      registrationToken: "reg_token_xyz",
     });
 
     assert.strictEqual(res.token, "access_jwt_xyz");
@@ -120,6 +122,8 @@ describe("authService - Register via Email OTP", () => {
         await authService.register({
           email: "test@scoreup.local",
           password: "password123",
+          username: "nguyenvana",
+          registrationToken: "reg_token_xyz",
         });
       },
       (err: unknown) => {
