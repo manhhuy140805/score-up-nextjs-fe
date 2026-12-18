@@ -18,6 +18,7 @@ import {
   ArrowRight,
   CheckCircle2,
   KeyRound,
+  AtSign,
 } from "lucide-react";
 
 interface AuthModalProps {
@@ -138,6 +139,11 @@ export default function AuthModal({
   // Auth fields
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
+  // Tên đăng nhập riêng cho luồng đăng ký (biến `username` ở trên dùng cho đăng nhập/quên mật khẩu)
+  const [registerUsername, setRegisterUsername] = useState("");
+  // Token xác thực OTP đã duyệt: cho phép sửa lại form (vd trùng username) mà không cần nhập lại OTP
+  const [registrationToken, setRegistrationToken] = useState("");
+  const [registrationTokenEmail, setRegistrationTokenEmail] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -241,6 +247,9 @@ export default function AuthModal({
       setRegisterOtp("");
       setRegisterSuccessMsg("");
       setRegisterCooldown(0);
+      setRegisterUsername("");
+      setRegistrationToken("");
+      setRegistrationTokenEmail("");
     }
     if (syncUrl && typeof window !== "undefined") {
       const search = window.location.search;
@@ -558,14 +567,35 @@ export default function AuthModal({
       setLoading(false);
       return;
     }
+    // Kiểm tra username TRƯỚC khi gửi OTP để chắc chắn nhập đúng OTP là tạo được tài khoản ngay
+    const cleanUsername = registerUsername.trim().toLowerCase();
+    const usernameRegex = /^[a-z0-9_]{3,30}$/;
+    if (!cleanUsername) {
+      setErrorMsg("Vui lòng nhập tên đăng nhập của bạn.");
+      setLoading(false);
+      return;
+    }
+    if (!usernameRegex.test(cleanUsername)) {
+      setErrorMsg(
+        "Tên đăng nhập chỉ gồm chữ cái, chữ số và dấu gạch dưới (_), dài từ 3 đến 30 ký tự."
+      );
+      setLoading(false);
+      return;
+    }
 
     try {
+      // Email đã được xác thực OTP trước đó (vd: quay lại sửa vì trùng username):
+      // hoàn tất đăng ký luôn, không gửi OTP mới.
+      if (registrationToken && cleanEmail === registrationTokenEmail) {
+        await completeRegister(cleanEmail, cleanUsername, registrationToken);
+        return;
+      }
       const res = await authService.sendRegisterOtp({
         email: cleanEmail,
         fullName: fullName.trim(),
       });
       setRegisterSuccessMsg(
-        res.message ||
+        res?.message ||
         `Mã xác thực OTP đã được gửi đến ${cleanEmail}. Vui lòng kiểm tra hộp thư.`
       );
       setRegisterCooldown(60);
@@ -600,6 +630,30 @@ export default function AuthModal({
     }
   };
 
+  // Lấy mã lỗi từ exception (AppException hoặc Axios error)
+  const extractAuthErrorCode = (err: unknown): string => {
+    const e = err as {
+      code?: string;
+      response?: { data?: { code?: string } };
+    };
+    return e?.code || e?.response?.data?.code || "";
+  };
+
+  // Hoàn tất tạo tài khoản sau khi OTP đã được xác thực (gửi kèm registrationToken)
+  const completeRegister = async (
+    cleanEmail: string,
+    cleanUsername: string,
+    token: string
+  ) => {
+    await register(fullName.trim(), cleanEmail, password, undefined, cleanUsername, token);
+    setNickname(fullName.trim());
+    setRegistrationToken("");
+    setRegistrationTokenEmail("");
+    setRegisterStep("form");
+    setErrorMsg("");
+    switchMode("setup-profile");
+  };
+
   // Xác thực mã OTP và hoàn tất đăng ký tài khoản
   const handleVerifyAndRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -612,20 +666,38 @@ export default function AuthModal({
 
     setLoading(true);
     const cleanEmail = email.trim().toLowerCase();
+    const cleanUsername = registerUsername.trim().toLowerCase();
 
     try {
-      await authService.verifyRegisterOtp({
+      const verifyRes = await authService.verifyRegisterOtp({
         email: cleanEmail,
         otp: cleanOtp,
       });
 
-      await register(fullName.trim(), cleanEmail, password, undefined, undefined, cleanOtp);
+      // BE trả về registrationToken sau khi OTP hợp lệ; dùng token này để tạo tài khoản
+      const token = verifyRes?.registrationToken || "";
+      if (!token) {
+        setErrorMsg(
+          "Không nhận được phiên đăng ký hợp lệ từ máy chủ. Vui lòng thử lại."
+        );
+        return;
+      }
+      setRegistrationToken(token);
+      setRegistrationTokenEmail(cleanEmail);
 
-      setNickname(fullName.trim());
-      setErrorMsg("");
-      switchMode("setup-profile");
+      try {
+        await completeRegister(cleanEmail, cleanUsername, token);
+      } catch (regErr: unknown) {
+        console.error("Register error:", regErr);
+        setErrorMsg(mapAuthErrorMessage(regErr));
+        const code = extractAuthErrorCode(regErr);
+        // Trùng username/email: quay lại form cho người dùng sửa, giữ nguyên token đã xác thực OTP
+        if (code === "USERNAME_ALREADY_EXISTS" || code === "EMAIL_ALREADY_EXISTS") {
+          setRegisterStep("form");
+        }
+      }
     } catch (err: unknown) {
-      console.error("Register error:", err);
+      console.error("verify-register-otp error:", err);
       setErrorMsg(mapAuthErrorMessage(err));
     } finally {
       setLoading(false);
@@ -1714,7 +1786,7 @@ export default function AuthModal({
                           </>
                         ) : (
                           <>
-                            <span>Xác nhận & Hoàn tất</span>
+                            <span>Xác thực tài khoản</span>
                             <ArrowRight size={16} />
                           </>
                         )}
@@ -1757,6 +1829,22 @@ export default function AuthModal({
                             placeholder="Ví dụ: Nguyễn Văn An"
                             value={fullName}
                             onChange={(e) => setFullName(e.target.value)}
+                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white"
+                          />
+                        </div>
+
+                        {/* Trường Tên đăng nhập (username cho tài khoản mới) */}
+                        <div className="space-y-1">
+                          <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                            <AtSign size={13} className="text-slate-400" />
+                            <span>Tên đăng nhập:</span>
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Ví dụ: nguyenvana (3–30 ký tự, chỉ chữ, số, _)"
+                            value={registerUsername}
+                            onChange={(e) => setRegisterUsername(e.target.value)}
                             className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 transition-all bg-slate-50/50 focus:bg-white"
                           />
                         </div>
@@ -1876,6 +1964,17 @@ export default function AuthModal({
                       </div>
                     )}
 
+                    {/* Email đã được xác thực OTP trước đó: cho phép sửa form rồi hoàn tất ngay */}
+                    {mode === "register" && registerStep === "form" && registrationToken && (
+                      <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium flex items-center gap-2 animate-fadeIn">
+                        <CheckCircle2 size={15} className="shrink-0 text-emerald-500" />
+                        <span>
+                          Email của bạn đã được xác thực OTP. Chỉnh sửa thông tin rồi bấm
+                          "Tiếp tục" để hoàn tất tạo tài khoản (không cần nhập lại mã OTP).
+                        </span>
+                      </div>
+                    )}
+
                     {/* Thông báo thành công nếu có (khi đổi mật khẩu xong) */}
                     {mode === "login" && loginSuccessMsg && (
                       <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium flex items-center gap-2 animate-fadeIn">
@@ -1913,7 +2012,7 @@ export default function AuthModal({
                           </>
                         ) : (
                           <>
-                            <span>Tiếp Tục Chọn Avatar & Nickname</span>
+                            <span>Đăng ký</span>
                             <ArrowRight size={16} />
                           </>
                         )}

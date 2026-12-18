@@ -127,6 +127,7 @@ export interface ToeicTest {
   questions: Question[];
   authorId?: string;
   authorName?: string;
+  authorRole?: string;
   folderId?: string;
   moduleSetId?: string;
   moduleType?: "vocabulary" | "real_exam";
@@ -410,7 +411,19 @@ export interface Conversation {
     [uid: string]: {
       displayName: string;
       username: string;
+      photoURL?: string | null;
+      avatarUrl?: string | null;
     };
+  };
+  recipient?: {
+    id: string;
+    uid?: string;
+    displayName: string;
+    username: string;
+    photoURL?: string | null;
+    avatarUrl?: string | null;
+    avatarBg?: string | null;
+    friendSince?: string | null;
   };
   lastMessage?: string;
   lastMessageTime?: string;

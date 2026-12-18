@@ -252,6 +252,14 @@ export default function Navbar() {
                     )}
                   </Link>
 
+                  <Link
+                    href="/community"
+                    className="relative p-2 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+                    title="Tin nhắn & Trò chuyện"
+                  >
+                    <MessageSquare size={18} />
+                  </Link>
+
                   <div className="relative shrink-0" ref={userMenuRef}>
                   {/* TRIGGER: AVATAR + NICKNAME */}
                   <button
@@ -359,7 +367,7 @@ export default function Navbar() {
                         </div>
                       </div>
 
-                      {/* Submenu Links: Hồ sơ cá nhân, Thông báo, Cài đặt, Admin */}
+                      {/* Submenu Links: Hồ sơ cá nhân, Tin nhắn & Bạn bè, Thông báo, Cài đặt, Admin */}
                       <div className="p-2 space-y-0.5">
                         <Link
                           href="/profile"
@@ -369,6 +377,18 @@ export default function Navbar() {
                           <div className="flex items-center gap-2.5 min-w-0">
                             <User size={16} className="text-slate-400 group-hover:text-[var(--color-primary)] transition-colors shrink-0" />
                             <span className="truncate">Hồ sơ cá nhân</span>
+                          </div>
+                          <ChevronRight size={14} className="text-slate-300 group-hover:text-slate-500 group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
+                        </Link>
+
+                        <Link
+                          href="/community"
+                          onClick={() => setIsUserMenuOpen(false)}
+                          className="group flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:text-[var(--color-primary)] hover:bg-slate-50 transition-all duration-150"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <MessageSquare size={16} className="text-slate-400 group-hover:text-[var(--color-primary)] transition-colors shrink-0" />
+                            <span className="truncate">Tin nhắn & Bạn bè</span>
                           </div>
                           <ChevronRight size={14} className="text-slate-300 group-hover:text-slate-500 group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
                         </Link>

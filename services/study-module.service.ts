@@ -195,6 +195,14 @@ export function normalizeStudyModule(raw: any): UserStudyModule {
     normalized.authorName = resolvedAuthorName;
   }
 
+  // Role của tác giả để các trang phân biệt học phần hệ thống (admin) vs cộng đồng
+  const resolvedAuthorRole =
+    raw.authorRole ?? raw.author?.role ?? raw.user?.role?.id ?? raw.user?.role;
+  if (resolvedAuthorRole !== undefined && resolvedAuthorRole !== null) {
+    normalized.authorRole =
+      Number(resolvedAuthorRole) === 1 ? "admin" : String(resolvedAuthorRole);
+  }
+
   if (Array.isArray(raw.mcQuestions)) {
     normalized.mcQuestions = raw.mcQuestions.map((q: any, idx: number) => {
       const partNum =

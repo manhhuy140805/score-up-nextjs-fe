@@ -722,6 +722,7 @@ export function moduleToToeicTest(m: UserStudyModule): ToeicTest {
     description: m.description,
     authorName: m.authorName || "Học viên TOEIC",
     authorId: m.userId,
+    authorRole: (m as unknown as Record<string, unknown>).authorRole as string | undefined,
     folderId: m.folderId,
     moduleSetId: m.id,
     lesson: isRealExam ? "Đề thi" : "Từ vựng",

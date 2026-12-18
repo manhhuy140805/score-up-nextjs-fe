@@ -6,6 +6,7 @@ import {
   adminService,
   categoryService,
   notificationService,
+  testService,
   SendNotificationPayload,
 } from "@/services";
 import {
@@ -121,29 +122,35 @@ export function useAdminDashboard() {
       setLoading(true);
       const dashboard = await adminService.getDashboard();
 
-      let userList = dashboard.users || [];
-      if (userList.length === 0) {
-        try {
-          userList = await adminService.getUsers();
-        } catch {
-          // Keep empty if separate fetch also fails
-        }
-      }
-
-      let categoryList = dashboard.categories || [];
-      if (categoryList.length === 0) {
-        try {
-          categoryList = await categoryService.fetchCategories();
-        } catch {
-          // Keep empty if separate fetch also fails
-        }
-      }
+      const [
+        userList,
+        categoryList,
+        testList,
+        moduleList,
+        resultList,
+      ] = await Promise.all([
+        dashboard.users && dashboard.users.length > 0
+          ? Promise.resolve(dashboard.users)
+          : adminService.getUsers().catch(() => []),
+        dashboard.categories && dashboard.categories.length > 0
+          ? Promise.resolve(dashboard.categories)
+          : categoryService.fetchCategories().catch(() => []),
+        dashboard.tests && dashboard.tests.length > 0
+          ? Promise.resolve(dashboard.tests)
+          : testService.fetchAllTestsMetadata(true).catch(() => []),
+        dashboard.modules && dashboard.modules.length > 0
+          ? Promise.resolve(dashboard.modules)
+          : adminService.getStudyModules({ limit: 100 }).catch(() => []),
+        dashboard.results && dashboard.results.length > 0
+          ? Promise.resolve(dashboard.results)
+          : adminService.getExamResults(100).catch(() => []),
+      ]);
 
       setCategories(categoryList);
-      setTests(dashboard.tests || []);
-      setModules(dashboard.modules || []);
+      setTests(testList);
+      setModules(moduleList);
       setUsers(userList);
-      setResults(dashboard.results || []);
+      setResults(resultList);
       setServerStats(dashboard.stats || null);
 
       if (categoryList.length > 0) {
@@ -154,6 +161,16 @@ export function useAdminDashboard() {
       showNotification("error", "Không thể tải dữ liệu quản trị từ Backend");
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  // Tải mới riêng danh sách Đề thi & Bộ từ vựng hệ thống
+  const refreshTests = useCallback(async () => {
+    try {
+      const fetchedTests = await testService.fetchAllTestsMetadata(true);
+      setTests(fetchedTests);
+    } catch (err) {
+      console.error("Lỗi khi tải danh sách đề thi:", err);
     }
   }, []);
 
@@ -504,7 +521,7 @@ export function useAdminDashboard() {
         setNewTestDesc("");
         setNewTestRawText("");
         setParsedPreviewQuestions([]);
-        await loadAdminData();
+        await refreshTests();
       } else {
         showNotification("error", "Không thể tạo bài thi lên máy chủ!");
       }
@@ -616,7 +633,7 @@ export function useAdminDashboard() {
         `Đã cập nhật thông tin bài thi "${editTitle}"!`,
       );
       setEditingTest(null);
-      loadAdminData();
+      await refreshTests();
     } else {
       showNotification("error", "Không thể cập nhật bài thi!");
     }
@@ -653,7 +670,7 @@ export function useAdminDashboard() {
           "success",
           `Đã xóa ${type === "vocabulary" ? "bộ từ vựng" : "bài thi"} "${title}"!`,
         );
-        loadAdminData();
+        await refreshTests();
       } else {
         showNotification(
           "error",
@@ -675,7 +692,7 @@ export function useAdminDashboard() {
       const ok = await adminService.updateTestQuestions(testId, questions);
       if (ok) {
         showNotification("success", "Đã cập nhật danh sách câu hỏi đề thi!");
-        await loadAdminData();
+        await refreshTests();
       }
       return ok;
     } catch {
@@ -694,7 +711,7 @@ export function useAdminDashboard() {
       const ok = await adminService.updateTestReading(testId, reading, level);
       if (ok) {
         showNotification("success", "Đã cập nhật bài đọc hiểu đề thi!");
-        await loadAdminData();
+        await refreshTests();
       }
       return ok;
     } catch {
@@ -1005,6 +1022,7 @@ export function useAdminDashboard() {
     setActionMessage,
     showNotification,
     loadAdminData,
+    refreshTests,
     refreshExamResults,
     refreshStudyModules,
 
