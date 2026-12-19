@@ -16,6 +16,7 @@ import {
 } from "@/types";
 import { AdminStats } from "@/features/admin/types";
 import { isVocabularyTest } from "@/features/test-library/utils/filterTests";
+import { normalizeUserProfile } from "./auth.service";
 import { categoryService } from "@/services/category.service";
 import {
   createTest,
@@ -224,14 +225,14 @@ export async function getAdminUsers(
   );
 
   if (Array.isArray(res)) {
-    return res;
+    return res.map(normalizeUserProfile);
   }
   if (res && typeof res === "object") {
     if (Array.isArray((res as PaginatedAdminUsersResponse).data)) {
-      return (res as PaginatedAdminUsersResponse).data;
+      return (res as PaginatedAdminUsersResponse).data.map(normalizeUserProfile);
     }
     if (Array.isArray((res as { users?: UserProfile[] }).users)) {
-      return (res as { users: UserProfile[] }).users;
+      return (res as { users: UserProfile[] }).users.map(normalizeUserProfile);
     }
   }
   return [];
@@ -258,21 +259,23 @@ export async function getAdminUsersPaginated(
   );
 
   if (Array.isArray(res)) {
+    const normalized = res.map(normalizeUserProfile);
     return {
-      data: res,
-      total: res.length,
+      data: normalized,
+      total: normalized.length,
       page: params?.page ?? 1,
-      limit: params?.limit ?? res.length,
+      limit: params?.limit ?? normalized.length,
       hasNextPage: false,
     };
   }
 
   if (res && typeof res === "object") {
-    const dataList = Array.isArray((res as PaginatedAdminUsersResponse).data)
+    const rawList = Array.isArray((res as PaginatedAdminUsersResponse).data)
       ? (res as PaginatedAdminUsersResponse).data
       : Array.isArray((res as { users?: UserProfile[] }).users)
       ? (res as { users: UserProfile[] }).users
       : [];
+    const dataList = rawList.map(normalizeUserProfile);
 
     const total =
       (res as PaginatedAdminUsersResponse).total ??
