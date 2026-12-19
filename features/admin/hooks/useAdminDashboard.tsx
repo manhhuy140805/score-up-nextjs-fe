@@ -995,12 +995,14 @@ export function useAdminDashboard() {
   }, [modules, moduleSearch]);
 
   const filteredUsers = useMemo(() => {
+    // BE có thể trả displayName/username = null (user seed, social login)
+    const needle = userSearch.toLowerCase();
     return users.filter((u) => {
       return (
-        u.displayName.toLowerCase().includes(userSearch.toLowerCase()) ||
-        u.username.toLowerCase().includes(userSearch.toLowerCase()) ||
-        (u.email || "").toLowerCase().includes(userSearch.toLowerCase()) ||
-        u.uid.toLowerCase().includes(userSearch.toLowerCase())
+        (u.displayName || "").toLowerCase().includes(needle) ||
+        (u.username || "").toLowerCase().includes(needle) ||
+        (u.email || "").toLowerCase().includes(needle) ||
+        (u.uid || "").toLowerCase().includes(needle)
       );
     });
   }, [users, userSearch]);
