@@ -94,8 +94,9 @@ export function useTestLibrary(): UseTestLibraryReturn {
     return tests.filter((t) => {
       if (!isAdminTest(t)) return false;
       const id = (t.id || "").toLowerCase();
-      // Loại bỏ các bộ từ vựng giao tiếp thuộc trang /vocabulary
+      // Loại bỏ các bộ từ vựng (theo moduleType hoặc categoryType) khỏi trang chủ
       if (
+        t.moduleType === "vocabulary" ||
         id.startsWith("vocab-") ||
         t.categoryType === "giao-tiep" ||
         t.categoryType === "cong-so" ||

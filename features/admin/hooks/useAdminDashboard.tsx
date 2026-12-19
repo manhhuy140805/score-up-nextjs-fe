@@ -30,6 +30,7 @@ import {
   ActionMessage,
 } from "../types";
 import { parseCurrentRawText } from "../utils/examParser";
+import { normalizeUserProfile } from "@/services/auth.service";
 import { isAdminTest, isVocabularyTest } from "@/features/test-library/utils/filterTests";
 
 export const tabTitles: Record<AdminTab, string> = {
@@ -149,7 +150,10 @@ export function useAdminDashboard() {
       setCategories(categoryList);
       setTests(testList);
       setModules(moduleList);
-      setUsers(userList);
+      // Role từ BE trả về dạng { id: '1' } — chuẩn hóa về 'admin' | 'teacher' | 'user'
+      setUsers(
+        (Array.isArray(userList) ? userList : []).map(normalizeUserProfile)
+      );
       setResults(resultList);
       setServerStats(dashboard.stats || null);
 
