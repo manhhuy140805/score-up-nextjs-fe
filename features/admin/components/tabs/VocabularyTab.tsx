@@ -40,7 +40,10 @@ export default function VocabularyTab({
   setDeleteModalData,
 }: VocabularyTabProps) {
   const totalWordsCount = useMemo(() => {
-    return vocabularyTests.reduce((acc, t) => acc + (t.questions?.length || 0), 0);
+    return vocabularyTests.reduce(
+      (acc, t) => acc + (t.questions?.length || t.totalQuestions || 0),
+      0
+    );
   }, [vocabularyTests]);
 
   return (
@@ -151,7 +154,8 @@ export default function VocabularyTab({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredVocabTests.map((test) => {
-            const wordCount = test.questions?.length || 0;
+            // Endpoint metadata không kèm questions — dùng totalQuestions từ BE
+            const wordCount = test.questions?.length || test.totalQuestions || 0;
 
             return (
               <div

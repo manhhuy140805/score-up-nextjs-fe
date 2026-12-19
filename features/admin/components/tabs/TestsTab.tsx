@@ -40,7 +40,10 @@ export default function TestsTab({
   setDeleteModalData,
 }: TestsTabProps) {
   const totalQuestionsCount = useMemo(() => {
-    return tests.reduce((acc, t) => acc + (t.questions?.length || 0), 0);
+    return tests.reduce(
+      (acc, t) => acc + (t.questions?.length || t.totalQuestions || 0),
+      0
+    );
   }, [tests]);
 
   return (
@@ -151,7 +154,9 @@ export default function TestsTab({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredTests.map((test) => {
-            const questionCount = test.questions?.length || 0;
+            // Endpoint metadata không kèm questions — dùng totalQuestions từ BE
+            const questionCount =
+              test.questions?.length || test.totalQuestions || 0;
 
             return (
               <div
