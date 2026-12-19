@@ -113,9 +113,16 @@ export function normalizeUserRole(rawRole: unknown): UserRole {
 export function normalizeUserProfile(raw: any): UserProfile {
   if (!raw || typeof raw !== "object") return raw;
   const uid = String(raw.uid || raw.id || raw._id || "");
+  // BE có thể trả displayName/username = null (user seed, social login) —
+  // đảm bảo luôn có chuỗi hiển thị để tránh crash .toLowerCase() và ô trống trên UI
+  const displayName =
+    raw.displayName || raw.username || raw.fullName || raw.email || uid || "Người dùng";
+  const username = raw.username || displayName;
   return {
     ...raw,
     uid,
+    displayName,
+    username,
     role: normalizeUserRole(raw.role),
   } as UserProfile;
 }
