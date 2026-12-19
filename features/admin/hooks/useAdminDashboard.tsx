@@ -885,7 +885,10 @@ export function useAdminDashboard() {
       serverStats?.totalVocabCount ?? vocabularyTests.length;
     const totalQuestionsCount =
       serverStats?.totalQuestionsCount ??
-      examTests.reduce((acc, t) => acc + (t.questions?.length || 0), 0);
+      examTests.reduce(
+        (acc, t) => acc + (t.questions?.length || t.totalQuestions || 0),
+        0
+      );
     const totalUsersCount = serverStats?.totalUsersCount ?? users.length;
     const totalModulesCount =
       serverStats?.totalModulesCount ?? modules.length;
